@@ -18,6 +18,7 @@ DOMAIN=dcarjt.test
 API_DOMAIN="api.$DOMAIN"
 HTTP_PORT=18080
 HTTPS_PORT=18443
+PG_LOCAL_PORT=15432
 IMAGES=ci.local/dcarjt
 DC="$DEPLOY_ROOT/current/scripts/dc.sh"
 
@@ -99,6 +100,7 @@ set_kv "$SHARED/.env" POSTGRES_VOLUME dcarjtci_postgres
 set_kv "$SHARED/.env" UPLOADS_VOLUME dcarjtci_uploads
 set_kv "$SHARED/.env" HTTP_PORT "$HTTP_PORT"
 set_kv "$SHARED/.env" HTTPS_PORT "$HTTPS_PORT"
+set_kv "$SHARED/.env" PG_LOCAL_PORT "$PG_LOCAL_PORT"
 set_kv "$SHARED/.env" RELEASES_TO_KEEP 2
 set_kv "$SHARED/.env" DISK_WARN_PERCENT 99
 set_kv "$SHARED/api.env" GEMINI_API_KEY ci-not-used
@@ -125,12 +127,27 @@ step "first deploy (ci-1)"
 compgen -G "$SHARED/backups/postgres/*-first-deploy.dump" >/dev/null || fail "no first-deploy backup"
 pass "deployed, recorded, baseline backup taken"
 
-step "nothing but nginx is published on the host"
-for service in postgres api frontend; do
+step "only nginx is published to the outside; postgres only on 127.0.0.1"
+for service in api frontend; do
   published="$(docker port "$("$DC" ps -q "$service")" || true)"
   [[ -z "$published" ]] || fail "$service publishes ports: $published"
 done
-pass "postgres, api and frontend have no published ports"
+published="$(docker port "$("$DC" ps -q postgres)" || true)"
+[[ "$published" == "5432/tcp -> 127.0.0.1:$PG_LOCAL_PORT" ]] ||
+  fail "postgres must publish exactly 127.0.0.1:$PG_LOCAL_PORT, got: ${published:-nothing}"
+# A real login through that port, as an SSH tunnel arrives; a wrong password must be refused.
+pg_image="$(docker inspect -f '{{.Config.Image}}' "$("$DC" ps -q postgres)")"
+pg_login() { # password → prints the query result
+  PGPASSWORD="$1" docker run --rm --network host -e PGPASSWORD --entrypoint psql "$pg_image" -h 127.0.0.1 -p "$PG_LOCAL_PORT" \
+    -U "$(grep '^POSTGRES_USER=' "$SHARED/postgres.env" | cut -d= -f2-)" -d "$(grep '^POSTGRES_DB=' "$SHARED/postgres.env" | cut -d= -f2-)" -tAc 'select 1'
+}
+[[ "$(pg_login "$(grep '^POSTGRES_PASSWORD=' "$SHARED/postgres.env" | cut -d= -f2-)")" == 1 ]] ||
+  fail "cannot log in to postgres through 127.0.0.1:$PG_LOCAL_PORT"
+if pg_login wrong-password >/dev/null 2>&1; then fail "postgres accepted a wrong password on 127.0.0.1:$PG_LOCAL_PORT"; fi
+[[ "$(docker network inspect -f '{{index .Options "com.docker.network.bridge.enable_ip_masquerade"}}' dcarjtci_dbaccess)" == false ]] ||
+  fail "the dbaccess network NATs to the internet"
+[[ "$(docker network inspect -f '{{.Internal}}' dcarjtci_backend)" == true ]] || fail "the backend network is not internal"
+pass "api and frontend unpublished; postgres on 127.0.0.1:$PG_LOCAL_PORT only (login works, wrong password refused), without NAT"
 
 step "build-images.sh (servers that build their own images)"
 "$DEPLOY_ROOT/current/scripts/build-images.sh" ci-1 --source "$REPO" | tee "$RUNNER_TEMP/build-1.txt"
@@ -262,6 +279,21 @@ fi
 cat "$RUNNER_TEMP/major.txt"
 grep -q 'major upgrade needs a dump and restore' "$RUNNER_TEMP/major.txt" || fail "no clear major-version message"
 sed -i '/^POSTGRES_IMAGE=/d' "$SHARED/.env"
+[[ "$("$DC" ps -q postgres)" == "$postgres_before" ]] || fail "the postgres container was replaced"
+pass "refused; PostgreSQL untouched"
+
+step "a PG_LOCAL_PORT held by another program is refused before PostgreSQL is touched"
+python3 -c 'import socket, time; s = socket.socket(); s.bind(("127.0.0.1", 15999)); s.listen(1); time.sleep(300)' &
+holder=$!
+for _ in $(seq 1 25); do if ss -H -ltn "sport = :15999" | grep -q .; then break; fi; sleep 0.2; done
+set_kv "$SHARED/.env" PG_LOCAL_PORT 15999
+status=0
+"$DEPLOY_ROOT/current/scripts/deploy.sh" ci-2 --no-pull --skip-migrations --no-backup >"$RUNNER_TEMP/pgport.txt" 2>&1 || status=$?
+kill "$holder" 2>/dev/null || true
+wait "$holder" 2>/dev/null || true
+set_kv "$SHARED/.env" PG_LOCAL_PORT "$PG_LOCAL_PORT"
+((status != 0)) || fail "a deploy went through although 127.0.0.1:15999 was taken"
+grep -q 'already used by another program' "$RUNNER_TEMP/pgport.txt" || fail "unclear message: $(tail -n 3 "$RUNNER_TEMP/pgport.txt")"
 [[ "$("$DC" ps -q postgres)" == "$postgres_before" ]] || fail "the postgres container was replaced"
 pass "refused; PostgreSQL untouched"
 

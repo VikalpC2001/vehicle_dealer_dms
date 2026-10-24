@@ -64,6 +64,11 @@ services:
       start_period: 60s
     networks:
       - backend
+      - dbaccess
+    # On the server's loopback only (never 0.0.0.0), for an SSH tunnel from your computer
+    # (deploy/README.md → "Connecting to the database from your computer").
+    ports:
+      - "127.0.0.1:${PG_LOCAL_PORT:-5432}:5432"
     restart: unless-stopped
     stop_grace_period: 60s
     deploy:
@@ -199,6 +204,11 @@ networks:
   # Database traffic only: no route to the internet, nothing published.
   backend:
     internal: true
+  # PostgreSQL alone: carries its 127.0.0.1 port mapping (Docker publishes no ports on an internal
+  # network). Docker adds no NAT for it, so PostgreSQL's own traffic never leaves with a public address.
+  dbaccess:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
 
 volumes:
   postgres-data:

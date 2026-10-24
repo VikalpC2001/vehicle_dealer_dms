@@ -158,6 +158,12 @@ for port in 80 443; do
     log "         Stop that service before the first deploy (for example: sudo systemctl disable --now nginx)."
   fi
 done
+# The database container also takes 127.0.0.1:5432 (PG_LOCAL_PORT, for SSH tunnels to the database).
+holder="$(ss -H -ltnp "sport = :5432" 2>/dev/null | grep -v docker-proxy | head -n 1 || true)"
+if [[ -n "$holder" ]]; then
+  log "WARNING: port 5432 is already in use: $holder"
+  log "         Before the first deploy, set PG_LOCAL_PORT=15432 in $DEPLOY_ROOT/shared/.env (or stop that PostgreSQL)."
+fi
 # ufw rules do not apply to Docker-published ports and would only give a false sense of safety.
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
   log "NOTE: ufw is active; it does not filter Docker-published ports — restrict ports in the OCI security list instead"

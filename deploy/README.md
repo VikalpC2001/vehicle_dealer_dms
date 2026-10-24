@@ -59,7 +59,7 @@ Domains used below: `dcarjt.com`, `www.dcarjt.com` (web app) and `api.dcarjt.com
  │    api.dcarjt.com            ──► api      :4002  (Node.js 22, Express, Prisma)                 │
  │                                    │   uploads volume  dcarjt_uploads  → /app/uploads          │
  │                                    ▼                                                          │
- │                                 postgres :5432 (PostgreSQL 18, internal network only)         │
+ │                                 postgres :5432 (PostgreSQL 18; internal network, + 127.0.0.1) │
  │                                    data volume  dcarjt_postgres_data                          │
  │  systemd timers: daily backup (03:00 IST) · health check every 15 min                          │
  └───────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -74,7 +74,7 @@ Domains used below: `dcarjt.com`, `www.dcarjt.com` (web app) and `api.dcarjt.com
 
 How the parts fit together:
 
-- **Networks.** `edge` joins nginx, the frontend and the API. `backend` joins only the API and PostgreSQL; it is `internal`, so it has no route to the internet. Only nginx publishes ports. PostgreSQL and the API are never reachable from outside.
+- **Networks.** `edge` joins nginx, the frontend and the API. `backend` joins only the API and PostgreSQL; it is `internal`, so it has no route to the internet. Only nginx publishes ports to the outside. PostgreSQL is also published on the VM's **127.0.0.1** (through `dbaccess`, its own network without NAT), so you can reach it through an SSH tunnel ([section 14](#14-database-migrations)). PostgreSQL and the API are never reachable from outside.
 - **Data.** Two Docker volumes, both declared `external`, so no `docker compose down` (even with `-v`) can delete them:
   - `dcarjt_postgres_data` holds the database.
   - `dcarjt_uploads` holds uploaded documents and photos.
@@ -205,10 +205,12 @@ Options, best first:
 
 Anything that already listens on ports 80 or 443 on this server (for example a host nginx or Apache) must be stopped first. The deploy's nginx container needs both ports, and `setup-ubuntu.sh` warns about it.
 
+A PostgreSQL installed directly on the server usually holds `127.0.0.1:5432`, which the database container also takes (for SSH tunnels, [section 14](#14-database-migrations)). Before the first deploy, set `PG_LOCAL_PORT=15432` in `/opt/dcarjt/shared/.env`. The deploy refuses a port that another program holds, and changes nothing.
+
 Data in a PostgreSQL installed directly on the server is **not** moved automatically. If it was created by this same code version (with `prisma db push`), bring it over after the first deploy. **[VM · deploy]**, with `S=/opt/dcarjt/current/scripts`:
 
 ```bash
-pg_dump -Fc -h localhost -U <old user> <old db> > /opt/dcarjt/shared/restore/old.dump    # asks for the old password
+pg_dump -Fc -h localhost -p 5432 -U <old user> <old db> > /opt/dcarjt/shared/restore/old.dump    # the OLD server; asks for its password
 (cd /opt/dcarjt/shared/restore && sha256sum old.dump > old.dump.sha256)
 $S/restore-postgres.sh /opt/dcarjt/shared/restore/old.dump --live --skip-migrations
 # the old database has no migration history yet: record the baseline as already applied
@@ -227,7 +229,7 @@ There are two layers: the **OCI security list / network security group (NSG)** i
 | `0.0.0.0/0` | TCP 22 | The deploy workflow's SSH connection. GitHub-hosted runners have no fixed IP addresses, so SSH must accept any source. It stays key-only: password logins are off on OCI images, and `deploy` has only the CI key. To keep 22 closed to the internet instead, run the deploy job on a self-hosted runner or through OCI Bastion. |
 | `0.0.0.0/0` | TCP 80, TCP 443 | Web traffic. Restrict to Cloudflare once everything works (below). |
 
-Remove other ingress rules you do not need (for example the default ICMP rules are harmless; never add 4002, 5432, 8080 or 8443). Egress: keep "all destinations". The VM must reach OCIR, Docker Hub (pinned base images), Google's Gemini API and your SMTP server. With `BUILD_ON_SERVER` it also needs the npm registry (`registry.npmjs.org`), Debian's package mirrors (`deb.debian.org`, for the API image) and Prisma's engine downloads (`binaries.prisma.sh`), but not OCIR.
+Remove other ingress rules you do not need (for example the default ICMP rules are harmless; never add 4002, 5432, 8080 or 8443). To work with the database from your computer, use an SSH tunnel ([section 14](#14-database-migrations)) instead of opening 5432. Egress: keep "all destinations". The VM must reach OCIR, Docker Hub (pinned base images), Google's Gemini API and your SMTP server. With `BUILD_ON_SERVER` it also needs the npm registry (`registry.npmjs.org`), Debian's package mirrors (`deb.debian.org`, for the API image) and Prisma's engine downloads (`binaries.prisma.sh`), but not OCIR.
 
 **VM firewall**: `scripts/setup-ubuntu.sh` opens TCP 80/443 in iptables, now and after reboots, by editing `/etc/iptables/rules.v4`. It does not use `ufw`: Docker-published ports bypass ufw rules, so ufw would only give false confidence.
 
@@ -690,6 +692,21 @@ The backend uses **Prisma migrations**. Production applies them with `prisma mig
   3. Restore the backup with `restore-postgres.sh --live`.
   4. Keep the old volume until you are sure.
 
+### Connecting to the database from your computer
+
+PostgreSQL listens on the VM's `127.0.0.1:5432` only, never on the internet. Reach it through SSH with the same key you use for `ubuntu`. Nothing has to be opened in OCI or Cloudflare. If you set another `PG_LOCAL_PORT` in `.env`, use that port wherever 5432 appears below.
+
+- **Tunnel by hand** (**[local]**), then connect any client to `localhost:15432`:
+
+  ```bash
+  ssh -N -L 15432:127.0.0.1:5432 -i <your-ssh-key> ubuntu@<VM_IP>
+  psql "postgresql://<POSTGRES_USER>@localhost:15432/<POSTGRES_DB>"
+  ```
+
+- **GUI clients** (DBeaver, pgAdmin, TablePlus, DataGrip): on the SSH tab, enter host `<VM_IP>`, port `22`, user `ubuntu` and your private key file. On the main tab, enter host `127.0.0.1` (as seen from the VM), port `5432`, and the database, user and password.
+- The credentials are `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in `/opt/dcarjt/shared/postgres.env` (**[VM · ubuntu]** `sudo cat` it). They are the database owner's credentials, the same ones the API uses, so treat them like the server key.
+- A DNS record for the VM must be **DNS only** (grey cloud) to be usable for SSH. It also publishes the VM's real IP, which lets anyone bypass Cloudflare for the web ports, so restrict 80/443 to Cloudflare ([section 5](#5-oci-networking-and-firewall-rules)) or simply use the IP.
+
 ## 15. Database backup and restore
 
 **What is backed up:**
@@ -863,6 +880,7 @@ $S/dc.sh exec postgres psql -U dcarjt -d dcarjt -c 'SELECT now(), pg_size_pretty
 | Workflow: SSH timeout | OCI ingress for 22 (section 5), `DEPLOY_HOST`, `DEPLOY_PORT`. |
 | `could not pull images` | **[VM · deploy]** `docker login bom.ocir.io` works? `REGISTRY`/`IMAGE_NAMESPACE` in `.env` equal the GitHub variables? The tag exists in OCIR? With `BUILD_ON_SERVER`, nothing is pulled: was `--no-pull` given, and did the build step run? |
 | `building … failed` (`BUILD_ON_SERVER`) | Nothing was deployed. The workflow log shows the last 40 lines; the full log is in `/opt/dcarjt/shared/state/builds/`. Out of disk: `docker builder prune`. |
+| `127.0.0.1:<port> is already used by another program` | Something else (usually a PostgreSQL installed on the VM) holds `PG_LOCAL_PORT`. Nothing was changed. Stop it, or set another `PG_LOCAL_PORT` in `.env`: **[VM · ubuntu]** `sudo ss -ltnp 'sport = :5432'` shows who holds it. |
 | `holds the sources of …, not <sha>` | `/opt/dcarjt/build/REVISION` names another commit: upload the sources of `<sha>` again (the workflow does this on every run). |
 | `no matching manifest for linux/arm64` (or amd64) | `IMAGE_PLATFORMS` does not include the VM's CPU type. |
 | `configuration is incomplete` | Read the lines above it. Usually `CHANGE_ME` left, a quoted value, a missing certificate, or the key not readable by group `DEPLOY_GID`: `bash /opt/dcarjt/bootstrap/scripts/configure-server.sh` fixes permissions. |
@@ -888,7 +906,7 @@ $S/dc.sh exec postgres psql -U dcarjt -d dcarjt -c 'SELECT now(), pg_size_pretty
 - [ ] No secrets in Git: `api.env`, `postgres.env`, certificates, keys and backups live only in `/opt/dcarjt/shared` (CI scans the history with gitleaks).
 - [ ] No secrets in images: `.dockerignore` excludes `.env*`; the web app gets only public `VITE_*` values.
 - [ ] `api.env` and `postgres.env` are `chmod 600`; the TLS key is `640` (deploy group only); backups are `700`.
-- [ ] PostgreSQL and the API publish no ports; the database network is `internal`; only nginx listens on 80/443.
+- [ ] The API publishes no ports; PostgreSQL only on the VM's `127.0.0.1` (SSH tunnel; never open 5432 in OCI); the database network is `internal`; only nginx listens on 80/443.
 - [ ] Containers run as non-root (API `node`, web servers uid 101), with read-only root filesystems, `cap_drop: ALL` and `no-new-privileges`. PostgreSQL's entrypoint keeps the few capabilities it needs to drop to the `postgres` user.
 - [ ] Cloudflare **Full (strict)**, Always Use HTTPS, TLS ≥ 1.2; HSTS from nginx.
 - [ ] Origin ingress 80/443 limited to Cloudflare once stable (section 5); SSH 22 limited to your IP where possible; unknown host names get no certificate and no content.

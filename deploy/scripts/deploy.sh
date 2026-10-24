@@ -45,7 +45,7 @@ release_path="$DEPLOY_ROOT/releases/$TAG"
   die "run $release_path/scripts/deploy.sh for $TAG (this script is in $RELEASE_DIR)"
 export IMAGE_TAG="$TAG"
 
-require_cmd docker curl flock rsync
+require_cmd docker curl flock rsync ss
 docker compose version >/dev/null 2>&1 || die "the docker compose plugin is not installed"
 
 mkdir -p "$STATE_DIR"
@@ -95,6 +95,16 @@ if ! docker run --rm --network none \
   --mount "type=volume,src=$(env_require "$SHARED_DIR/.env" POSTGRES_VOLUME),dst=/check,readonly" \
   --entrypoint sh "$postgres_image" -c '[ -s "/check/${PGDATA#/var/lib/postgresql/}/PG_VERSION" ] || [ -z "$(ls -A /check)" ]'; then
   die "the database volume holds data of another PostgreSQL major version than $postgres_image; a major upgrade needs a dump and restore (deploy/README.md, section 14). Nothing was changed."
+fi
+# PostgreSQL's 127.0.0.1 port (for SSH tunnels) must be free or already its own. Otherwise Compose would
+# remove the running database container first and then fail to start the new one.
+pg_port="$(env_get "$SHARED_DIR/.env" PG_LOCAL_PORT || true)"
+pg_port="${pg_port:-5432}"
+if ss -H -ltn "sport = :$pg_port" | grep -q .; then
+  own=""
+  if [[ -n "$postgres_id" ]]; then own="$(docker port "$postgres_id" 5432/tcp 2>/dev/null || true)"; fi
+  grep -qx "127.0.0.1:$pg_port" <<<"$own" ||
+    die "127.0.0.1:$pg_port is already used by another program (a PostgreSQL installed on the server?). Stop it, or set PG_LOCAL_PORT in .env to a free port. Nothing was changed."
 fi
 
 # Back up the database before anything changes. Database only: migrations never touch uploaded files,
