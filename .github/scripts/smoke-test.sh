@@ -132,6 +132,47 @@ for service in postgres api frontend; do
 done
 pass "postgres, api and frontend have no published ports"
 
+step "build-images.sh (servers that build their own images)"
+"$DEPLOY_ROOT/current/scripts/build-images.sh" ci-1 --source "$REPO" | tee "$RUNNER_TEMP/build-1.txt"
+grep -q 'already on this server' "$RUNNER_TEMP/build-1.txt" || fail "build-images.sh rebuilt images that were already there"
+src="$RUNNER_TEMP/build-src"
+rm -rf "$src" && mkdir -p "$src" && cp -a "$REPO/EDEALER_RECORD" "$REPO/RTO-Super-Admin" "$src/"
+echo other-commit >"$src/REVISION"
+if "$DEPLOY_ROOT/current/scripts/build-images.sh" ci-built --source "$src" >"$RUNNER_TEMP/build-2.txt" 2>&1; then
+  fail "build-images.sh built sources recorded for another commit"
+fi
+grep -q 'holds the sources of other-commit' "$RUNNER_TEMP/build-2.txt" || fail "unexpected build-images.sh error: $(tail -n 3 "$RUNNER_TEMP/build-2.txt")"
+echo ci-built >"$src/REVISION"
+"$DEPLOY_ROOT/current/scripts/build-images.sh" ci-built --source "$src"
+for repo in api api-migrate frontend; do
+  docker image inspect "$IMAGES/$repo:ci-built" >/dev/null 2>&1 || fail "$repo:ci-built was not built"
+done
+docker run --rm --entrypoint sh "$IMAGES/frontend:ci-built" -c "grep -rqF 'https://$API_DOMAIN/api/v1' /usr/share/nginx/html" ||
+  fail "the web app was not built for https://$API_DOMAIN/api/v1"
+# Another API_DOMAIN: only the web app is built again, for the new address.
+set_kv "$SHARED/.env" API_DOMAIN "api2.$DOMAIN"
+"$DEPLOY_ROOT/current/scripts/build-images.sh" ci-built --source "$src" | tee "$RUNNER_TEMP/build-3.txt"
+set_kv "$SHARED/.env" API_DOMAIN "$API_DOMAIN"
+grep -qF "building $IMAGES/frontend:ci-built" "$RUNNER_TEMP/build-3.txt" || fail "the web app was not rebuilt after API_DOMAIN changed"
+if grep -qE "building $IMAGES/api(-migrate)?:ci-built" "$RUNNER_TEMP/build-3.txt"; then
+  fail "the API images were rebuilt although only API_DOMAIN changed"
+fi
+docker run --rm --entrypoint sh "$IMAGES/frontend:ci-built" -c "grep -rqF 'https://api2.$DOMAIN/api/v1' /usr/share/nginx/html" ||
+  fail "the rebuilt web app does not call https://api2.$DOMAIN/api/v1"
+docker image rm "$IMAGES/api:ci-built" "$IMAGES/api-migrate:ci-built" "$IMAGES/frontend:ci-built" >/dev/null
+rm -rf "$src"
+pass "existing images kept, foreign sources refused, images built (web app again after an API_DOMAIN change)"
+
+step "deploy --no-pull of a tag whose images are not here is refused before anything changes"
+release ci-none
+if "$DEPLOY_ROOT/releases/ci-none/scripts/deploy.sh" ci-none --no-pull --no-backup >"$RUNNER_TEMP/none.txt" 2>&1; then
+  fail "a --no-pull deploy without images went through"
+fi
+grep -q 'are not on this server' "$RUNNER_TEMP/none.txt" || fail "unexpected deploy error: $(tail -n 3 "$RUNNER_TEMP/none.txt")"
+[[ "$(state current_release)" == ci-1 ]] || fail "current_release changed to $(state current_release)"
+rm -rf "$DEPLOY_ROOT/releases/ci-none"
+pass "refused; ci-1 still live"
+
 # ── Bootstrap ────────────────────────────────────────────────────────────────────────────────────
 step "bootstrap (geography, super-admin, document categories) — twice, must be idempotent"
 admin_email="admin@$DOMAIN"

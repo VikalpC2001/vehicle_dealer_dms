@@ -68,6 +68,11 @@ if [[ "$PULL" == true ]]; then
   if ! DC_TIMEOUT=900 dc --profile tools pull --quiet api frontend migrate postgres nginx; then
     die "could not pull images for $TAG within 15 minutes (registry login on this server? the deploy workflow logs in first; by hand: docker login $(env_get "$SHARED_DIR/.env" REGISTRY))"
   fi
+else
+  # The images must already be here (built on this server, or kept from an earlier deploy).
+  missing="$(services_missing_images "$TAG" api migrate frontend)"
+  [[ -z "$missing" ]] ||
+    die "the images of $TAG are not on this server ($(tr '\n' ' ' <<<"$missing")); build them (scripts/build-images.sh $TAG) or deploy without --no-pull. Nothing was changed."
 fi
 ensure_uploads_owner
 

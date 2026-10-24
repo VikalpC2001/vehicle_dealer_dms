@@ -4,9 +4,14 @@
 # migrations → containers → nginx → health check; the previous release is put back automatically when
 # the health check fails).
 #
+# With the repository variable BUILD_ON_SERVER=true there is no registry: after CI, the commit's
+# sources are uploaded and the VM builds the images itself (deploy/scripts/build-images.sh, natively
+# for its own CPU), then deploys them with --no-pull. No OCIR variables or secrets are needed then.
+#
 # Nothing is built or deployed until the repository variable DEPLOY_ENABLED is "true", and only from
 # main (see deploy/README.md → "GitHub configuration"). A manual run with image_tag redeploys an
-# existing build — also the way to go back to a specific commit on purpose.
+# existing build — also the way to go back to a specific commit on purpose. It never builds: with
+# BUILD_ON_SERVER, only a release whose images are still on the VM can be redeployed that way.
 name: Deploy production
 
 on:
@@ -50,7 +55,10 @@ jobs:
       url: https://${{ vars.DOMAIN || 'dcarjt.com' }}
     env:
       IMAGE_TAG: ${{ inputs.image_tag || github.sha }}
-      BUILD: ${{ inputs.image_tag == '' }}
+      # The VM builds the images (no registry).
+      ON_SERVER: ${{ vars.BUILD_ON_SERVER == 'true' }}
+      # Build here and push to OCIR: for a new commit, unless the VM builds.
+      BUILD: ${{ inputs.image_tag == '' && vars.BUILD_ON_SERVER != 'true' }}
       IMAGE_PREFIX: ${{ vars.OCIR_REGISTRY }}/${{ vars.OCIR_IMAGE_NAMESPACE }}
       # Both by default, so Ampere A1 (arm64, Always Free) and AMD/Intel shapes work. Set the variable
       # IMAGE_PLATFORMS to just your VM's platform (e.g. linux/arm64) to roughly halve build time.
@@ -70,10 +78,12 @@ jobs:
           [[ "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::image_tag must be a full 40-character commit SHA"; exit 1; }
           [[ "$DEPLOY_ROOT" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "::error::DEPLOY_ROOT must be an absolute path"; exit 1; }
           missing=()
-          [[ -n "$REGISTRY" ]] || missing+=("variable OCIR_REGISTRY")
-          [[ -n "$OCIR_IMAGE_NAMESPACE" ]] || missing+=("variable OCIR_IMAGE_NAMESPACE")
-          [[ "$HAS_OCIR_USERNAME" == true ]] || missing+=("secret OCIR_USERNAME")
-          [[ "$HAS_OCIR_TOKEN" == true ]] || missing+=("secret OCIR_AUTH_TOKEN")
+          if [[ "$ON_SERVER" != true ]]; then
+            [[ -n "$REGISTRY" ]] || missing+=("variable OCIR_REGISTRY")
+            [[ -n "$OCIR_IMAGE_NAMESPACE" ]] || missing+=("variable OCIR_IMAGE_NAMESPACE")
+            [[ "$HAS_OCIR_USERNAME" == true ]] || missing+=("secret OCIR_USERNAME")
+            [[ "$HAS_OCIR_TOKEN" == true ]] || missing+=("secret OCIR_AUTH_TOKEN")
+          fi
           [[ "$HAS_KEY" == true ]] || missing+=("secret DEPLOY_SSH_KEY")
           [[ "$HAS_KNOWN_HOSTS" == true ]] || missing+=("secret DEPLOY_KNOWN_HOSTS")
           [[ "$HAS_HOST" == true ]] || missing+=("secret DEPLOY_HOST")
@@ -184,6 +194,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ env.IMAGE_TAG }}
+            dcarjt.api-base-url=https://${{ vars.API_DOMAIN || 'api.dcarjt.com' }}/api/v1
           build-args: |
             VITE_API_BASE_URL=https://${{ vars.API_DOMAIN || 'api.dcarjt.com' }}/api/v1
           cache-from: type=gha,scope=prod-frontend
@@ -192,7 +203,18 @@ jobs:
       # ── Deploy ────────────────────────────────────────────────────────────────────────────────────
       - name: Upload this release's deploy files
         run: rsync -az --delete deploy/ "production:$DEPLOY_ROOT/releases/$IMAGE_TAG/"
+      # BUILD_ON_SERVER, new commit (CI passed): its sources, then the build (nothing when its images are
+      # still there). A redeploy with image_tag builds nothing; deploy.sh --no-pull refuses a tag
+      # whose images are gone, before anything changes.
+      - name: Build the images on the server
+        if: env.ON_SERVER == 'true' && inputs.image_tag == ''
+        run: |
+          rsync -az --delete EDEALER_RECORD RTO-Super-Admin "production:$DEPLOY_ROOT/build/"
+          # shellcheck disable=SC2029
+          ssh production "printf '%s\n' $(printf '%q' "$IMAGE_TAG") >$(printf '%q' "$DEPLOY_ROOT/build/REVISION") &&
+            DEPLOY_ROOT=$(printf '%q' "$DEPLOY_ROOT") $(printf '%q' "$DEPLOY_ROOT/releases/$IMAGE_TAG/scripts/build-images.sh") $(printf '%q' "$IMAGE_TAG")"
       - name: Log the server in to the registry (token via stdin)
+        if: env.ON_SERVER != 'true'
         env:
           OCIR_USERNAME: ${{ secrets.OCIR_USERNAME }}
           OCIR_AUTH_TOKEN: ${{ secrets.OCIR_AUTH_TOKEN }}
@@ -205,10 +227,13 @@ jobs:
       # cancelled or the connection drops, the deploy still finishes (or rolls itself back) there.
       - name: Deploy
         run: |
+          # Images built on the VM are already there; otherwise deploy.sh pulls them from the registry.
+          pull=""
+          if [[ "$ON_SERVER" == true ]]; then pull=" --no-pull"; fi
           # shellcheck disable=SC2029
-          ssh production "DEPLOY_ROOT=$(printf '%q' "$DEPLOY_ROOT") $(printf '%q' "$DEPLOY_ROOT/releases/$IMAGE_TAG/scripts/run-deploy.sh") $(printf '%q' "$IMAGE_TAG")"
+          ssh production "DEPLOY_ROOT=$(printf '%q' "$DEPLOY_ROOT") $(printf '%q' "$DEPLOY_ROOT/releases/$IMAGE_TAG/scripts/run-deploy.sh") $(printf '%q' "$IMAGE_TAG")$pull"
       - name: Log the server out of the registry
-        if: always()
+        if: always() && env.ON_SERVER != 'true'
         run: |
           # shellcheck disable=SC2029
           ssh production "docker logout $(printf '%q' "$REGISTRY")" || true

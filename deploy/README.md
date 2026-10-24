@@ -7,7 +7,7 @@ This folder runs the whole product on **one Oracle Cloud (OCI) Ubuntu VM** with 
 - **PostgreSQL**
 - an **nginx** edge proxy
 
-**Cloudflare** sits in front for DNS and TLS. **GitHub Actions** builds the images, pushes them to the **OCI Container Registry (OCIR)** and deploys them over SSH. Nothing (Node.js, PostgreSQL, PM2) is installed on the VM except Docker.
+**Cloudflare** sits in front for DNS and TLS. **GitHub Actions** builds the images, pushes them to the **OCI Container Registry (OCIR)** and deploys them over SSH. Or, with the repository variable `BUILD_ON_SERVER=true` ([section 7](#7-github-secrets-and-variables)), it uploads the sources and the VM builds the images itself, without any registry. Nothing (Node.js, PostgreSQL, PM2) is installed on the VM except Docker.
 
 Every command below is labelled with **where it runs**:
 
@@ -67,6 +67,9 @@ Domains used below: `dcarjt.com`, `www.dcarjt.com` (web app) and `api.dcarjt.com
  git push main ─► GitHub Actions: CI ─► (production environment) build 3 images ─► push to OCIR
                                          (tag = commit SHA) ─► SSH as "deploy" ─► run-deploy.sh <sha>
                                          on the VM (deploy.sh runs detached from the SSH session)
+
+ BUILD_ON_SERVER=true (no registry): CI ─► upload deploy/ + sources ─► the VM builds the 3 images
+                                         (build-images.sh, same tag) ─► run-deploy.sh <sha> --no-pull
 ```
 
 How the parts fit together:
@@ -170,7 +173,7 @@ There is no root `.dockerignore` because each image is built from its own app fo
 |---------|-------|
 | Name | `dcarjt-prod` |
 | Image | **Canonical Ubuntu 24.04** (22.04 also works; 20.04 works but is outdated, see below) — the platform image, not "Minimal" |
-| Shape | **VM.Standard.A1.Flex** (Ampere, arm64): **2 OCPU / 12 GB** is comfortable (Always Free allows up to 4 OCPU / 24 GB in total). Or an AMD/Intel shape such as **VM.Standard.E5.Flex** with 1–2 OCPU / 8 GB. **Minimum 4 GB RAM**: the containers' memory limits add up to about 2.4 GB. |
+| Shape | **VM.Standard.A1.Flex** (Ampere, arm64): **2 OCPU / 12 GB** is comfortable (Always Free allows up to 4 OCPU / 24 GB in total). Or an AMD/Intel shape such as **VM.Standard.E5.Flex** with 1–2 OCPU / 8 GB. **Minimum 4 GB RAM**: the containers' memory limits add up to about 2.4 GB. With `BUILD_ON_SERVER`, the builds need another 2–3 GB, so plan for 8 GB. |
 | Networking | A VCN with a **public subnet**; *Assign a public IPv4 address*: yes |
 | SSH keys | **Your own** admin public key (`~/.ssh/id_ed25519.pub`). This logs in as `ubuntu`. Not the CI key. |
 | Boot volume | 50–100 GB (database, uploads, local backups and images live here) |
@@ -224,7 +227,7 @@ There are two layers: the **OCI security list / network security group (NSG)** i
 | `0.0.0.0/0` | TCP 22 | The deploy workflow's SSH connection. GitHub-hosted runners have no fixed IP addresses, so SSH must accept any source. It stays key-only: password logins are off on OCI images, and `deploy` has only the CI key. To keep 22 closed to the internet instead, run the deploy job on a self-hosted runner or through OCI Bastion. |
 | `0.0.0.0/0` | TCP 80, TCP 443 | Web traffic. Restrict to Cloudflare once everything works (below). |
 
-Remove other ingress rules you do not need (for example the default ICMP rules are harmless; never add 4002, 5432, 8080 or 8443). Egress: keep "all destinations". The VM must reach OCIR, Docker Hub (pinned base images), Google's Gemini API and your SMTP server.
+Remove other ingress rules you do not need (for example the default ICMP rules are harmless; never add 4002, 5432, 8080 or 8443). Egress: keep "all destinations". The VM must reach OCIR, Docker Hub (pinned base images), Google's Gemini API and your SMTP server. With `BUILD_ON_SERVER` it also needs the npm registry (`registry.npmjs.org`), Debian's package mirrors (`deb.debian.org`, for the API image) and Prisma's engine downloads (`binaries.prisma.sh`), but not OCIR.
 
 **VM firewall**: `scripts/setup-ubuntu.sh` opens TCP 80/443 in iptables, now and after reboots, by editing `/etc/iptables/rules.v4`. It does not use `ufw`: Docker-published ports bypass ufw rules, so ufw would only give false confidence.
 
@@ -255,6 +258,16 @@ Once the site works through Cloudflare, allow 80/443 **only from Cloudflare's ra
 Further hardening (optional): Cloudflare **Authenticated Origin Pulls** (mutual TLS: nginx accepts only Cloudflare's client certificate) would need `ssl_client_certificate` + `ssl_verify_client on` in the nginx template; not enabled by default.
 
 ## 6. OCIR setup
+
+**Skip this section** when the VM builds the images itself (repository variable `BUILD_ON_SERVER=true`, [section 7](#7-github-secrets-and-variables)). Then there is no registry and no token, and the server is configured with `--registry local.invalid --image-namespace dcarjt` ([section 10](#10-first-time-server-provisioning)). The trade-offs: each deploy uses the VM's CPU for a few minutes (the live site keeps running), and the images exist only on the VM. Rollback still works, because kept releases keep their images.
+
+**Switching modes later** changes the image names (`REGISTRY`/`IMAGE_NAMESPACE`). Before the first deploy in the new mode, give the live and previous releases' images the new names. Otherwise automatic rollback has nothing to go back to. **[VM · deploy]**, with `OLD` and `NEW` as `<registry>/<namespace>`:
+
+```bash
+for t in $(cat /opt/dcarjt/shared/state/current_release /opt/dcarjt/shared/state/previous_release 2>/dev/null); do
+  for r in api api-migrate frontend; do docker tag "$OLD/$r:$t" "$NEW/$r:$t"; done
+done
+```
 
 1. **[OCI Console]** ☰ → *Governance & Administration → Tenancy details*: note the **Object Storage namespace** (for example `axabcdefghij`). This is the *tenancy namespace* used by OCIR.
 2. Note your **region key**: Mumbai `bom`, Hyderabad `hyd`, Frankfurt `fra`, Ashburn `iad`, … The registry host is `<region-key>.ocir.io` (for example `bom.ocir.io`). Use the region where the VM runs.
@@ -320,8 +333,8 @@ Every workflow in the repository can read **repository** secrets, including a wo
 
 | Secret | Value |
 |--------|-------|
-| `OCIR_USERNAME` | `<tenancy-namespace>/<username>` (section 6) |
-| `OCIR_AUTH_TOKEN` | the OCIR auth token |
+| `OCIR_USERNAME` | `<tenancy-namespace>/<username>` (section 6). Not needed with `BUILD_ON_SERVER=true`. |
+| `OCIR_AUTH_TOKEN` | the OCIR auth token. Not needed with `BUILD_ON_SERVER=true`. |
 | `DEPLOY_SSH_KEY` | the whole private key file `~/.ssh/dcarjt_deploy` |
 | `DEPLOY_KNOWN_HOSTS` | the line from `dcarjt_known_hosts` |
 | `DEPLOY_HOST` | the VM's reserved public IP (SSH does not go through Cloudflare) |
@@ -337,11 +350,12 @@ Because the repository is public, its Actions logs are public too. The deploy ne
 | Variable | Example | Required |
 |----------|---------|----------|
 | `DEPLOY_ENABLED` | `true` | yes. Until it is `true`, pushes to `main` only run CI. Set it to `false` to pause deploys. |
-| `OCIR_REGISTRY` | `bom.ocir.io` | yes. Must equal `REGISTRY` in the server's `.env`. |
-| `OCIR_IMAGE_NAMESPACE` | `axabcdefghij/dcarjt` | yes. Must equal `IMAGE_NAMESPACE` in the server's `.env`. |
+| `BUILD_ON_SERVER` | `true` | no (default: build here, push to OCIR). `true`: no registry; the VM builds the images itself (`scripts/build-images.sh`), and the four OCIR settings are not needed. The server's `.env` then has `REGISTRY=local.invalid`, `IMAGE_NAMESPACE=dcarjt`. |
+| `OCIR_REGISTRY` | `bom.ocir.io` | yes, unless `BUILD_ON_SERVER`. Must equal `REGISTRY` in the server's `.env`. |
+| `OCIR_IMAGE_NAMESPACE` | `axabcdefghij/dcarjt` | yes, unless `BUILD_ON_SERVER`. Must equal `IMAGE_NAMESPACE` in the server's `.env`. |
 | `DOMAIN` | `dcarjt.com` | no (default `dcarjt.com`) |
-| `API_DOMAIN` | `api.dcarjt.com` | no (default). Baked into the web app at build time. |
-| `IMAGE_PLATFORMS` | `linux/arm64` | no (default `linux/amd64,linux/arm64`). Set it to just your VM's platform to halve build time. |
+| `API_DOMAIN` | `api.dcarjt.com` | no (default). Baked into the web app at build time. With `BUILD_ON_SERVER` the VM uses `API_DOMAIN` from its `.env`, so keep the two equal. |
+| `IMAGE_PLATFORMS` | `linux/arm64` | no (default `linux/amd64,linux/arm64`). Set it to just your VM's platform to halve build time. Not used with `BUILD_ON_SERVER` (the VM builds for its own CPU). |
 | `DEPLOY_USER` / `DEPLOY_PORT` / `DEPLOY_ROOT` | `deploy` / `22` / `/opt/dcarjt` | no (these defaults) |
 
 Or with the GitHub CLI, **[local]** in the repository:
@@ -480,6 +494,8 @@ Use this when the origin must also be trusted by browsers directly, or when not 
      --domain dcarjt.com            # optional: --www-domain …, --api-domain …
    ```
 
+   Without a registry (`BUILD_ON_SERVER=true`), use `--registry local.invalid --image-namespace dcarjt` instead.
+
    This writes:
    - `shared/.env`;
    - `shared/postgres.env`, with a **generated** 48-hex-character database password;
@@ -500,7 +516,7 @@ Use this when the origin must also be trusted by browsers directly, or when not 
    # … "configuration complete; the server is ready for the first deploy"
    ```
 
-Registry login on the server is handled by the deploy workflow: it logs in with the token over SSH stdin, deploys, and logs out again. For a deploy by hand, see [section 13](#13-subsequent-automatic-deployments).
+Registry login on the server is handled by the deploy workflow: it logs in with the token over SSH stdin, deploys, and logs out again (with `BUILD_ON_SERVER=true` there is no registry login at all). For a deploy by hand, see [section 13](#13-subsequent-automatic-deployments).
 
 ## 11. Production environment variables
 
@@ -517,14 +533,14 @@ Rules: `KEY=value`, one per line, no spaces around `=`. In `.env` and `postgres.
 **Using other domains:**
 1. Set `DOMAIN`/`WWW_DOMAIN`/`API_DOMAIN` in `.env` (or pass `--domain` on the first `configure-server.sh` run).
 2. Set `ALLOWED_ORIGINS`, `FRONTEND_URL`, `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_ORIGIN` and `BASE_URL` in `api.env`.
-3. Set the GitHub variables `DOMAIN`/`API_DOMAIN` (the web app is built with `https://$API_DOMAIN/api/v1`).
+3. Set the GitHub variables `DOMAIN`/`API_DOMAIN` (the web app is built with `https://$API_DOMAIN/api/v1`). With `BUILD_ON_SERVER`, the VM builds the web app from `API_DOMAIN` in `.env` instead. The next deploy of a new commit (push, or *Run workflow* without `image_tag`) rebuilds the web app when that value changed; for the live release, run `build-images.sh <live-sha>` and then `run-deploy.sh <live-sha> --no-pull`.
 4. Use a certificate that covers the names.
 
 **Frontend build-time variables (public).** `VITE_*` values are compiled into the JavaScript that every visitor downloads, so they must never contain a secret:
 
 | Variable | Set by | Value |
 |----------|--------|-------|
-| `VITE_API_BASE_URL` | deploy workflow, from `vars.API_DOMAIN` | `https://api.dcarjt.com/api/v1` |
+| `VITE_API_BASE_URL` | deploy workflow, from `vars.API_DOMAIN`; with `BUILD_ON_SERVER`, `build-images.sh` from `API_DOMAIN` in the server's `.env` | `https://api.dcarjt.com/api/v1` |
 | `VITE_APP_NAME` | Dockerfile default | `RTO Super Admin` |
 | `VITE_TOKEN_KEY`, `VITE_REFRESH_TOKEN_KEY` | defaults in `src/lib/constants.js` | browser storage key names |
 
@@ -557,6 +573,7 @@ Rules: `KEY=value`, one per line, no spaces around `=`. In `.env` and `postgres.
 3. **[GitHub Actions]** The workflow runs:
    - **CI**;
    - **Build, push and deploy** (in the `production` environment, after any required approval): three images to OCIR (tag = commit SHA), then uploads `deploy/` to `/opt/dcarjt/releases/<sha>/`, logs the VM in to OCIR, runs `run-deploy.sh <sha>` and logs out.
+   - With `BUILD_ON_SERVER=true`, the same job instead uploads `deploy/` and the sources (to `/opt/dcarjt/build/`), builds the three images on the VM with `build-images.sh <sha>` (output in `/opt/dcarjt/shared/state/builds/`) and runs `run-deploy.sh <sha> --no-pull`.
 
    The first deploy creates the data volumes, starts PostgreSQL, applies the baseline migration, starts everything, passes the health checks and takes a baseline backup.
 4. **[VM · ubuntu]** Create the super-admin and the reference data (states/cities, default document categories). You are asked for e-mail, name, mobile and a 12+ character password. Do this right after the first deploy: the site is public from then on.
@@ -599,7 +616,7 @@ Every push or merge to `main`:
 
 Only one production deploy runs at a time; a newer push waits. A run never puts back an *older* commit than the live one: re-running an old workflow run is refused. Pull requests and other branches run CI only.
 
-**Redeploy a specific commit** (also the way to go back on purpose): **[GitHub]** *Actions → Deploy production → Run workflow* on `main` → `image_tag` = full 40-character SHA of a commit whose images were built before. Its own `deploy/` files are used.
+**Redeploy a specific commit** (also the way to go back on purpose): **[GitHub]** *Actions → Deploy production → Run workflow* on `main` → `image_tag` = full 40-character SHA of a commit whose images were built before. Its own `deploy/` files are used. A run with `image_tag` never builds anything. With `BUILD_ON_SERVER=true` it therefore works only for a release whose images are still on the VM (the last `RELEASES_TO_KEEP` deployed releases); for any other tag, `deploy.sh` stops before changing anything. To put any other commit live, push it to `main`, so CI runs first.
 
 **Deploy by hand** (registry login needed):
 
@@ -616,6 +633,17 @@ Only one production deploy runs at a time; a newer push waits. A run never puts 
    /opt/dcarjt/releases/<sha>/scripts/run-deploy.sh <sha>
    docker logout bom.ocir.io
    ```
+
+**Deploy by hand without a registry** (`BUILD_ON_SERVER`): copy `deploy/` as in step 1, plus the sources of the same commit, then build and deploy. Send the sources with `git archive`, which contains only committed files. A plain `rsync` of a working copy would also copy git-ignored files such as `EDEALER_RECORD/.env`, `uploads/` and `node_modules/` to the server.
+
+```bash
+# [local], in the repository:
+git archive <sha> EDEALER_RECORD RTO-Super-Admin | ssh ubuntu@<VM_IP> \
+  'sudo -u deploy sh -c "cd /opt/dcarjt && rm -rf build && mkdir build && tar -x -C build && echo <sha> >build/REVISION"'
+# [VM · deploy]:
+/opt/dcarjt/releases/<sha>/scripts/build-images.sh <sha>
+/opt/dcarjt/releases/<sha>/scripts/run-deploy.sh <sha> --no-pull
+```
 
 `run-deploy.sh` / `deploy.sh` options:
 
@@ -833,7 +861,9 @@ $S/dc.sh exec postgres psql -U dcarjt -d dcarjt -c 'SELECT now(), pg_size_pretty
 | Workflow: the Deploy step failed or was cancelled | The deploy itself ran detached on the server: **[VM · deploy]** read `ls -t /opt/dcarjt/shared/state/deploys/` (newest log and its `.status`). A failed deploy has already put the previous release back. |
 | Workflow: SSH "Host key verification failed" | `DEPLOY_KNOWN_HOSTS` does not match the VM (re-created instance, new IP). Redo section 7's host-key step. |
 | Workflow: SSH timeout | OCI ingress for 22 (section 5), `DEPLOY_HOST`, `DEPLOY_PORT`. |
-| `could not pull images` | **[VM · deploy]** `docker login bom.ocir.io` works? `REGISTRY`/`IMAGE_NAMESPACE` in `.env` equal the GitHub variables? The tag exists in OCIR? |
+| `could not pull images` | **[VM · deploy]** `docker login bom.ocir.io` works? `REGISTRY`/`IMAGE_NAMESPACE` in `.env` equal the GitHub variables? The tag exists in OCIR? With `BUILD_ON_SERVER`, nothing is pulled: was `--no-pull` given, and did the build step run? |
+| `building … failed` (`BUILD_ON_SERVER`) | Nothing was deployed. The workflow log shows the last 40 lines; the full log is in `/opt/dcarjt/shared/state/builds/`. Out of disk: `docker builder prune`. |
+| `holds the sources of …, not <sha>` | `/opt/dcarjt/build/REVISION` names another commit: upload the sources of `<sha>` again (the workflow does this on every run). |
 | `no matching manifest for linux/arm64` (or amd64) | `IMAGE_PLATFORMS` does not include the VM's CPU type. |
 | `configuration is incomplete` | Read the lines above it. Usually `CHANGE_ME` left, a quoted value, a missing certificate, or the key not readable by group `DEPLOY_GID`: `bash /opt/dcarjt/bootstrap/scripts/configure-server.sh` fixes permissions. |
 | `migrations failed` | Full output in `/opt/dcarjt/shared/state/migrate-<sha>.log`; the running release was not changed. Section 14 ("When a migration fails"). |
@@ -891,7 +921,7 @@ $S/dc.sh exec postgres psql -U dcarjt -d dcarjt -c 'SELECT now(), pg_size_pretty
   - Ampere A1 up to 4 OCPU / 24 GB RAM in total;
   - 200 GB of block volume in total;
   - 10 TB of outbound data per month;
-  - a limited amount of Object Storage, which OCIR images and off-site backups use.
+  - a limited amount of Object Storage, which OCIR images and off-site backups use (no OCIR storage with `BUILD_ON_SERVER`; the build cache stays on the VM's disk and is pruned after two weeks).
 
   Oracle documents that **idle** Always Free instances may be reclaimed; an account upgraded to Pay-As-You-Go keeps the Always Free resources without that risk.
 - **Memory budget** (limits in `.env`):
@@ -903,14 +933,14 @@ $S/dc.sh exec postgres psql -U dcarjt -d dcarjt -c 'SELECT now(), pg_size_pretty
   | nginx | 256 MB |
   | frontend | 128 MB |
 
-  Plus the OS and Docker: **4 GB RAM is the practical minimum, 8–12 GB comfortable**. PostgreSQL defaults suit 2–4 GB for the database:
+  Plus the OS and Docker: **4 GB RAM is the practical minimum, 8–12 GB comfortable** (8 GB minimum with `BUILD_ON_SERVER`, because the builds run next to the live stack). PostgreSQL defaults suit 2–4 GB for the database:
   - `shared_buffers=256MB`
   - `effective_cache_size=768MB`
   - `max_connections=40`
   - API pool `connection_limit=10`
 
   With 12 GB you can raise `PG_MEMORY_LIMIT=3g`, `PG_SHARED_BUFFERS=768MB` and `PG_EFFECTIVE_CACHE_SIZE=2GB`, then re-deploy.
-- **Builds happen on GitHub**, never on the VM. Multi-platform (arm64 under emulation) is the slow part; set `IMAGE_PLATFORMS` to only your platform.
+- **Builds happen on GitHub** by default, never on the VM. Multi-platform (arm64 under emulation) is the slow part; set `IMAGE_PLATFORMS` to only your platform. With `BUILD_ON_SERVER` they happen on the VM instead, natively, while the live site keeps running: about 1–2 minutes on 2 Ampere OCPUs. `build-images.sh` refuses to start with less than 6 GB free.
 - **Measure before resizing:**
   - `docker stats` and `free -m` for memory;
   - `uptime` for load;
