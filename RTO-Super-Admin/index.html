@@ -6,6 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="RTO Super Admin - Enterprise Regional Transport Office Management Dashboard" />
     <title>RTO Super Admin</title>
+    <script>
+      // "dealer.dcarjt.com." (a trailing dot, e.g. from a link that swallowed a full stop) loads this app
+      // under another origin, which the API's CORS rejects ("Network error" on login). Go to the real one.
+      if (location.hostname.slice(-1) === '.') {
+        var canonical = new URL(location.href)
+        canonical.hostname = canonical.hostname.replace(/\.+$/, '')
+        location.replace(canonical.href)
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
