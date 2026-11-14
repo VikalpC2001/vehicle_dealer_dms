@@ -9,7 +9,8 @@
       "package_name": "com.vehicledealer.dms",
       "sha256_cert_fingerprints": [
         "FB:60:5B:AA:94:D7:AA:C2:9A:73:50:97:BE:51:FC:63:AE:F6:CB:34:D8:AB:7C:8E:0A:FB:2C:6B:E2:85:37:91",
-        "C8:D1:18:E0:3F:64:29:74:86:04:88:1F:13:5D:50:02:C9:DF:AF:EA:9F:CF:28:E3:FD:71:43:AA:E8:E5:B4:42"
+        "C8:D1:18:E0:3F:64:29:74:86:04:88:1F:13:5D:50:02:C9:DF:AF:EA:9F:CF:28:E3:FD:71:43:AA:E8:E5:B4:42",
+        "BC:DF:0A:B2:AB:D1:B4:3B:97:7F:DF:BF:44:66:64:5B:AA:5C:AF:1D:2F:9E:CB:E9:89:B5:41:EE:20:79:5D:75"
       ]
     }
   }
