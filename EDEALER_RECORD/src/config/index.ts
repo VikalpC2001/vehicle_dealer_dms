@@ -38,6 +38,20 @@ const envSchema = z.object({
     .transform((val) => val.split(',').map((origin) => origin.trim())),
   WEBAUTHN_RP_ID: z.string().min(1).default('localhost'),
   WEBAUTHN_RP_ORIGIN: z.string().url().default('http://localhost:4002'),
+  /**
+   * More origins the passkey verify calls accept, comma-separated: the mobile app's
+   * `android:apk-key-hash:<base64url SHA-256 of the signing certificate>` values (Android signs passkey
+   * responses with the app origin, not the website). Empty = only WEBAUTHN_RP_ORIGIN.
+   */
+  WEBAUTHN_EXTRA_ORIGINS: z
+    .string()
+    .default('')
+    .transform((val) =>
+      val
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
   GEMINI_API_KEY: z.string().min(1),
   /**
    * Gemini vision model used to extract RC / ID fields directly from the image. A lite model is cheapest;

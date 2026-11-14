@@ -894,7 +894,7 @@ $S/dc.sh exec postgres psql -U dcarjt -d dcarjt -c 'SELECT now(), pg_size_pretty
 | API calls return JSON `503` | The API container is down or restarting: `$S/dc.sh ps`, `$S/dc.sh logs --tail=200 api`. |
 | `429 Too many attempts` | nginx's per-visitor limits (`AUTH_RATE_*` for sign-in, OTP, registration and invitations; `PUBLIC_WRITE_RATE_*` for uploads and OCR) in `.env`. A visitor is one IPv4 address or IPv6 /64, taken from Cloudflare. Many staff behind one office connection share a budget: raise the limits if real users hit them, then re-deploy (section 11). |
 | Browser: CORS error | `ALLOWED_ORIGINS` in `api.env` must be exactly `https://dcarjt.com` (scheme + host, no slash); recreate the API. |
-| Passkeys fail | `WEBAUTHN_RP_ID=dcarjt.com`, `WEBAUTHN_RP_ORIGIN=https://dcarjt.com`. |
+| Passkeys fail | `WEBAUTHN_RP_ID` / `WEBAUTHN_RP_ORIGIN` must be the web app's domain and origin. Mobile app: `WEBAUTHN_EXTRA_ORIGINS` lists its `android:apk-key-hash:…` origins, and `https://<DOMAIN>/.well-known/assetlinks.json` and `apple-app-site-association` (in `RTO-Super-Admin/public/.well-known/`) must return JSON. |
 | Uploaded images or PDFs do not show | `BASE_URL=https://api.dcarjt.com`, `UPLOAD_PUBLIC_URLS_FROM_BASE_URL_ONLY=true`, `UPLOAD_CROSS_ORIGIN_RESOURCE_POLICY=same-site`, and `ALLOWED_ORIGINS` must list the web app's origin (it also decides who may embed PDFs). |
 | API logs `P1000` / authentication failed | `DATABASE_URL` password ≠ the database user's real password. `postgres.env` only applies when the volume is first created (section 11). |
 | API cannot reach Gemini / SMTP | VCN egress rules; `$S/dc.sh exec api node -e "fetch('https://generativelanguage.googleapis.com').then(r=>console.log(r.status))"`. |

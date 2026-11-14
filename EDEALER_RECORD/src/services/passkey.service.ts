@@ -24,7 +24,8 @@ import {
 import { parseChallengeFromClientDataJSON } from '../utils/webauthn';
 
 const rpID = config.WEBAUTHN_RP_ID;
-const rpOrigin = config.WEBAUTHN_RP_ORIGIN;
+/** The website plus the mobile apps' origins (Android sends `android:apk-key-hash:…`). */
+const expectedOrigins = [config.WEBAUTHN_RP_ORIGIN, ...config.WEBAUTHN_EXTRA_ORIGINS];
 
 /**
  * Generates WebAuthn registration options for the given user and stores the challenge.
@@ -44,6 +45,8 @@ export async function getRegistrationOptions(userId: string): Promise<PublicKeyC
     rpName: 'EDealer',
     rpID: rpID === 'localhost' ? 'localhost' : rpID,
     userName: user.emailId,
+    // Shown as the passkey's label in the phone's password manager.
+    userDisplayName: user.userName,
     userID: Buffer.from(userId, 'utf8'),
     excludeCredentials,
     authenticatorSelection: {
@@ -71,7 +74,7 @@ export async function verifyRegistration(
   const verification = await verifyRegistrationResponse({
     response,
     expectedChallenge: challenge,
-    expectedOrigin: [rpOrigin],
+    expectedOrigin: expectedOrigins,
     expectedRPID: rpID,
   });
 
@@ -143,7 +146,7 @@ export async function verifyAuthentication(
   const verification = await verifyAuthenticationResponse({
     response,
     expectedChallenge: challenge,
-    expectedOrigin: [rpOrigin],
+    expectedOrigin: expectedOrigins,
     expectedRPID: rpID,
     credential: {
       id: passkey.credentialId,
