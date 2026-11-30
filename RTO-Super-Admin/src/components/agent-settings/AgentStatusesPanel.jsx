@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { agentStatusService } from '@/services/agentStatusService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 let tmpId = 0
 
@@ -24,10 +25,10 @@ export function AgentStatusesPanel() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">RTO Statuses</CardTitle>
+          <CardTitle className="text-base">{t('RTO Statuses')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         </CardContent>
       </Card>
     )
@@ -61,9 +62,9 @@ function StatusesEditor({ initial }) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agent-statuses'] })
-      toast({ title: 'Statuses saved', variant: 'success' })
+      toast({ title: t('Statuses saved'), variant: 'success' })
     },
-    onError: (err) => toast({ title: 'Could not save statuses', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not save statuses'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const update = (key, patch) => setRows((rs) => rs.map((r) => (r._key === key ? { ...r, ...patch } : r)))
@@ -84,18 +85,18 @@ function StatusesEditor({ initial }) {
     <Card>
       <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
-          <CardTitle className="text-base">RTO Statuses</CardTitle>
+          <CardTitle className="text-base">{t('RTO Statuses')}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            Customize the statuses and their order. Used on assignments you work on.
+            {t('Customize the statuses and their order. Used on assignments you work on.')}
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={addRow}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add
+          <Plus className="mr-1.5 h-4 w-4" /> {t('Add')}
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
         {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No statuses yet. Add one to get started.</p>
+          <p className="text-sm text-muted-foreground">{t('No statuses yet. Add one to get started.')}</p>
         ) : (
           rows.map((r, i) => (
             <div key={r._key} className="flex items-center gap-2">
@@ -104,20 +105,20 @@ function StatusesEditor({ initial }) {
                 value={/^#[0-9a-fA-F]{6}$/.test(r.colour) ? r.colour : '#3b82f6'}
                 onChange={(e) => update(r._key, { colour: e.target.value })}
                 className="h-9 w-10 shrink-0 cursor-pointer rounded border border-border bg-card"
-                aria-label="Status colour"
+                aria-label={t('Status colour')}
               />
               <Input
                 value={r.statusName}
                 onChange={(e) => update(r._key, { statusName: e.target.value })}
-                placeholder="Status name"
+                placeholder={t('Status name')}
               />
-              <Button variant="ghost" size="icon" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
+              <Button variant="ghost" size="icon" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t('Move up')}>
                 <ArrowUp className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label="Move down">
+              <Button variant="ghost" size="icon" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label={t('Move down')}>
                 <ArrowDown className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => removeRow(r._key)} aria-label="Delete status">
+              <Button variant="ghost" size="icon" onClick={() => removeRow(r._key)} aria-label={t('Delete status')}>
                 <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
             </div>
@@ -126,9 +127,9 @@ function StatusesEditor({ initial }) {
         <div className="flex justify-end pt-2">
           <Button onClick={() => saveMutation.mutate()} disabled={!canSave || saveMutation.isPending}>
             {saveMutation.isPending ? (
-              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</>
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</>
             ) : (
-              <><Save className="mr-2 h-4 w-4" /> Save changes</>
+              <><Save className="mr-2 h-4 w-4" /> {t('Save changes')}</>
             )}
           </Button>
         </div>

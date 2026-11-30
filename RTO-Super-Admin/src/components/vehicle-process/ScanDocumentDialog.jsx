@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { t } from '@/i18n'
 
 /**
  * Shown when the user clicks Next while the RC OCR is still running. Displays an animated card-scanner
@@ -26,11 +27,11 @@ export function ScanDocumentDialog({ open, status, onManual }) {
     <Dialog open={open} onOpenChange={(next) => { if (!next) onManual() }}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>{failed ? 'Couldn’t read the document' : 'Scanning document…'}</DialogTitle>
+          <DialogTitle>{failed ? t('Couldn’t read the document') : t('Scanning document…')}</DialogTitle>
           <DialogDescription>
             {failed
-              ? 'We couldn’t extract the details automatically. You can enter them manually.'
-              : 'Reading the RC and filling the details — this only takes a moment.'}
+              ? t('We couldn’t extract the details automatically. You can enter them manually.')
+              : t('Reading the RC and filling the details — this only takes a moment.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -51,19 +52,19 @@ export function ScanDocumentDialog({ open, status, onManual }) {
 
           {failed ? (
             <Button onClick={onManual} className="w-full">
-              <PenLine className="mr-2 h-4 w-4" /> Enter details manually
+              <PenLine className="mr-2 h-4 w-4" /> {t('Enter details manually')}
             </Button>
           ) : (
             <>
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Scanning…
+                <Loader2 className="h-4 w-4 animate-spin" /> {t('Scanning…')}
               </p>
               <button
                 type="button"
                 onClick={onManual}
                 className="text-xs text-muted-foreground underline-offset-2 hover:underline"
               >
-                Enter details manually instead
+                {t('Enter details manually instead')}
               </button>
             </>
           )}

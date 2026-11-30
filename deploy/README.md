@@ -543,7 +543,7 @@ Rules: `KEY=value`, one per line, no spaces around `=`. In `.env` and `postgres.
 | Variable | Set by | Value |
 |----------|--------|-------|
 | `VITE_API_BASE_URL` | deploy workflow, from `vars.API_DOMAIN`; with `BUILD_ON_SERVER`, `build-images.sh` from `API_DOMAIN` in the server's `.env` | `https://api.dcarjt.com/api/v1` |
-| `VITE_APP_NAME` | Dockerfile default | `RTO Super Admin` |
+| `VITE_APP_NAME` | Dockerfile default | `E Dealer Book` |
 | `VITE_TOKEN_KEY`, `VITE_REFRESH_TOKEN_KEY` | defaults in `src/lib/constants.js` | browser storage key names |
 
 **Applying a change on the server.** **[VM · deploy]**, with `S=/opt/dcarjt/current/scripts`:

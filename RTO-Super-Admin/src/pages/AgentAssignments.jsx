@@ -16,11 +16,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { processAssignmentService } from '@/services/processAssignmentService'
+import { localDigits, t, tc } from '@/i18n'
 
 const ALL_DEALERS = '__all__'
 
 function dealerNameOf(row) {
-  return row?.process?.dealer?.firmName ?? 'Unknown'
+  return row?.process?.dealer?.firmName ?? t('Unknown')
 }
 
 function registrationOf(row) {
@@ -70,15 +71,15 @@ export default function AgentAssignments() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">Assignments</h1>
-          <p className="text-muted-foreground mt-1">RTO work assigned to you, grouped by source dealer</p>
+          <h1 className="text-3xl font-bold">{t('Assignments')}</h1>
+          <p className="text-muted-foreground mt-1">{t('RTO work assigned to you, grouped by source dealer')}</p>
         </div>
         <Select value={dealerFilter} onValueChange={setDealerFilter}>
           <SelectTrigger className="w-56">
-            <SelectValue placeholder="All dealers" />
+            <SelectValue placeholder={t('All dealers')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_DEALERS}>All dealers</SelectItem>
+            <SelectItem value={ALL_DEALERS}>{t('All dealers')}</SelectItem>
             {dealerOptions.map((name) => (
               <SelectItem key={name} value={name}>{name}</SelectItem>
             ))}
@@ -94,8 +95,8 @@ export default function AgentAssignments() {
         </div>
       ) : groups.length === 0 ? (
         <EmptyState
-          title="No assignments yet"
-          description="Work assigned to you by dealers will show up here."
+          title={t('No assignments yet')}
+          description={t('Work assigned to you by dealers will show up here.')}
         />
       ) : (
         <div className="space-y-6">
@@ -106,7 +107,7 @@ export default function AgentAssignments() {
                   <Building2 className="h-4 w-4 text-muted-foreground" />
                   {group.name}
                 </CardTitle>
-                <Badge variant="secondary">{group.rows.length}</Badge>
+                <Badge variant="secondary">{localDigits(group.rows.length)}</Badge>
               </CardHeader>
               <CardContent>
                 <div className="divide-y divide-border">
@@ -125,7 +126,7 @@ export default function AgentAssignments() {
                         {row.agentStatus ? (
                           <AgentStatusPill status={row.agentStatus} />
                         ) : (
-                          <Badge variant="secondary">Unassigned</Badge>
+                          <Badge variant="secondary">{tc('agent status', 'Unassigned')}</Badge>
                         )}
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </div>

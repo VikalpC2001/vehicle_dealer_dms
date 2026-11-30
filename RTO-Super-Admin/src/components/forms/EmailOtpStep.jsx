@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { registrationService } from '@/services/registrationService'
 import { getErrorCode, getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { useResendCooldown } from '@/hooks/useResendCooldown'
+import { t } from '@/i18n'
 
 const OTP_LENGTH = 6
 
@@ -26,6 +28,8 @@ export function EmailOtpStep({ email, onVerified, autoResend = false, onBack }) 
   const [otp, setOtp] = useState('')
   const [wrongCode, setWrongCode] = useState(false) // red boxes after a failed verification, until edited
   const [verifying, setVerifying] = useState(false)
+  const [resending, setResending] = useState(false)
+  const cooldown = useResendCooldown() // a code was just sent (register, or autoResend below)
   const sentRef = useRef(false)
   const inputRef = useRef(null)
   const otpRef = useRef('') // the code in the boxes right now; `otp` inside verify() is the one that was submitted
@@ -54,21 +58,26 @@ export function EmailOtpStep({ email, onVerified, autoResend = false, onBack }) 
       // 4006 = the server rejected this code. Red only for that (not a network or server error),
       // and only if that code is still what the boxes hold.
       if (getErrorCode(err) === 4006 && otpRef.current === otp) setWrongCode(true)
-      toast({ title: 'Verification failed', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Verification failed'), description: getErrorMessage(err), variant: 'destructive' })
     } finally {
       setVerifying(false)
     }
   }
 
   const resend = async () => {
+    if (!cooldown.canResend || resending) return
+    setResending(true)
     try {
       await registrationService.resendOtp(email)
+      cooldown.restart()
       // The previous code no longer works, so start the boxes afresh for the new one.
       changeOtp('')
       inputRef.current?.focus()
-      toast({ title: 'Code re-sent', description: 'Check your email for a new code.', variant: 'success' })
+      toast({ title: t('Code re-sent'), description: t('Check your email for a new code.'), variant: 'success' })
     } catch (err) {
-      toast({ title: 'Could not resend', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Could not resend'), description: getErrorMessage(err), variant: 'destructive' })
+    } finally {
+      setResending(false)
     }
   }
 
@@ -78,13 +87,13 @@ export function EmailOtpStep({ email, onVerified, autoResend = false, onBack }) 
         <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
           <MailCheck className="h-6 w-6 text-primary" />
         </div>
-        <CardTitle className="text-2xl">Verify your email</CardTitle>
-        <CardDescription>Enter the 6-digit code sent to {email}.</CardDescription>
+        <CardTitle className="text-2xl">{t('Verify your email')}</CardTitle>
+        <CardDescription>{t('Enter the {count}-digit code sent to {email}.', { count: OTP_LENGTH, email })}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={verify} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email-otp" className="block text-center">Verification code</Label>
+            <Label htmlFor="email-otp" className="block text-center">{t('Verification code')}</Label>
             <OtpInput
               ref={inputRef}
               id="email-otp"
@@ -96,19 +105,30 @@ export function EmailOtpStep({ email, onVerified, autoResend = false, onBack }) 
             />
           </div>
           <Button type="submit" className="w-full" size="lg" disabled={verifying || otp.length !== OTP_LENGTH}>
-            {verifying ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Verifying…</> : 'Verify & continue'}
+            {verifying ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Verifying…')}</> : t('Verify & continue')}
           </Button>
           <div className="flex items-center justify-between text-sm">
             {onBack ? (
               <button type="button" onClick={onBack} className="text-muted-foreground hover:underline">
-                Back
+                {t('Back')}
               </button>
             ) : (
               <span />
             )}
-            <button type="button" onClick={resend} className="text-primary font-medium hover:underline">
-              Resend code
-            </button>
+            {cooldown.canResend ? (
+              <button
+                type="button"
+                onClick={resend}
+                disabled={resending}
+                className="text-primary font-medium hover:underline disabled:opacity-50"
+              >
+                {resending ? t('Sending...') : t('Resend code')}
+              </button>
+            ) : (
+              <span className="text-muted-foreground tabular-nums">
+                {t('Resend code in {seconds}s', { seconds: cooldown.secondsLeft })}
+              </span>
+            )}
           </div>
         </form>
       </CardContent>

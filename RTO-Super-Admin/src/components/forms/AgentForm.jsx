@@ -8,29 +8,29 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { StateCitySelect } from '@/components/common/StateCitySelect'
+import { MobileInput } from '@/components/common/MobileInput'
+import { optionalMobileField } from '@/lib/inputMasks'
 import { parseValidationErrors } from '@/lib/authErrors'
+import { t } from '@/i18n'
 
 const optionalPincode = z.string().refine((val) => val === '' || /^\d{6}$/.test(val), {
-  message: 'Pincode must be 6 digits',
-})
-const optionalMobile = z.string().refine((val) => val === '' || /^\d{10}$/.test(val), {
-  message: 'Mobile number must be 10 digits',
+  message: t('Pincode must be 6 digits'),
 })
 const optionalEmail = z.string().refine((val) => val === '' || z.string().email().safeParse(val).success, {
-  message: 'Please enter a valid email',
+  message: t('Please enter a valid email'),
 })
 
 export const agentSchema = z.object({
-  firmName: z.string().min(2, 'Firm name is required'),
-  agentName: z.string().min(2, 'Agent name is required'),
-  displayName: z.string().min(2, 'Display name is required'),
+  firmName: z.string().min(2, t('Firm name is required')),
+  agentName: z.string().min(2, t('Agent name is required')),
+  displayName: z.string().min(2, t('Display name is required')),
   address: z.string().optional().default(''),
   city: z.string().optional().default(''),
   state: z.string().optional().default(''),
   pincode: optionalPincode,
-  mobileNo: optionalMobile,
+  mobileNo: optionalMobileField,
   emailId: optionalEmail,
-  whatsappNo: optionalMobile,
+  whatsappNo: optionalMobileField,
   isSubscribe: z.boolean(),
 })
 
@@ -55,7 +55,7 @@ export const defaultAgentValues = {
  * @param {boolean} [props.loading]
  * @param {string} [props.submitLabel]
  */
-export function AgentForm({ defaultValues, onSubmit, loading, submitLabel = 'Save Agent' }) {
+export function AgentForm({ defaultValues, onSubmit, loading, submitLabel = t('Save Agent') }) {
   // `values` reactively syncs the form (incl. Controller-bound state/city) to `defaultValues`.
   const formValues = useMemo(() => ({ ...defaultAgentValues, ...defaultValues }), [defaultValues])
 
@@ -88,28 +88,28 @@ export function AgentForm({ defaultValues, onSubmit, loading, submitLabel = 'Sav
   return (
     <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Field label="Firm Name" id="firmName" error={errors.firmName?.message}>
-          <Input id="firmName" placeholder="ABC RTO Services" {...register('firmName')} />
+        <Field label={t('Firm Name')} id="firmName" error={errors.firmName?.message}>
+          <Input id="firmName" placeholder={t('ABC RTO Services')} {...register('firmName')} />
         </Field>
-        <Field label="Agent Name" id="agentName" error={errors.agentName?.message}>
-          <Input id="agentName" placeholder="John Agent" {...register('agentName')} />
+        <Field label={t('Agent Name')} id="agentName" error={errors.agentName?.message}>
+          <Input id="agentName" placeholder={t('John Agent')} {...register('agentName')} />
         </Field>
-        <Field label="Display Name" id="displayName" error={errors.displayName?.message}>
-          <Input id="displayName" placeholder="ABC RTO Services" {...register('displayName')} />
+        <Field label={t('Display Name')} id="displayName" error={errors.displayName?.message}>
+          <Input id="displayName" placeholder={t('ABC RTO Services')} {...register('displayName')} />
         </Field>
-        <Field label="Email" id="emailId" error={errors.emailId?.message}>
+        <Field label={t('Email')} id="emailId" error={errors.emailId?.message}>
           <Input id="emailId" type="email" placeholder="agent@example.com" {...register('emailId')} />
         </Field>
-        <Field label="Mobile Number" id="mobileNo" error={errors.mobileNo?.message}>
-          <Input id="mobileNo" placeholder="9876543210" maxLength={10} {...register('mobileNo')} />
+        <Field label={t('Mobile Number')} id="mobileNo" error={errors.mobileNo?.message}>
+          <MobileInput id="mobileNo" {...register('mobileNo')} />
         </Field>
-        <Field label="WhatsApp Number" id="whatsappNo" error={errors.whatsappNo?.message}>
-          <Input id="whatsappNo" placeholder="9876543210" maxLength={10} {...register('whatsappNo')} />
+        <Field label={t('WhatsApp Number')} id="whatsappNo" error={errors.whatsappNo?.message}>
+          <MobileInput id="whatsappNo" {...register('whatsappNo')} />
         </Field>
       </div>
 
-      <Field label="Address" id="address" error={errors.address?.message}>
-        <Input id="address" placeholder="123 Main St" {...register('address')} />
+      <Field label={t('Address')} id="address" error={errors.address?.message}>
+        <Input id="address" placeholder={t('123 Main St')} {...register('address')} />
       </Field>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -133,21 +133,21 @@ export function AgentForm({ defaultValues, onSubmit, loading, submitLabel = 'Sav
             />
           )}
         />
-        <Field label="Pincode" id="pincode" error={errors.pincode?.message}>
+        <Field label={t('Pincode')} id="pincode" error={errors.pincode?.message}>
           <Input id="pincode" placeholder="400001" maxLength={6} {...register('pincode')} />
         </Field>
       </div>
 
       <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-4">
         <div>
-          <p className="text-sm font-medium">Subscription Active</p>
-          <p className="text-xs text-muted-foreground">Enable agent subscription status</p>
+          <p className="text-sm font-medium">{t('Subscription Active')}</p>
+          <p className="text-xs text-muted-foreground">{t('Enable agent subscription status')}</p>
         </div>
         <Switch checked={isSubscribe} onCheckedChange={(v) => setValue('isSubscribe', v)} />
       </div>
 
       <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : submitLabel}
+        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving...')}</> : submitLabel}
       </Button>
     </form>
   )

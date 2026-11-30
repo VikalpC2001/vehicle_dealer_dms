@@ -10,6 +10,7 @@ import { agentService, getAgentId } from '@/services/agentService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { t, localDigits } from '@/i18n'
 
 /** One subscribable party row with a live isSubscribe toggle (module-level → no remount churn). */
 function SubscriptionRow({ name, sub, subscribed, pending, onToggle }) {
@@ -21,7 +22,7 @@ function SubscriptionRow({ name, sub, subscribed, pending, onToggle }) {
       </div>
       <div className="flex items-center gap-3">
         <Badge variant={subscribed ? 'success' : 'secondary'}>
-          {subscribed ? 'Subscribed' : 'Not subscribed'}
+          {subscribed ? t('Subscribed') : t('Not subscribed')}
         </Badge>
         <Switch checked={subscribed} disabled={pending} onCheckedChange={onToggle} />
       </div>
@@ -54,18 +55,18 @@ export default function Subscriptions() {
     mutationFn: ({ id, isSubscribe }) => dealerService.setSubscription(id, isSubscribe),
     onSuccess: (_res, vars) => {
       queryClient.invalidateQueries({ queryKey: ['dealers'] })
-      toast({ title: vars.isSubscribe ? 'Dealer subscribed' : 'Dealer unsubscribed', variant: 'success' })
+      toast({ title: vars.isSubscribe ? t('Dealer subscribed') : t('Dealer unsubscribed'), variant: 'success' })
     },
-    onError: (err) => toast({ title: 'Could not update', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not update'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const agentMutation = useMutation({
     mutationFn: ({ id, isSubscribe }) => agentService.setSubscription(id, isSubscribe),
     onSuccess: (_res, vars) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] })
-      toast({ title: vars.isSubscribe ? 'Agent subscribed' : 'Agent unsubscribed', variant: 'success' })
+      toast({ title: vars.isSubscribe ? t('Agent subscribed') : t('Agent unsubscribed'), variant: 'success' })
     },
-    onError: (err) => toast({ title: 'Could not update', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not update'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const dealerActive = dealers.filter((d) => d.isSubscribe).length
@@ -74,14 +75,14 @@ export default function Subscriptions() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Subscriptions</h1>
-        <p className="text-muted-foreground mt-1">Grant or revoke dealer and agent subscriptions</p>
+        <h1 className="text-3xl font-bold">{t('Subscriptions')}</h1>
+        <p className="text-muted-foreground mt-1">{t('Grant or revoke dealer and agent subscriptions')}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {[
-          { label: 'Subscribed dealers', count: `${dealerActive} / ${dealers.length}`, icon: Store },
-          { label: 'Subscribed agents', count: `${agentActive} / ${agents.length}`, icon: UserCog },
+          { label: t('Subscribed dealers'), count: localDigits(`${dealerActive} / ${dealers.length}`), icon: Store },
+          { label: t('Subscribed agents'), count: localDigits(`${agentActive} / ${agents.length}`), icon: UserCog },
         ].map((stat, i) => (
           <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
             <Card>
@@ -99,21 +100,21 @@ export default function Subscriptions() {
 
       <Tabs defaultValue="dealers">
         <TabsList>
-          <TabsTrigger value="dealers">Dealers</TabsTrigger>
-          <TabsTrigger value="agents">Agents</TabsTrigger>
+          <TabsTrigger value="dealers">{t('Dealers')}</TabsTrigger>
+          <TabsTrigger value="agents">{t('Agents')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="dealers">
           <Card>
             <CardHeader className="flex-row items-center gap-2 space-y-0">
               <Store className="h-4 w-4 text-muted-foreground" />
-              <CardTitle className="text-base">Dealers</CardTitle>
+              <CardTitle className="text-base">{t('Dealers')}</CardTitle>
             </CardHeader>
             <CardContent>
               {dealersLoading ? (
-                <p className="text-sm text-muted-foreground">Loading…</p>
+                <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
               ) : dealers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No dealers.</p>
+                <p className="text-sm text-muted-foreground">{t('No dealers.')}</p>
               ) : (
                 <div className="divide-y divide-border">
                   {dealers.map((d) => (
@@ -136,13 +137,13 @@ export default function Subscriptions() {
           <Card>
             <CardHeader className="flex-row items-center gap-2 space-y-0">
               <UserCog className="h-4 w-4 text-muted-foreground" />
-              <CardTitle className="text-base">Agents</CardTitle>
+              <CardTitle className="text-base">{t('Agents')}</CardTitle>
             </CardHeader>
             <CardContent>
               {agentsLoading ? (
-                <p className="text-sm text-muted-foreground">Loading…</p>
+                <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
               ) : agents.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No agents.</p>
+                <p className="text-sm text-muted-foreground">{t('No agents.')}</p>
               ) : (
                 <div className="divide-y divide-border">
                   {agents.map((a) => (
@@ -164,7 +165,7 @@ export default function Subscriptions() {
 
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <CheckCircle className="h-3.5 w-3.5 text-success" />
-        Subscriptions are granted manually here; payment/billing is not wired yet.
+        {t('Subscriptions are granted manually here; payment/billing is not wired yet.')}
       </p>
     </div>
   )

@@ -28,12 +28,13 @@ import { getErrorMessage } from '@/lib/authErrors'
 import { formatDate } from '@/lib/utils'
 import { exportProcessImagesZip } from '@/lib/zip'
 import { toast } from '@/hooks/use-toast'
+import { t, localDigits } from '@/i18n'
 
 const TABS = [
-  { value: 'vehicle', label: 'Vehicle & Persons' },
-  { value: 'rto', label: 'RTO & RC Book' },
-  { value: 'documents', label: 'Documents' },
-  { value: 'vehicle-photos', label: 'Vehicle Photos' },
+  { value: 'vehicle', label: t('Vehicle & Persons') },
+  { value: 'rto', label: t('RTO & RC Book') },
+  { value: 'documents', label: t('Documents') },
+  { value: 'vehicle-photos', label: t('Vehicle Photos') },
 ]
 
 /** Read-only party card (seller/owner or buyer) — the agent views but cannot edit the dealer's persons. */
@@ -52,7 +53,7 @@ function PersonReadonlyCard({ title, icon: Icon, person }) {
             {person.address && <p className="text-muted-foreground">{person.address}</p>}
           </div>
         ) : (
-          <p className="text-muted-foreground">Not recorded.</p>
+          <p className="text-muted-foreground">{t('Not recorded.')}</p>
         )}
       </CardContent>
     </Card>
@@ -91,9 +92,9 @@ export default function AgentAssignmentDetail() {
         })
       queryClient.invalidateQueries({ queryKey: ['agent-assignment', id] })
       queryClient.invalidateQueries({ queryKey: ['agent-assignments'] })
-      toast({ title: 'Status updated', variant: 'success' })
+      toast({ title: t('Status updated'), variant: 'success' })
     },
-    onError: (err) => toast({ title: 'Could not change status', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not change status'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const assignment = data?.assignment ?? {}
@@ -109,17 +110,17 @@ export default function AgentAssignmentDetail() {
   const currentStatusId = assignment?.agentStatus?.statusId ?? ''
   // While a change is saving show the status being saved; otherwise the saved one ('' = none yet).
   const statusValue = statusMutation.isPending ? String(statusMutation.variables) : currentStatusId ? String(currentStatusId) : ''
-  const serviceLabel = assignment?.service?.serviceName ?? assignment?.service?.shortName ?? 'RTO service'
+  const serviceLabel = assignment?.service?.serviceName ?? assignment?.service?.shortName ?? t('RTO service')
 
   const vehicleRows = [
-    ['Registration Number', vehicle.registrationNumber],
-    ['Registration Date', vehicle.registrationDate ? formatDate(vehicle.registrationDate) : null],
-    ['Make', vehicle.make],
-    ['Model', vehicle.model],
-    ['Chassis Number', vehicle.chassisNumber],
-    ['Engine Number', vehicle.engineNumber],
-    ['Vehicle Type', vehicle.vehicleType],
-    ['Mfg. Month / Year', [vehicle.manufactureMonth, vehicle.manufactureYear].filter(Boolean).join(' / ')],
+    [t('Registration Number'), vehicle.registrationNumber],
+    [t('Registration Date'), vehicle.registrationDate ? formatDate(vehicle.registrationDate) : null],
+    [t('Make'), vehicle.make],
+    [t('Model'), vehicle.model],
+    [t('Chassis Number'), vehicle.chassisNumber],
+    [t('Engine Number'), vehicle.engineNumber],
+    [t('Vehicle Type'), vehicle.vehicleType],
+    [t('Mfg. Month / Year'), localDigits([vehicle.manufactureMonth, vehicle.manufactureYear].filter(Boolean).join(' / '))],
   ].filter(([, value]) => value)
 
   const handleExport = async () => {
@@ -127,7 +128,7 @@ export default function AgentAssignmentDetail() {
     try {
       await exportProcessImagesZip(vehicle, photos)
     } catch (err) {
-      toast({ title: 'Export failed', description: getErrorMessage(err) || err.message, variant: 'destructive' })
+      toast({ title: t('Export failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
     } finally {
       setExporting(false)
     }
@@ -137,11 +138,11 @@ export default function AgentAssignmentDetail() {
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <Button variant="ghost" size="sm" className="mb-1 -ml-2 h-7 px-2 text-muted-foreground" onClick={() => navigate('/agent/assignments')}>
-          <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+          <ArrowLeft className="mr-1.5 h-4 w-4" /> {t('Back')}
         </Button>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold">{vehicle.registrationNumber || 'Assignment'}</h1>
+            <h1 className="truncate text-xl font-bold">{vehicle.registrationNumber || t('Assignment')}</h1>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               {dealer && (
                 <span className="flex items-center gap-1">
@@ -159,7 +160,7 @@ export default function AgentAssignmentDetail() {
                 disabled={statusMutation.isPending}
               >
                 <SelectTrigger className="w-48">
-                  <SelectValue placeholder="Set status" />
+                  <SelectValue placeholder={t('Set status')} />
                 </SelectTrigger>
                 <SelectContent>
                   {statuses.map((s) => (
@@ -182,12 +183,12 @@ export default function AgentAssignmentDetail() {
         </div>
         {data && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">Tags</span>
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">{t('Tags')}</span>
             {/* Read-only: an agent can't edit the dealer's tags on an assigned process. */}
             {processTags.length > 0 ? (
-              processTags.map((t) => <TagChip key={t.tagId} name={t.tagName} colour={t.colour} />)
+              processTags.map((tag) => <TagChip key={tag.tagId} name={tag.tagName} colour={tag.colour} />)
             ) : (
-              <span className="text-sm text-muted-foreground">No tags</span>
+              <span className="text-sm text-muted-foreground">{t('No tags')}</span>
             )}
           </div>
         )}
@@ -199,7 +200,7 @@ export default function AgentAssignmentDetail() {
           <Skeleton className="h-32 w-full rounded-xl" />
         </div>
       ) : isError || !data ? (
-        <EmptyState title="Assignment not found" description="This assignment may have been removed or you don't have access." />
+        <EmptyState title={t('Assignment not found')} description={t('This assignment may have been removed or you don\'t have access.')} />
       ) : (
         <Tabs value={tab} onValueChange={setTab} className="space-y-4">
           <AnimatedTabsList tabs={TABS} value={tab} layoutId="agent-assignment-tab" className="w-full" />
@@ -209,11 +210,11 @@ export default function AgentAssignmentDetail() {
             <Card>
               <CardHeader className="flex-row items-center gap-2 space-y-0">
                 <Car className="h-4 w-4 text-muted-foreground" />
-                <CardTitle className="text-base">Vehicle</CardTitle>
+                <CardTitle className="text-base">{t('Vehicle')}</CardTitle>
               </CardHeader>
               <CardContent>
                 {vehicleRows.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No vehicle details available.</p>
+                  <p className="text-sm text-muted-foreground">{t('No vehicle details available.')}</p>
                 ) : (
                   <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
                     {vehicleRows.map(([label, value]) => (
@@ -229,8 +230,8 @@ export default function AgentAssignmentDetail() {
 
             {/* Seller & buyer — read-only (the agent views the dealer's parties but can't edit them). */}
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <PersonReadonlyCard title="Seller / Owner" icon={User} person={sellerPerson} />
-              <PersonReadonlyCard title="Buyer" icon={Users} person={buyerPerson} />
+              <PersonReadonlyCard title={t('Seller / Owner')} icon={User} person={sellerPerson} />
+              <PersonReadonlyCard title={t('Buyer')} icon={Users} person={buyerPerson} />
             </div>
           </AnimatedTabPanel>
 
@@ -245,7 +246,7 @@ export default function AgentAssignmentDetail() {
                 invalidateKeys={[['agent-assignment', id]]}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">Not available for this assignment.</p>
+              <p className="text-sm text-muted-foreground">{t('Not available for this assignment.')}</p>
             )}
           </AnimatedTabPanel>
 

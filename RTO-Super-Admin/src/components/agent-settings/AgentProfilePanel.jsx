@@ -9,10 +9,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/context/AuthContext'
 import { StateCitySelect } from '@/components/common/StateCitySelect'
+import { MobileInput } from '@/components/common/MobileInput'
 import { agentService } from '@/services/agentService'
 import { agentSchema } from '@/components/forms/AgentForm'
 import { parseValidationErrors, getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { normalizeMobile } from '@/lib/inputMasks'
+import { t } from '@/i18n'
 
 /** Profile form = the agent fields minus `isSubscribe` (super-admin's; never edited here). */
 const agentProfileSchema = agentSchema.omit({ isSubscribe: true })
@@ -41,8 +44,8 @@ function mapAgent(a = {}) {
     agentName: a.agentName ?? '',
     displayName: a.displayName ?? '',
     emailId: a.emailId ?? '',
-    mobileNo: a.mobileNo ?? '',
-    whatsappNo: a.whatsappNo ?? '',
+    mobileNo: normalizeMobile(a.mobileNo),
+    whatsappNo: normalizeMobile(a.whatsappNo),
     address: a.address ?? '',
     city: a.city ?? '',
     state: a.state ?? '',
@@ -69,7 +72,7 @@ export function AgentProfilePanel() {
     return (
       <Card>
         <CardContent className="py-8 text-sm text-muted-foreground">
-          No agent profile is linked to your account.
+          {t('No agent profile is linked to your account.')}
         </CardContent>
       </Card>
     )
@@ -78,11 +81,11 @@ export function AgentProfilePanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Agent Profile</CardTitle>
+        <CardTitle className="text-base">{t('Agent Profile')}</CardTitle>
       </CardHeader>
       <CardContent>
         {isLoading || !agent ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : (
           <AgentProfileForm agent={agent} />
         )}
@@ -109,39 +112,39 @@ function AgentProfileForm({ agent }) {
     mutationFn: (values) => agentService.updateMe(values),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agent', 'me'] })
-      toast({ title: 'Profile updated', variant: 'success' })
+      toast({ title: t('Profile updated'), variant: 'success' })
     },
     onError: (err) => {
       const fieldErrors = parseValidationErrors(err)
       Object.entries(fieldErrors).forEach(([field, message]) => setError(field, { message }))
-      toast({ title: 'Could not update profile', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Could not update profile'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
   return (
     <form onSubmit={handleSubmit((v) => updateMutation.mutate(toPayload(v)))} className="space-y-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field label="Firm Name" id="firmName" error={errors.firmName?.message}>
+        <Field label={t('Firm Name')} id="firmName" error={errors.firmName?.message}>
           <Input id="firmName" {...register('firmName')} />
         </Field>
-        <Field label="Agent Name" id="agentName" error={errors.agentName?.message}>
+        <Field label={t('Agent Name')} id="agentName" error={errors.agentName?.message}>
           <Input id="agentName" {...register('agentName')} />
         </Field>
-        <Field label="Display Name" id="displayName" error={errors.displayName?.message}>
+        <Field label={t('Display Name')} id="displayName" error={errors.displayName?.message}>
           <Input id="displayName" {...register('displayName')} />
         </Field>
-        <Field label="Email" id="emailId" error={errors.emailId?.message}>
+        <Field label={t('Email')} id="emailId" error={errors.emailId?.message}>
           <Input id="emailId" type="email" {...register('emailId')} />
         </Field>
-        <Field label="Mobile Number" id="mobileNo" error={errors.mobileNo?.message}>
-          <Input id="mobileNo" maxLength={10} {...register('mobileNo')} />
+        <Field label={t('Mobile Number')} id="mobileNo" error={errors.mobileNo?.message}>
+          <MobileInput id="mobileNo" {...register('mobileNo')} />
         </Field>
-        <Field label="WhatsApp Number" id="whatsappNo" error={errors.whatsappNo?.message}>
-          <Input id="whatsappNo" maxLength={10} {...register('whatsappNo')} />
+        <Field label={t('WhatsApp Number')} id="whatsappNo" error={errors.whatsappNo?.message}>
+          <MobileInput id="whatsappNo" {...register('whatsappNo')} />
         </Field>
       </div>
 
-      <Field label="Address" id="address" error={errors.address?.message}>
+      <Field label={t('Address')} id="address" error={errors.address?.message}>
         <Input id="address" {...register('address')} />
       </Field>
 
@@ -166,7 +169,7 @@ function AgentProfileForm({ agent }) {
             />
           )}
         />
-        <Field label="Pincode" id="pincode" error={errors.pincode?.message}>
+        <Field label={t('Pincode')} id="pincode" error={errors.pincode?.message}>
           <Input id="pincode" maxLength={6} {...register('pincode')} />
         </Field>
       </div>
@@ -174,9 +177,9 @@ function AgentProfileForm({ agent }) {
       <div className="flex justify-end">
         <Button type="submit" disabled={updateMutation.isPending}>
           {updateMutation.isPending ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</>
+            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</>
           ) : (
-            'Save Profile'
+            t('Save Profile')
           )}
         </Button>
       </div>

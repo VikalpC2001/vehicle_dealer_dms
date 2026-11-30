@@ -52,6 +52,9 @@ import AgentVehicleProcessDetail from '@/pages/AgentVehicleProcessDetail'
 import AgentBin from '@/pages/AgentBin'
 import AgentSettings from '@/pages/AgentSettings'
 import Ledger from '@/pages/Ledger'
+import DealerPayments from '@/pages/DealerPayments'
+import DealerBanks from '@/pages/DealerBanks'
+import DealerBankDetail from '@/pages/DealerBankDetail'
 import AgentOnboarding from '@/pages/AgentOnboarding'
 import RegistrationRequests from '@/pages/RegistrationRequests'
 import PendingApproval from '@/pages/PendingApproval'
@@ -117,6 +120,9 @@ export default function App() {
                 <Route path="/dealer/agents/:agentId" element={<DealerAgentWork />} />
                 <Route path="/dealer/roles" element={<RolesPermissions />} />
                 <Route path="/dealer/ledger" element={<Ledger />} />
+                <Route path="/dealer/payments" element={<DealerPayments />} />
+                <Route path="/dealer/banks" element={<DealerBanks />} />
+                <Route path="/dealer/banks/:bankId" element={<DealerBankDetail />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['agent']}><DashboardLayout /></ProtectedRoute>}>

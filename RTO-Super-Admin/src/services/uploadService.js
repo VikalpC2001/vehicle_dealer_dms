@@ -2,6 +2,7 @@ import axios from 'axios'
 import api from '@/services/api'
 import { toWebpFile } from '@/lib/image'
 import { DOCUMENT_MIME_TYPES, MAX_UPLOAD_MB } from '@/lib/vehicleProcess'
+import { t } from '@/i18n'
 
 function unwrap(response) {
   return response?.data?.data ?? response?.data ?? response
@@ -37,17 +38,17 @@ const EXT_BY_MIME = {
  * @param {File} file
  */
 export function validateImageFile(file) {
-  if (!file) return { ok: false, error: 'No file selected.' }
+  if (!file) return { ok: false, error: t('No file selected.') }
   if (!DOCUMENT_MIME_TYPES.includes(file.type)) {
-    return { ok: false, error: 'Only PNG, JPEG, WEBP, or PDF files are allowed.' }
+    return { ok: false, error: t('Only PNG, JPEG, WEBP, or PDF files are allowed.') }
   }
   if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-    return { ok: false, error: `File is too large (max ${MAX_UPLOAD_MB} MB).` }
+    return { ok: false, error: t('File is too large (max {mb} MB).', { mb: MAX_UPLOAD_MB }) }
   }
   const ext = file.name.split('.').pop()?.toLowerCase()
   const allowed = EXT_BY_MIME[file.type] ?? []
   if (!ext || !allowed.includes(ext)) {
-    return { ok: false, error: 'File extension does not match its type.' }
+    return { ok: false, error: t('File extension does not match its type.') }
   }
   return { ok: true }
 }

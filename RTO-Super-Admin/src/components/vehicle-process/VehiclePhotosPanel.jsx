@@ -11,6 +11,7 @@ import { processUploadPhotoService } from '@/services/processUploadPhotoService'
 import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { localDigits, t } from '@/i18n'
 
 /** A process holds at most this many free-form vehicle photos (backend-enforced, 409 on exceed). */
 const MAX_VEHICLE_PHOTOS = 5
@@ -58,10 +59,10 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
     onSuccess: () => {
       invalidate()
       setAddOpen(false)
-      toast({ title: 'Photo added', variant: 'success' })
+      toast({ title: t('Photo added'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not add photo', description: getErrorMessage(err) || err.message, variant: 'destructive' }),
+      toast({ title: t('Could not add photo'), description: getErrorMessage(err) || err.message, variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
@@ -69,20 +70,20 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
     onSuccess: () => {
       invalidate()
       setDeleteTarget(null)
-      toast({ title: 'Photo removed', variant: 'success' })
+      toast({ title: t('Photo removed'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not remove photo', description: getErrorMessage(err) || err.message, variant: 'destructive' }),
+      toast({ title: t('Could not remove photo'), description: getErrorMessage(err) || err.message, variant: 'destructive' }),
   })
 
   const setStarredMutation = useMutation({
     mutationFn: (id) => processUploadPhotoService.setStarred(id, dealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Set as profile photo', variant: 'success' })
+      toast({ title: t('Set as profile photo'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not set profile photo', description: getErrorMessage(err) || err.message, variant: 'destructive' }),
+      toast({ title: t('Could not set profile photo'), description: getErrorMessage(err) || err.message, variant: 'destructive' }),
   })
 
   const openGallery = (i) => {
@@ -95,17 +96,17 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
           <ImageIcon className="h-4 w-4 text-muted-foreground" />
-          Vehicle Photos <span className="text-muted-foreground">{count} / {MAX_VEHICLE_PHOTOS}</span>
+          {t('Vehicle Photos')} <span className="text-muted-foreground">{localDigits(count)} / {localDigits(MAX_VEHICLE_PHOTOS)}</span>
         </CardTitle>
         {editable && (
           <Button variant="outline" size="sm" onClick={() => setAddOpen(true)} disabled={atCap}>
-            <Plus className="mr-1.5 h-4 w-4" /> Add photo
+            <Plus className="mr-1.5 h-4 w-4" /> {t('Add photo')}
           </Button>
         )}
       </CardHeader>
       <CardContent>
         {count === 0 ? (
-          <p className="text-sm text-muted-foreground">No vehicle photos uploaded.</p>
+          <p className="text-sm text-muted-foreground">{t('No vehicle photos uploaded.')}</p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {vehiclePhotos.map((photo, i) => (
@@ -117,7 +118,7 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
                   type="button"
                   onClick={() => openGallery(i)}
                   className="block h-full w-full cursor-pointer"
-                  aria-label={`View ${photo.category || 'vehicle photo'}`}
+                  aria-label={t('View {name}', { name: photo.category || t('vehicle photo') })}
                 >
                   {isPdfUrl(photo.photoUrl) ? (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
@@ -127,7 +128,7 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
                   ) : (
                     <img
                       src={toAppImageUrl(photo.photoUrl)}
-                      alt={photo.category || 'Vehicle photo'}
+                      alt={photo.category || t('Vehicle photo')}
                       className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
                       loading="lazy"
                     />
@@ -144,8 +145,8 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
                 {photo.isStarred && (
                   <span
                     className="pointer-events-none absolute left-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-md bg-card/90 shadow-sm"
-                    aria-label="Profile photo"
-                    title="Profile photo"
+                    aria-label={t('Profile photo')}
+                    title={t('Profile photo')}
                   >
                     <Star className="h-3.5 w-3.5 fill-current text-warning" />
                   </span>
@@ -160,8 +161,8 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
                         type="button"
                         onClick={() => setStarredMutation.mutate(photo.processUploadPhotoId)}
                         disabled={setStarredMutation.isPending}
-                        aria-label="Set as profile photo"
-                        title="Set as profile photo"
+                        aria-label={t('Set as profile photo')}
+                        title={t('Set as profile photo')}
                         className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 shadow-sm transition hover:bg-card cursor-pointer disabled:opacity-50"
                       >
                         <Star className="h-3.5 w-3.5 text-warning" />
@@ -170,7 +171,7 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(photo)}
-                      aria-label="Delete vehicle photo"
+                      aria-label={t('Delete vehicle photo')}
                       className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 shadow-sm transition hover:bg-card cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -183,7 +184,7 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
         )}
 
         {editable && atCap && (
-          <p className="mt-3 text-xs text-muted-foreground">Maximum of {MAX_VEHICLE_PHOTOS} vehicle photos reached.</p>
+          <p className="mt-3 text-xs text-muted-foreground">{t('Maximum of {count} vehicle photos reached.', { count: MAX_VEHICLE_PHOTOS })}</p>
         )}
       </CardContent>
 
@@ -200,12 +201,12 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
           <UploadFileDialog
             open={addOpen}
             onOpenChange={setAddOpen}
-            title="Add vehicle photo"
-            description="Name the photo and upload it (max 5 per vehicle)."
+            title={t('Add vehicle photo')}
+            description={t('Name the photo and upload it (max {count} per vehicle).', { count: MAX_VEHICLE_PHOTOS })}
             withName
-            nameLabel="Photo name"
-            namePlaceholder="e.g. Front side, Back side, Left, Right, Engine"
-            submitLabel="Add photo"
+            nameLabel={t('Photo name')}
+            namePlaceholder={t('e.g. Front side, Back side, Left, Right, Engine')}
+            submitLabel={t('Add photo')}
             submitting={createMutation.isPending}
             onSubmit={(file, name) => createMutation.mutate({ file, name })}
           />
@@ -213,9 +214,9 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
           <ConfirmModal
             open={Boolean(deleteTarget)}
             onOpenChange={(next) => !next && setDeleteTarget(null)}
-            title="Delete vehicle photo"
-            description="This permanently removes the photo and its file. This cannot be undone."
-            confirmLabel="Delete"
+            title={t('Delete vehicle photo')}
+            description={t('This permanently removes the photo and its file. This cannot be undone.')}
+            confirmLabel={t('Delete')}
             variant="destructive"
             onConfirm={() => deleteMutation.mutate(deleteTarget.processUploadPhotoId)}
             loading={deleteMutation.isPending}

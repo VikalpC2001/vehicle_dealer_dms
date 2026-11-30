@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label'
 import { vehicleService } from '@/services/vehicleService'
 import { getErrorMessage, parseValidationErrors } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /** Optional whole-number field constrained to a range (empty is allowed). */
 const numberInRange = (min, max, message) =>
@@ -33,8 +34,8 @@ const vehicleEditSchema = z.object({
   chassisNumber: z.string().max(100).optional().or(z.literal('')),
   engineNumber: z.string().max(100).optional().or(z.literal('')),
   registrationDate: z.string().optional().or(z.literal('')),
-  manufactureMonth: numberInRange(1, 12, 'Enter a month between 1 and 12'),
-  manufactureYear: numberInRange(1900, 3000, 'Enter a year between 1900 and 3000'),
+  manufactureMonth: numberInRange(1, 12, t('Enter a month between {min} and {max}', { min: 1, max: 12 })),
+  manufactureYear: numberInRange(1900, 3000, t('Enter a year between {min} and {max}', { min: 1900, max: 3000 })),
 })
 
 const defaultVehicleEditValues = {
@@ -102,13 +103,13 @@ export function VehicleEditDialog({ open, onOpenChange, vehicle, vehicleId }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vehicle-process'] })
       queryClient.invalidateQueries({ queryKey: ['vehicle-processes'] })
-      toast({ title: 'Vehicle updated', variant: 'success' })
+      toast({ title: t('Vehicle updated'), variant: 'success' })
       onOpenChange(false)
     },
     onError: (err) => {
       const fieldErrors = parseValidationErrors(err)
       Object.entries(fieldErrors).forEach(([field, message]) => setError(field, { message }))
-      toast({ title: 'Could not update vehicle', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Could not update vehicle'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -131,37 +132,37 @@ export function VehicleEditDialog({ open, onOpenChange, vehicle, vehicleId }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit vehicle details</DialogTitle>
+          <DialogTitle>{t('Edit vehicle details')}</DialogTitle>
           <DialogDescription>
-            Update the vehicle information. The registration number cannot be changed here.
+            {t('Update the vehicle information. The registration number cannot be changed here.')}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field label="Registration Number" id="registrationNumber">
+            <Field label={t('Registration Number')} id="registrationNumber">
               <Input id="registrationNumber" value={vehicle?.registrationNumber ?? ''} disabled readOnly />
             </Field>
-            <Field label="Registration Date" id="registrationDate" error={errors.registrationDate?.message}>
+            <Field label={t('Registration Date')} id="registrationDate" error={errors.registrationDate?.message}>
               <Input id="registrationDate" type="date" {...register('registrationDate')} />
             </Field>
-            <Field label="Make" id="make" error={errors.make?.message}>
+            <Field label={t('Make')} id="make" error={errors.make?.message}>
               <Input id="make" placeholder="Maruti" {...register('make')} />
             </Field>
-            <Field label="Model" id="model" error={errors.model?.message}>
+            <Field label={t('Model')} id="model" error={errors.model?.message}>
               <Input id="model" placeholder="Swift" {...register('model')} />
             </Field>
-            <Field label="Chassis Number" id="chassisNumber" error={errors.chassisNumber?.message}>
+            <Field label={t('Chassis Number')} id="chassisNumber" error={errors.chassisNumber?.message}>
               <Input id="chassisNumber" placeholder="MBLJF16EDCGA07285" {...register('chassisNumber')} />
             </Field>
-            <Field label="Engine Number" id="engineNumber" error={errors.engineNumber?.message}>
+            <Field label={t('Engine Number')} id="engineNumber" error={errors.engineNumber?.message}>
               <Input id="engineNumber" placeholder="JF16EBCGA06004" {...register('engineNumber')} />
             </Field>
-            <Field label="Vehicle Type" id="vehicleType" error={errors.vehicleType?.message}>
-              <Input id="vehicleType" placeholder="Car / Scooter" {...register('vehicleType')} />
+            <Field label={t('Vehicle Type')} id="vehicleType" error={errors.vehicleType?.message}>
+              <Input id="vehicleType" placeholder={t('Car / Scooter')} {...register('vehicleType')} />
             </Field>
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Mfg. Month" id="manufactureMonth" error={errors.manufactureMonth?.message}>
+              <Field label={t('Mfg. Month')} id="manufactureMonth" error={errors.manufactureMonth?.message}>
                 <Input
                   id="manufactureMonth"
                   type="text"
@@ -176,7 +177,7 @@ export function VehicleEditDialog({ open, onOpenChange, vehicle, vehicleId }) {
                   })}
                 />
               </Field>
-              <Field label="Mfg. Year" id="manufactureYear" error={errors.manufactureYear?.message}>
+              <Field label={t('Mfg. Year')} id="manufactureYear" error={errors.manufactureYear?.message}>
                 <Input
                   id="manufactureYear"
                   type="text"
@@ -196,15 +197,15 @@ export function VehicleEditDialog({ open, onOpenChange, vehicle, vehicleId }) {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving...')}
                 </>
               ) : (
-                'Save Changes'
+                t('Save Changes')
               )}
             </Button>
           </div>

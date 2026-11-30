@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 /**
  * Shared pagination constants and API response normalization.
  */
@@ -85,6 +87,9 @@ export function getShowingRange(page, pageSize, total) {
  */
 export function getPaginationSummary({ page, pageSize, total, itemLabel = 'items', isFetching = false }) {
   const { start, end } = getShowingRange(page, pageSize, total)
-  const base = `Showing ${start}–${end} of ${total} ${itemLabel}`
-  return isFetching ? `${base} · Updating...` : base
+  // `itemLabel` is a fixed plural noun from the calling page ('vehicles', 'users', …).
+  const vars = { start, end, total, items: t(itemLabel) }
+  return isFetching
+    ? t('Showing {start}–{end} of {total} {items} · Updating...', vars)
+    : t('Showing {start}–{end} of {total} {items}', vars)
 }

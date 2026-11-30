@@ -8,6 +8,7 @@ import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessSe
 import { processAssignmentService } from '@/services/processAssignmentService'
 import { PROCESS_STATUS_LABEL, PROCESS_STATUS_COLOUR } from '@/lib/processStatus'
 import { cn } from '@/lib/utils'
+import { localDigits, t } from '@/i18n'
 
 const MAX_RESULTS = 8
 
@@ -16,8 +17,8 @@ function dealerProcessToResult(p) {
   const id = getProcessId(p)
   return {
     key: `d:${id}`,
-    title: p.vehicle?.registrationNumber ?? p.registrationNumber ?? 'Vehicle process',
-    subline: [p.vehicle?.model, p.vehicle?.manufactureYear].filter(Boolean).join(' · '),
+    title: p.vehicle?.registrationNumber ?? p.registrationNumber ?? t('Vehicle process'),
+    subline: [p.vehicle?.model, p.vehicle?.manufactureYear && localDigits(p.vehicle.manufactureYear)].filter(Boolean).join(' · '),
     status: p.status ? { label: PROCESS_STATUS_LABEL[p.status], colour: PROCESS_STATUS_COLOUR[p.status] } : null,
     linkTo: id ? `/dealer/processes/${id}` : null,
   }
@@ -28,7 +29,7 @@ function assignmentToResult(a) {
   const dealerName = a.process?.dealer?.firmName ?? a.process?.dealer?.dealerName
   return {
     key: `a:${a.assignmentId}`,
-    title: a.process?.vehicle?.registrationNumber ?? 'Vehicle process',
+    title: a.process?.vehicle?.registrationNumber ?? t('Vehicle process'),
     subline: [dealerName, a.service?.serviceName ?? a.service?.shortName].filter(Boolean).join(' · '),
     haystack: [a.process?.vehicle?.registrationNumber, dealerName],
     status: null,
@@ -42,7 +43,7 @@ function ownProcessToResult(p) {
   const dealerName = p.dealer?.firmName
   return {
     key: `p:${p.processId}`,
-    title: p.vehicle?.registrationNumber ?? 'Vehicle process',
+    title: p.vehicle?.registrationNumber ?? t('Vehicle process'),
     subline: dealerName ?? '',
     haystack: [p.vehicle?.registrationNumber, dealerName],
     status: null,
@@ -149,10 +150,10 @@ export function VehicleSearchBox({ source = 'dealer', compact = false, autoFocus
 
   const showPanel = open && term.length > 0
   const placeholder = isAgent
-    ? 'Search by vehicle number or dealer…'
+    ? t('Search by vehicle number or dealer…')
     : compact
-      ? 'Search vehicle processes…'
-      : 'Search a vehicle process by number or person name…'
+      ? t('Search vehicle processes…')
+      : t('Search a vehicle process by number or person name…')
 
   return (
     <div ref={wrapRef} className="relative">
@@ -175,7 +176,7 @@ export function VehicleSearchBox({ source = 'dealer', compact = false, autoFocus
             if (e.key === 'Escape') setOpen(false)
           }}
           placeholder={placeholder}
-          aria-label="Search vehicle processes"
+          aria-label={t('Search vehicle processes')}
           className={cn(
             compact ? 'border-0 bg-muted/50 pl-9 pr-9' : 'h-14 rounded-xl pl-12 pr-12 text-base shadow-sm',
           )}
@@ -193,10 +194,10 @@ export function VehicleSearchBox({ source = 'dealer', compact = false, autoFocus
       {showPanel && (
         <div className="absolute z-50 mt-2 w-full overflow-hidden rounded-xl border border-border bg-card shadow-lg">
           {pending && results.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-muted-foreground">Searching…</p>
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('Searching…')}</p>
           ) : results.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-              No vehicle processes match “{term}”.
+              {t('No vehicle processes match “{term}”.', { term })}
             </p>
           ) : (
             <ul className="max-h-80 overflow-auto py-1">

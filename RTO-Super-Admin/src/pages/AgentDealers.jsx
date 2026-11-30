@@ -30,6 +30,7 @@ import { placeholderDealerService } from '@/services/placeholderDealerService'
 import { dealerService } from '@/services/dealerService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 export default function AgentDealers() {
   const queryClient = useQueryClient()
@@ -54,52 +55,52 @@ export default function AgentDealers() {
     mutationFn: () => placeholderDealerService.create({ firmName: addFirmName.trim() }),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Placeholder added', variant: 'success' })
+      toast({ title: t('Placeholder added'), variant: 'success' })
       setAddOpen(false)
       setAddFirmName('')
     },
-    onError: (err) => toast({ title: 'Could not add placeholder', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not add placeholder'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const renameMutation = useMutation({
     mutationFn: () => placeholderDealerService.update(renameTarget.dealerId, { firmName: renameValue.trim() }),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Placeholder renamed', variant: 'success' })
+      toast({ title: t('Placeholder renamed'), variant: 'success' })
       setRenameTarget(null)
       setRenameValue('')
     },
-    onError: (err) => toast({ title: 'Could not rename', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not rename'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: () => placeholderDealerService.remove(deleteTarget.dealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Placeholder removed', variant: 'success' })
+      toast({ title: t('Placeholder removed'), variant: 'success' })
       setDeleteTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not remove', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not remove'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const connectMutation = useMutation({
     mutationFn: () => placeholderDealerService.connect(connectTarget.dealerId, connectDealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Connected to dealer', variant: 'success' })
+      toast({ title: t('Connected to dealer'), variant: 'success' })
       setConnectTarget(null)
       setConnectDealerId('')
     },
-    onError: (err) => toast({ title: 'Could not connect', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not connect'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const disconnectMutation = useMutation({
     mutationFn: (id) => placeholderDealerService.disconnect(id),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Disconnected', variant: 'success' })
+      toast({ title: t('Disconnected'), variant: 'success' })
     },
-    onError: (err) => toast({ title: 'Could not disconnect', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not disconnect'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   return (
@@ -110,19 +111,19 @@ export default function AgentDealers() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">Dealers</h1>
+          <h1 className="text-3xl font-bold">{t('Dealers')}</h1>
           <p className="text-muted-foreground mt-1">
-            Placeholder dealers for firms not yet on the platform. Connect one to a real dealer when they join.
+            {t('Placeholder dealers for firms not yet on the platform. Connect one to a real dealer when they join.')}
           </p>
         </div>
         <Button onClick={() => { setAddFirmName(''); setAddOpen(true) }}>
-          <Plus className="mr-2 h-4 w-4" /> Add placeholder
+          <Plus className="mr-2 h-4 w-4" /> {t('Add placeholder')}
         </Button>
       </motion.div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Placeholder Dealers</CardTitle>
+          <CardTitle className="text-base">{t('Placeholder Dealers')}</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -133,8 +134,8 @@ export default function AgentDealers() {
             </div>
           ) : placeholders.length === 0 ? (
             <EmptyState
-              title="No placeholder dealers yet"
-              description="Add a placeholder for a dealer who hasn't joined the platform yet."
+              title={t('No placeholder dealers yet')}
+              description={t('Add a placeholder for a dealer who hasn\'t joined the platform yet.')}
             />
           ) : (
             <div className="divide-y divide-border">
@@ -161,12 +162,14 @@ export default function AgentDealers() {
                           })
                         }
                       >
-                        <Car className="mr-1.5 h-4 w-4" /> Vehicles
+                        <Car className="mr-1.5 h-4 w-4" /> {t('Vehicles')}
                       </Button>
                       {ph.connectedDealerId ? (
                         <>
                           <Badge variant="success">
-                            Connected → {connectedName ?? 'dealer'}
+                            {connectedName != null
+                              ? t('Connected → {name}', { name: connectedName })
+                              : t('Connected → dealer')}
                           </Badge>
                           <Button
                             variant="outline"
@@ -174,7 +177,7 @@ export default function AgentDealers() {
                             onClick={() => disconnectMutation.mutate(ph.dealerId)}
                             disabled={disconnectMutation.isPending}
                           >
-                            <Unlink className="mr-1.5 h-4 w-4" /> Disconnect
+                            <Unlink className="mr-1.5 h-4 w-4" /> {t('Disconnect')}
                           </Button>
                         </>
                       ) : (
@@ -183,14 +186,14 @@ export default function AgentDealers() {
                           size="sm"
                           onClick={() => { setConnectDealerId(''); setConnectTarget(ph) }}
                         >
-                          <Link2 className="mr-1.5 h-4 w-4" /> Connect
+                          <Link2 className="mr-1.5 h-4 w-4" /> {t('Connect')}
                         </Button>
                       )}
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={() => { setRenameValue(ph.firmName ?? ''); setRenameTarget(ph) }}
-                        aria-label="Rename placeholder"
+                        aria-label={t('Rename placeholder')}
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -198,7 +201,7 @@ export default function AgentDealers() {
                         variant="ghost"
                         size="icon"
                         onClick={() => setDeleteTarget(ph)}
-                        aria-label="Delete placeholder"
+                        aria-label={t('Delete placeholder')}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
@@ -215,8 +218,8 @@ export default function AgentDealers() {
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add placeholder dealer</DialogTitle>
-            <DialogDescription>A local stand-in for a dealer who hasn&apos;t joined the platform yet.</DialogDescription>
+            <DialogTitle>{t('Add placeholder dealer')}</DialogTitle>
+            <DialogDescription>{t('A local stand-in for a dealer who hasn\'t joined the platform yet.')}</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -226,11 +229,11 @@ export default function AgentDealers() {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <Label htmlFor="firmName">Firm name</Label>
-              <Input id="firmName" value={addFirmName} onChange={(e) => setAddFirmName(e.target.value)} placeholder="Firm name" />
+              <Label htmlFor="firmName">{t('Firm name')}</Label>
+              <Input id="firmName" value={addFirmName} onChange={(e) => setAddFirmName(e.target.value)} placeholder={t('Firm name')} />
             </div>
             <Button type="submit" className="w-full" disabled={!addFirmName.trim() || createMutation.isPending}>
-              {createMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Adding…</> : 'Add placeholder'}
+              {createMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Adding…')}</> : t('Add placeholder')}
             </Button>
           </form>
         </DialogContent>
@@ -240,8 +243,8 @@ export default function AgentDealers() {
       <Dialog open={Boolean(renameTarget)} onOpenChange={() => setRenameTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename placeholder</DialogTitle>
-            <DialogDescription>Update the firm name for this placeholder dealer.</DialogDescription>
+            <DialogTitle>{t('Rename placeholder')}</DialogTitle>
+            <DialogDescription>{t('Update the firm name for this placeholder dealer.')}</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -251,11 +254,11 @@ export default function AgentDealers() {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <Label htmlFor="renameFirmName">Firm name</Label>
-              <Input id="renameFirmName" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} placeholder="Firm name" />
+              <Label htmlFor="renameFirmName">{t('Firm name')}</Label>
+              <Input id="renameFirmName" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} placeholder={t('Firm name')} />
             </div>
             <Button type="submit" className="w-full" disabled={!renameValue.trim() || renameMutation.isPending}>
-              {renameMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : 'Save changes'}
+              {renameMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</> : t('Save changes')}
             </Button>
           </form>
         </DialogContent>
@@ -274,9 +277,11 @@ export default function AgentDealers() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Delete placeholder dealer"
-        description={`Remove ${deleteTarget?.firmName ?? 'this placeholder'}? This is blocked if it still has processes.`}
-        confirmLabel="Delete"
+        title={t('Delete placeholder dealer')}
+        description={deleteTarget?.firmName != null
+          ? t('Remove {name}? This is blocked if it still has processes.', { name: deleteTarget.firmName })
+          : t('Remove this placeholder? This is blocked if it still has processes.')}
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate()}
         loading={deleteMutation.isPending}
@@ -301,21 +306,23 @@ function ConnectDialog({ target, onOpenChange, value, onValueChange, onConfirm, 
     <Dialog open={Boolean(target)} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Connect to a real dealer</DialogTitle>
+          <DialogTitle>{t('Connect to a real dealer')}</DialogTitle>
           <DialogDescription>
-            Link {target?.firmName ?? 'this placeholder'} to a subscribed dealer so your records merge with theirs.
+            {target?.firmName != null
+              ? t('Link {name} to a subscribed dealer so your records merge with theirs.', { name: target.firmName })
+              : t('Link this placeholder to a subscribed dealer so your records merge with theirs.')}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <Label htmlFor="realDealer">Subscribed dealer</Label>
+          <Label htmlFor="realDealer">{t('Subscribed dealer')}</Label>
           {isLoading ? (
             <Skeleton className="h-9 w-full rounded-md" />
           ) : options.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No subscribed dealers available to connect.</p>
+            <p className="text-sm text-muted-foreground">{t('No subscribed dealers available to connect.')}</p>
           ) : (
             <Select value={value ?? ''} onValueChange={onValueChange}>
               <SelectTrigger id="realDealer">
-                <SelectValue placeholder="Select a dealer" />
+                <SelectValue placeholder={t('Select a dealer')} />
               </SelectTrigger>
               <SelectContent>
                 {options.map((d) => (
@@ -329,10 +336,10 @@ function ConnectDialog({ target, onOpenChange, value, onValueChange, onConfirm, 
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button onClick={onConfirm} disabled={!value || loading}>
-            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Connecting…</> : 'Connect'}
+            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Connecting…')}</> : t('Connect')}
           </Button>
         </DialogFooter>
       </DialogContent>

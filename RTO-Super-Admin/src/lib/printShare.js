@@ -12,11 +12,12 @@
  */
 import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { extOf } from '@/lib/zip'
+import { t } from '@/i18n'
 
 /** Fetches a stored file as a Blob. Cross-origin in production (see module note); relies on file-host CORS. */
 async function fetchBlob(photoUrl) {
   const res = await fetch(toAppImageUrl(photoUrl))
-  if (!res.ok) throw new Error(`Failed to load the file (HTTP ${res.status}).`)
+  if (!res.ok) throw new Error(t('Failed to load the file (HTTP {status}).', { status: String(res.status) }))
   return res.blob()
 }
 
@@ -67,17 +68,17 @@ function printImageViaIframe(objectUrl) {
           resolve()
         } catch {
           cleanup()
-          reject(new Error('Could not open the print dialog.'))
+          reject(new Error(t('Could not open the print dialog.')))
         }
       }
       img.onerror = () => {
         cleanup()
-        reject(new Error('Could not load the image for printing.'))
+        reject(new Error(t('Could not load the image for printing.')))
       }
       img.src = objectUrl
     } catch {
       cleanup()
-      reject(new Error('Could not prepare the document for printing.'))
+      reject(new Error(t('Could not prepare the document for printing.')))
     }
   })
 }
@@ -96,7 +97,7 @@ export async function printDocument({ photoUrl }) {
   // blob fetch is needed. Cannot call win.print() across origins, so the user prints from the viewer.
   if (isPdfUrl(photoUrl)) {
     const win = window.open(toAppImageUrl(photoUrl), '_blank', 'noopener,noreferrer')
-    if (!win) throw new Error('Please allow pop-ups to print this document.')
+    if (!win) throw new Error(t('Please allow pop-ups to print this document.'))
     return
   }
 
@@ -109,7 +110,7 @@ export async function printDocument({ photoUrl }) {
     if (blob.type === 'application/pdf') {
       objectUrl = URL.createObjectURL(blob)
       const win = window.open(objectUrl, '_blank')
-      if (!win) throw new Error('Please allow pop-ups to print this document.')
+      if (!win) throw new Error(t('Please allow pop-ups to print this document.'))
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000)
       return
     }
@@ -120,7 +121,7 @@ export async function printDocument({ photoUrl }) {
     if (objectUrl) {
       try { URL.revokeObjectURL(objectUrl) } catch { /* noop */ }
     }
-    throw new Error(err?.message || 'Could not print the document.', { cause: err })
+    throw new Error(err?.message || t('Could not print the document.'), { cause: err })
   }
 }
 

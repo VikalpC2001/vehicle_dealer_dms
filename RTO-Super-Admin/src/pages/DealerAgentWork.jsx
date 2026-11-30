@@ -17,6 +17,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { getErrorCode, getErrorMessage } from '@/lib/authErrors'
 import { PROCESS_STATUS_COLOUR, PROCESS_STATUS_LABEL } from '@/lib/processStatus'
 import { cn, formatDate } from '@/lib/utils'
+import { localDigits, t } from '@/i18n'
 
 const PAGE_SIZE = 10
 /** The backend accepts at most this many characters of search text. */
@@ -33,7 +34,7 @@ const inr = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
-const formatMoney = (n) => inr.format(Number(n ?? 0))
+const formatMoney = (n) => localDigits(inr.format(Number(n ?? 0)))
 
 const Dash = () => <span className="text-muted-foreground">—</span>
 
@@ -65,8 +66,8 @@ function SummaryTile({ icon: Icon, label, value, loading, index, className }) {
             {loading ? (
               <Skeleton className="h-7 w-16" />
             ) : (
-              <p className="truncate text-2xl font-bold leading-tight" title={String(value)}>
-                {value}
+              <p className="truncate text-2xl font-bold leading-tight" title={localDigits(value)}>
+                {localDigits(value)}
               </p>
             )}
             <p className="truncate text-xs text-muted-foreground">{label}</p>
@@ -147,7 +148,7 @@ export default function DealerAgentWork() {
   const columns = [
     {
       key: 'vehicle',
-      label: 'Vehicle',
+      label: t('Vehicle'),
       render: (row) => {
         const vehicle = row.process?.vehicle
         const model = [vehicle?.make, vehicle?.model].filter(Boolean).join(' ')
@@ -158,7 +159,7 @@ export default function DealerAgentWork() {
             <p className="whitespace-nowrap font-semibold">{vehicle?.registrationNumber || '—'}</p>
             {(model || vehicle?.manufactureYear) && (
               <p className="text-xs text-muted-foreground">
-                {[model, vehicle?.manufactureYear].filter(Boolean).join(' · ')}
+                {[model, vehicle?.manufactureYear && localDigits(vehicle.manufactureYear)].filter(Boolean).join(' · ')}
               </p>
             )}
             {/* The dealer's own process status (not the agent's) and deal number. */}
@@ -167,14 +168,14 @@ export default function DealerAgentWork() {
                 {processStatus && (
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: PROCESS_STATUS_COLOUR[processStatus] }} />
                 )}
-                {processStatus ? (PROCESS_STATUS_LABEL[processStatus] ?? processStatus) : 'Open'}
+                {processStatus ? (PROCESS_STATUS_LABEL[processStatus] ?? processStatus) : t('Open')}
               </span>
-              {row.process?.dealNumber && <span className="whitespace-nowrap">Deal No: {row.process.dealNumber}</span>}
+              {row.process?.dealNumber && <span className="whitespace-nowrap">{t('Deal No: {number}', { number: String(row.process.dealNumber) })}</span>}
             </p>
             {tags.length > 0 && (
               <div className="mt-1 flex flex-wrap gap-1">
-                {tags.map((t) => (
-                  <TagChip key={t.tagId} name={t.tagName} colour={t.colour} />
+                {tags.map((tag) => (
+                  <TagChip key={tag.tagId} name={tag.tagName} colour={tag.colour} />
                 ))}
               </div>
             )}
@@ -184,7 +185,7 @@ export default function DealerAgentWork() {
     },
     {
       key: 'work',
-      label: 'Work',
+      label: t('Work'),
       render: (row) => (
         <div className="min-w-[9rem] max-w-[15rem]">
           <p className="font-medium">{row.service?.serviceName || row.service?.shortName || '—'}</p>
@@ -194,28 +195,28 @@ export default function DealerAgentWork() {
             </p>
           )}
           {row.createdAt && (
-            <p className="whitespace-nowrap text-xs text-muted-foreground">Assigned {formatDate(row.createdAt)}</p>
+            <p className="whitespace-nowrap text-xs text-muted-foreground">{t('Assigned {date}', { date: formatDate(row.createdAt) })}</p>
           )}
         </div>
       ),
     },
     {
       key: 'agentStatus',
-      label: 'Agent status',
+      label: t('Agent status'),
       render: (row) => (
         <div className="flex flex-col items-start gap-1">
           {row.agentStatus ? (
             <AgentStatusPill status={row.agentStatus} className="whitespace-nowrap" />
           ) : (
-            <span className="text-xs text-muted-foreground">Not started</span>
+            <span className="text-xs text-muted-foreground">{t('Not started')}</span>
           )}
-          {row.status === 'COMPLETED' && <Badge variant="secondary">Closed</Badge>}
+          {row.status === 'COMPLETED' && <Badge variant="secondary">{t('Closed')}</Badge>}
         </div>
       ),
     },
     {
       key: 'cost',
-      label: 'Cost',
+      label: t('Cost'),
       render: (row) =>
         row.cost ? (
           <div className="whitespace-nowrap">
@@ -223,12 +224,12 @@ export default function DealerAgentWork() {
             {row.cost.entryDate && <p className="text-xs text-muted-foreground">{formatDate(row.cost.entryDate)}</p>}
           </div>
         ) : (
-          <span className="text-xs text-muted-foreground">No cost</span>
+          <span className="text-xs text-muted-foreground">{t('No cost')}</span>
         ),
     },
     {
       key: 'rcBook',
-      label: 'RC book',
+      label: t('RC book'),
       render: (row) => {
         const tracking = row.process?.trackingNumber
         const hasReceipt = row.process?.hasReceipt
@@ -236,13 +237,13 @@ export default function DealerAgentWork() {
         return (
           <div className="space-y-1">
             {tracking && (
-              <p className="whitespace-nowrap font-mono text-xs" title="RC book tracking number">
+              <p className="whitespace-nowrap font-mono text-xs" title={t('RC book tracking number')}>
                 {tracking}
               </p>
             )}
             {hasReceipt && (
               <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-success">
-                <FileCheck2 className="h-3.5 w-3.5" /> Receipt uploaded
+                <FileCheck2 className="h-3.5 w-3.5" /> {t('Receipt uploaded')}
               </span>
             )}
           </div>
@@ -250,7 +251,7 @@ export default function DealerAgentWork() {
       },
     },
     {
-      label: 'Action',
+      label: t('Action'),
       render: (row) => (
         <Button
           variant="ghost"
@@ -259,7 +260,11 @@ export default function DealerAgentWork() {
             e.stopPropagation()
             openProcess(row)
           }}
-          aria-label={`Open vehicle process ${row.process?.vehicle?.registrationNumber ?? ''}`.trim()}
+          aria-label={
+            row.process?.vehicle?.registrationNumber
+              ? t('Open vehicle process {number}', { number: row.process.vehicle.registrationNumber })
+              : t('Open vehicle process')
+          }
         >
           <Eye className="h-4 w-4" />
         </Button>
@@ -270,7 +275,7 @@ export default function DealerAgentWork() {
   const backButton = (
     <Button variant="ghost" size="sm" className="mb-1 -ml-2 h-7 px-2 text-muted-foreground" asChild>
       <Link to="/dealer/agents">
-        <ArrowLeft className="mr-1.5 h-4 w-4" /> My Agents
+        <ArrowLeft className="mr-1.5 h-4 w-4" /> {t('My Agents')}
       </Link>
     </Button>
   )
@@ -282,7 +287,7 @@ export default function DealerAgentWork() {
         <div>{backButton}</div>
         <Card>
           <CardContent className="py-4">
-            <EmptyState title="Agent not found" description="This agent is not in your agents list." />
+            <EmptyState title={t('Agent not found')} description={t('This agent is not in your agents list.')} />
           </CardContent>
         </Card>
       </div>
@@ -291,7 +296,7 @@ export default function DealerAgentWork() {
 
   const filtered = Boolean(search) || statusFilter !== ALL_STATUSES
   const loadFailed = summaryQuery.isError || listQuery.isError
-  const agentName = agent?.displayName || agent?.firmName || 'Agent'
+  const agentName = agent?.displayName || agent?.firmName || t('Agent')
 
   return (
     <div className="space-y-6">
@@ -305,10 +310,10 @@ export default function DealerAgentWork() {
               ) : (
                 <h1 className="min-w-0 break-words text-3xl font-bold">{agentName}</h1>
               )}
-              {summary?.grantStatus === 'ACTIVE' && <Badge variant="success">Active</Badge>}
-              {summary?.grantStatus === 'REVOKED' && <Badge variant="secondary">Removed</Badge>}
+              {summary?.grantStatus === 'ACTIVE' && <Badge variant="success">{t('Active')}</Badge>}
+              {summary?.grantStatus === 'REVOKED' && <Badge variant="secondary">{t('Removed')}</Badge>}
             </div>
-            <p className="mt-1 text-muted-foreground">Vehicle processes you have assigned to this agent, with the work, cost and the agent&apos;s status.</p>
+            <p className="mt-1 text-muted-foreground">{t("Vehicle processes you have assigned to this agent, with the work, cost and the agent's status.")}</p>
             {agent && (
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 {agent.agentName && <span className="min-w-0 break-words">{agent.agentName}</span>}
@@ -333,18 +338,18 @@ export default function DealerAgentWork() {
             disabled={summaryQuery.isFetching || listQuery.isFetching}
           >
             <RefreshCw className={cn('mr-1.5 h-4 w-4', (summaryQuery.isFetching || listQuery.isFetching) && 'animate-spin')} />
-            Refresh
+            {t('Refresh')}
           </Button>
         </div>
       </motion.div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <SummaryTile index={0} icon={Car} label="Vehicle processes" value={totals?.processes ?? 0} loading={summaryQuery.isPending} />
-        <SummaryTile index={1} icon={ClipboardList} label="Works assigned" value={totals?.assignments ?? 0} loading={summaryQuery.isPending} />
+        <SummaryTile index={0} icon={Car} label={t('Vehicle processes')} value={totals?.processes ?? 0} loading={summaryQuery.isPending} />
+        <SummaryTile index={1} icon={ClipboardList} label={t('Works assigned')} value={totals?.assignments ?? 0} loading={summaryQuery.isPending} />
         <SummaryTile
           index={2}
           icon={Wallet}
-          label="Total cost"
+          label={t('Total cost')}
           value={formatMoney(totals?.totalCost)}
           loading={summaryQuery.isPending}
           className="sm:col-span-2 xl:col-span-1"
@@ -352,8 +357,8 @@ export default function DealerAgentWork() {
       </div>
 
       {statusChips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by agent status">
-          <StatusChip active={statusFilter === ALL_STATUSES} onClick={() => changeStatusFilter(ALL_STATUSES)} label="All" count={totals?.assignments ?? 0} />
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Filter by agent status')}>
+          <StatusChip active={statusFilter === ALL_STATUSES} onClick={() => changeStatusFilter(ALL_STATUSES)} label={t('All')} count={totals?.assignments ?? 0} />
           {statusChips.map((s) => {
             const value = s.statusId ?? NO_STATUS
             return (
@@ -361,7 +366,7 @@ export default function DealerAgentWork() {
                 key={value}
                 active={statusFilter === value}
                 onClick={() => changeStatusFilter(value)}
-                label={s.statusId ? s.statusName : 'Not started'}
+                label={s.statusId ? s.statusName : t('Not started')}
                 count={s.count}
                 colour={s.colour}
               />
@@ -376,17 +381,17 @@ export default function DealerAgentWork() {
           setSearchInput(v)
           setPage(1)
         }}
-        placeholder="Search by vehicle number, model or work"
+        placeholder={t('Search by vehicle number, model or work')}
         className="w-full sm:max-w-md"
       />
 
       {loadFailed ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <p className="font-bold">Could not load this agent&apos;s work</p>
+            <p className="font-bold">{t("Could not load this agent's work")}</p>
             <p className="text-sm text-muted-foreground">{getErrorMessage(listQuery.error ?? summaryQuery.error)}</p>
             <Button variant="outline" size="sm" onClick={refresh}>
-              Try again
+              {t('Try again')}
             </Button>
           </CardContent>
         </Card>
@@ -407,11 +412,11 @@ export default function DealerAgentWork() {
           getRowId={(row) => row.assignmentId}
           onRowClick={openProcess}
           showExport={false}
-          emptyTitle={filtered ? 'No matching work' : 'No work assigned yet'}
+          emptyTitle={filtered ? t('No matching work') : t('No work assigned yet')}
           emptyDescription={
             filtered
-              ? 'Nothing matches this search or status. Try a different one.'
-              : 'Assign a vehicle process to this agent from the process page (RTO & Agent tab).'
+              ? t('Nothing matches this search or status. Try a different one.')
+              : t('Assign a vehicle process to this agent from the process page (RTO & Agent tab).')
           }
         />
       )}
@@ -432,7 +437,7 @@ function StatusChip({ active, onClick, label, count, colour }) {
     >
       {colour && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colour }} />}
       {label}
-      <span className={cn('rounded-full px-1.5 text-[11px]', active ? 'bg-primary/15' : 'bg-muted')}>{count}</span>
+      <span className={cn('rounded-full px-1.5 text-[11px]', active ? 'bg-primary/15' : 'bg-muted')}>{localDigits(count)}</span>
     </button>
   )
 }

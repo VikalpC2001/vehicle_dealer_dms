@@ -14,6 +14,7 @@ import { TaskCommentsPanel } from '@/components/vehicle-process/TaskCommentsPane
 import { TagChip } from '@/components/vehicle-process/TagChip'
 import { processTaskService } from '@/services/processTaskService'
 import { cn, formatDate } from '@/lib/utils'
+import { t, localDigits } from '@/i18n'
 
 /** A single label/value cell in the ticket detail grid. */
 function Detail({ label, children }) {
@@ -86,23 +87,23 @@ export function TaskDetailDialog({
           <DialogHeader className="shrink-0 space-y-4 border-b border-border p-6 pb-4 text-left">
             <div className="space-y-1.5 pr-8">
               <DialogTitle className="text-xl">{task.taskName}</DialogTitle>
-              <DialogDescription className="sr-only">Task details and comments</DialogDescription>
+              <DialogDescription className="sr-only">{t('Task details and comments')}</DialogDescription>
             </div>
 
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-              <Detail label="Vehicle">{task.vehicleRegistrationNumber || '—'}</Detail>
-              <Detail label="Status">
+              <Detail label={t('Vehicle')}>{task.vehicleRegistrationNumber || '—'}</Detail>
+              <Detail label={t('Status')}>
                 <Badge variant="outline" className="font-medium">{task.status || '—'}</Badge>
               </Detail>
-              <Detail label="Assignee">{task.assignUserName || 'Unassigned'}</Detail>
-              <Detail label="Due">{task.taskDate ? formatDate(task.taskDate) : '—'}</Detail>
-              <Detail label="Completed">{task.completedAt ? formatDate(task.completedAt) : '—'}</Detail>
+              <Detail label={t('Assignee')}>{task.assignUserName || t('Unassigned')}</Detail>
+              <Detail label={t('Due')}>{task.taskDate ? formatDate(task.taskDate) : '—'}</Detail>
+              <Detail label={t('Completed')}>{task.completedAt ? formatDate(task.completedAt) : '—'}</Detail>
             </div>
 
             {Array.isArray(task.tags) && task.tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
-                {task.tags.map((t) => (
-                  <TagChip key={t.tagId} name={t.tagName} colour={t.colour} />
+                {task.tags.map((tag) => (
+                  <TagChip key={tag.tagId} name={tag.tagName} colour={tag.colour} />
                 ))}
               </div>
             )}
@@ -110,7 +111,7 @@ export function TaskDetailDialog({
             <div>
               <Button variant="outline" size="sm" onClick={openVehicle}>
                 <Car className="mr-2 h-4 w-4" />
-                Open vehicle
+                {t('Open vehicle')}
                 <ExternalLink className="ml-2 h-3.5 w-3.5" />
               </Button>
             </div>
@@ -132,10 +133,10 @@ export function TaskDetailDialog({
           <div className="shrink-0 border-b border-border px-4 py-3 pr-8">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <ListTodo className="h-4 w-4 text-muted-foreground" />
-              Tasks on this vehicle
+              {t('Tasks on this vehicle')}
             </p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {(task.vehicleRegistrationNumber || '—') + ' · ' + siblings.length}
+              {(task.vehicleRegistrationNumber || '—') + ' · ' + localDigits(siblings.length)}
             </p>
           </div>
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
@@ -170,7 +171,7 @@ export function TaskDetailDialog({
               )
             })}
             {siblings.length === 0 && (
-              <p className="py-6 text-center text-xs text-muted-foreground">No other tasks on this vehicle.</p>
+              <p className="py-6 text-center text-xs text-muted-foreground">{t('No other tasks on this vehicle.')}</p>
             )}
           </div>
         </aside>

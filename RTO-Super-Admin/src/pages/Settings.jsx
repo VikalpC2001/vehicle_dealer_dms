@@ -10,13 +10,14 @@ import { Tabs } from '@/components/ui/tabs'
 import { AnimatedTabsList, AnimatedTabPanel } from '@/components/common/AnimatedTabs'
 import { toast } from '@/hooks/use-toast'
 import { APP_NAME } from '@/lib/constants'
+import { t } from '@/i18n'
 
 const TABS = [
-  { value: 'general', label: 'General' },
-  { value: 'email', label: 'Email' },
-  { value: 'notifications', label: 'Notifications' },
-  { value: 'security', label: 'Security' },
-  { value: 'system', label: 'System' },
+  { value: 'general', label: t('General') },
+  { value: 'email', label: t('Email') },
+  { value: 'notifications', label: t('Notifications') },
+  { value: 'security', label: t('Security') },
+  { value: 'system', label: t('System') },
 ]
 
 export default function Settings() {
@@ -28,14 +29,14 @@ export default function Settings() {
   const [sessionTimeout, setSessionTimeout] = useState('30')
 
   const handleSave = () => {
-    toast({ title: 'Settings Saved', description: 'Your preferences have been updated.', variant: 'success' })
+    toast({ title: t('Settings Saved'), description: t('Your preferences have been updated.'), variant: 'success' })
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Settings</h1>
-        <p className="text-muted-foreground mt-1">Manage your platform configuration</p>
+        <h1 className="text-3xl font-bold">{t('Settings')}</h1>
+        <p className="text-muted-foreground mt-1">{t('Manage your platform configuration')}</p>
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
@@ -44,20 +45,20 @@ export default function Settings() {
         <AnimatedTabPanel value="general">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">General Settings</CardTitle>
-              <CardDescription>Configure basic platform information</CardDescription>
+              <CardTitle className="text-base">{t('General Settings')}</CardTitle>
+              <CardDescription>{t('Configure basic platform information')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Brand Name</Label>
+                <Label>{t('Brand Name')}</Label>
                 <Input value={brandName} onChange={(e) => setBrandName(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Support Email</Label>
+                <Label>{t('Support Email')}</Label>
                 <Input defaultValue="support@rto.gov.in" type="email" />
               </div>
               <div className="space-y-2">
-                <Label>Default Timezone</Label>
+                <Label>{t('Default Timezone')}</Label>
                 <Input defaultValue="Asia/Kolkata" />
               </div>
             </CardContent>
@@ -67,15 +68,15 @@ export default function Settings() {
         <AnimatedTabPanel value="email">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Email Settings</CardTitle>
-              <CardDescription>Configure SMTP and email templates</CardDescription>
+              <CardTitle className="text-base">{t('Email Settings')}</CardTitle>
+              <CardDescription>{t('Configure SMTP and email templates')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>SMTP Host</Label><Input defaultValue="smtp.rto.gov.in" /></div>
-                <div className="space-y-2"><Label>SMTP Port</Label><Input defaultValue="587" /></div>
-                <div className="space-y-2"><Label>From Email</Label><Input defaultValue="noreply@rto.gov.in" /></div>
-                <div className="space-y-2"><Label>From Name</Label><Input defaultValue="RTO Admin" /></div>
+                <div className="space-y-2"><Label>{t('SMTP Host')}</Label><Input defaultValue="smtp.rto.gov.in" /></div>
+                <div className="space-y-2"><Label>{t('SMTP Port')}</Label><Input defaultValue="587" /></div>
+                <div className="space-y-2"><Label>{t('From Email')}</Label><Input defaultValue="noreply@rto.gov.in" /></div>
+                <div className="space-y-2"><Label>{t('From Name')}</Label><Input defaultValue={APP_NAME} /></div>
               </div>
             </CardContent>
           </Card>
@@ -84,15 +85,15 @@ export default function Settings() {
         <AnimatedTabPanel value="notifications">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Notification Settings</CardTitle>
-              <CardDescription>Control how you receive alerts</CardDescription>
+              <CardTitle className="text-base">{t('Notification Settings')}</CardTitle>
+              <CardDescription>{t('Control how you receive alerts')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {[
-                { label: 'Email Notifications', desc: 'Receive email alerts for important events', value: emailNotifications, onChange: setEmailNotifications },
-                { label: 'Push Notifications', desc: 'Browser push notifications for real-time updates', value: pushNotifications, onChange: setPushNotifications },
-                { label: 'New Registration Alerts', desc: 'Notify when new dealers or agents register', value: true, onChange: () => {} },
-                { label: 'Subscription Expiry Alerts', desc: 'Alert before subscriptions expire', value: true, onChange: () => {} },
+                { label: t('Email Notifications'), desc: t('Receive email alerts for important events'), value: emailNotifications, onChange: setEmailNotifications },
+                { label: t('Push Notifications'), desc: t('Browser push notifications for real-time updates'), value: pushNotifications, onChange: setPushNotifications },
+                { label: t('New Registration Alerts'), desc: t('Notify when new dealers or agents register'), value: true, onChange: () => {} },
+                { label: t('Subscription Expiry Alerts'), desc: t('Alert before subscriptions expire'), value: true, onChange: () => {} },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between">
                   <div>
@@ -109,25 +110,25 @@ export default function Settings() {
         <AnimatedTabPanel value="security">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Security Settings</CardTitle>
-              <CardDescription>Protect your admin account</CardDescription>
+              <CardTitle className="text-base">{t('Security Settings')}</CardTitle>
+              <CardDescription>{t('Protect your admin account')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium">Two-Factor Authentication</p>
-                  <p className="text-xs text-muted-foreground">Add an extra layer of security</p>
+                  <p className="text-sm font-medium">{t('Two-Factor Authentication')}</p>
+                  <p className="text-xs text-muted-foreground">{t('Add an extra layer of security')}</p>
                 </div>
                 <Switch checked={twoFactor} onCheckedChange={setTwoFactor} />
               </div>
               <Separator />
               <div className="space-y-2">
-                <Label>Session Timeout (minutes)</Label>
+                <Label>{t('Session Timeout (minutes)')}</Label>
                 <Input value={sessionTimeout} onChange={(e) => setSessionTimeout(e.target.value)} type="number" className="w-32" />
               </div>
               <div className="space-y-2">
-                <Label>Change Password</Label>
-                <Input type="password" placeholder="New password" />
+                <Label>{t('Change Password')}</Label>
+                <Input type="password" placeholder={t('New password')} />
               </div>
             </CardContent>
           </Card>
@@ -136,20 +137,20 @@ export default function Settings() {
         <AnimatedTabPanel value="system">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">System Preferences</CardTitle>
-              <CardDescription>Platform-wide configuration</CardDescription>
+              <CardTitle className="text-base">{t('System Preferences')}</CardTitle>
+              <CardDescription>{t('Platform-wide configuration')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2"><Label>API Base URL</Label><Input defaultValue={import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'} /></div>
-              <div className="space-y-2"><Label>Max Login Attempts</Label><Input defaultValue="5" type="number" className="w-32" /></div>
-              <div className="space-y-2"><Label>Data Retention (days)</Label><Input defaultValue="365" type="number" className="w-32" /></div>
+              <div className="space-y-2"><Label>{t('API Base URL')}</Label><Input defaultValue={import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'} /></div>
+              <div className="space-y-2"><Label>{t('Max Login Attempts')}</Label><Input defaultValue="5" type="number" className="w-32" /></div>
+              <div className="space-y-2"><Label>{t('Data Retention (days)')}</Label><Input defaultValue="365" type="number" className="w-32" /></div>
             </CardContent>
           </Card>
         </AnimatedTabPanel>
       </Tabs>
 
       <Button onClick={handleSave}>
-        <Save className="mr-2 h-4 w-4" /> Save Settings
+        <Save className="mr-2 h-4 w-4" /> {t('Save Settings')}
       </Button>
     </div>
   )

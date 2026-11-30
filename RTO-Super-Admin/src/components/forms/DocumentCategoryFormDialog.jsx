@@ -16,9 +16,10 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { parseValidationErrors, getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 const schema = z.object({
-  categoryName: z.string().min(1, 'Category name is required').max(255),
+  categoryName: z.string().min(1, t('Category name is required')).max(255),
   processApi: z.string().max(512).optional(),
   bothSide: z.boolean(),
 })
@@ -45,7 +46,7 @@ export function DocumentCategoryFormDialog({
   defaultValues,
   onSubmit,
   loading,
-  submitLabel = 'Save',
+  submitLabel = t('Save'),
 }) {
   const values = useMemo(
     () => ({
@@ -77,7 +78,7 @@ export function DocumentCategoryFormDialog({
     } catch (err) {
       const fieldErrors = parseValidationErrors(err)
       Object.entries(fieldErrors).forEach(([field, message]) => setError(field, { message }))
-      toast({ title: 'Could not save', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Could not save'), description: getErrorMessage(err), variant: 'destructive' })
     }
   }
 
@@ -90,31 +91,30 @@ export function DocumentCategoryFormDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit(submit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="categoryName">Category Name</Label>
-            <Input id="categoryName" placeholder="e.g. Buyer ID" {...register('categoryName')} />
+            <Label htmlFor="categoryName">{t('Category Name')}</Label>
+            <Input id="categoryName" placeholder={t('e.g. Buyer ID')} {...register('categoryName')} />
             {errors.categoryName && <p className="text-sm text-destructive">{errors.categoryName.message}</p>}
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="processApi">Extraction API (optional)</Label>
-            <Input id="processApi" placeholder="e.g. ai/analyze-id-proof" {...register('processApi')} />
+            <Label htmlFor="processApi">{t('Extraction API (optional)')}</Label>
+            <Input id="processApi" placeholder={t('e.g. {path}', { path: 'ai/analyze-id-proof' })} {...register('processApi')} />
             {errors.processApi && <p className="text-sm text-destructive">{errors.processApi.message}</p>}
             <p className="text-xs text-muted-foreground">
-              OCR endpoint used to auto-fill details from an uploaded image of this document. Applies to all
-              dealers &amp; agents. Full URL or a path appended to the API base.
+              {t('OCR endpoint used to auto-fill details from an uploaded image of this document. Applies to all dealers & agents. Full URL or a path appended to the API base.')}
             </p>
           </div>
 
           <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
             <div>
-              <p className="text-sm font-medium">Capture both sides</p>
-              <p className="text-xs text-muted-foreground">Front &amp; back (e.g. an ID card).</p>
+              <p className="text-sm font-medium">{t('Capture both sides')}</p>
+              <p className="text-xs text-muted-foreground">{t('Front & back (e.g. an ID card).')}</p>
             </div>
             <Switch checked={bothSide} onCheckedChange={(v) => setValue('bothSide', v)} />
           </div>
 
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : submitLabel}
+            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</> : submitLabel}
           </Button>
         </form>
       </DialogContent>

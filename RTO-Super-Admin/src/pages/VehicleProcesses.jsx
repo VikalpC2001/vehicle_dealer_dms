@@ -20,21 +20,23 @@ import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessSe
 import { dealerTagService } from '@/services/dealerTagService'
 import { PROCESS_STATUSES, PROCESS_STATUS_LABEL, PROCESS_STATUS_COLOUR } from '@/lib/processStatus'
 import { VehicleAvatar } from '@/components/vehicle-process/VehicleAvatar'
+import { PaymentStatusBadge } from '@/components/payments/PaymentStatusBadge'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { formatDate } from '@/lib/utils'
+import { localDigits, t } from '@/i18n'
 
 const PROCESS_PAGE_SIZE = PAGE_SIZE.crud
 const ALL_TAGS = '__all__'
 const STATUS_ALL = 'ALL'
 // Vehicle-list status tabs: All · Open (no status) · Sold · Complete · Scrap.
 const STATUS_TABS = [
-  { value: STATUS_ALL, label: 'All' },
-  { value: 'OPEN', label: 'Open' },
+  { value: STATUS_ALL, label: t('All') },
+  { value: 'OPEN', label: t('Open') },
   ...PROCESS_STATUSES.map((s) => ({ value: s.value, label: s.label })),
 ]
 
-function tagIdOf(t) {
-  return t?.tagId ?? t?.id
+function tagIdOf(tag) {
+  return tag?.tagId ?? tag?.id
 }
 
 function registrationOf(row) {
@@ -69,6 +71,8 @@ export default function VehicleProcesses() {
   const processes = useMemo(() => data?.processes ?? [], [data])
   const total = data?.total ?? 0
   const totalPages = data?.totalPages ?? 1
+  // The API adds `paymentStatus` only for users who may see payments: no field → no column.
+  const hasPaymentStatus = processes.some((row) => row.paymentStatus !== undefined)
 
   const openDetail = (row) => {
     const id = getProcessId(row)
@@ -79,7 +83,7 @@ export default function VehicleProcesses() {
     () => [
       {
         key: 'registrationNumber',
-        label: 'Vehicle Number',
+        label: t('Vehicle Number'),
         render: (row) => (
           <div className="flex items-center gap-2.5">
             <VehicleAvatar photoUrl={row.starredPhotoUrl} className="h-12 w-12" />
@@ -89,24 +93,24 @@ export default function VehicleProcesses() {
       },
       {
         key: 'model',
-        label: 'Model',
+        label: t('Model'),
         render: (row) => row.vehicle?.model || <span className="text-muted-foreground">—</span>,
       },
       {
         key: 'manufactureYear',
-        label: 'Mfg. Year',
-        render: (row) => row.vehicle?.manufactureYear || <span className="text-muted-foreground">—</span>,
+        label: t('Mfg. Year'),
+        render: (row) => (row.vehicle?.manufactureYear && localDigits(row.vehicle.manufactureYear)) || <span className="text-muted-foreground">—</span>,
       },
       {
         key: 'tags',
-        label: 'Tags',
+        label: t('Tags'),
         render: (row) => {
           const rowTags = row.tags ?? []
           if (rowTags.length === 0) return <span className="text-muted-foreground">—</span>
           return (
             <div className="flex flex-wrap gap-1">
-              {rowTags.map((t) => (
-                <TagChip key={tagIdOf(t)} name={t.tagName} colour={t.colour} />
+              {rowTags.map((tag) => (
+                <TagChip key={tagIdOf(tag)} name={tag.tagName} colour={tag.colour} />
               ))}
             </div>
           )
@@ -114,7 +118,7 @@ export default function VehicleProcesses() {
       },
       {
         key: 'status',
-        label: 'Status',
+        label: t('Status'),
         render: (row) =>
           row.status ? (
             <span className="inline-flex items-center gap-1.5 text-sm">
@@ -125,16 +129,30 @@ export default function VehicleProcesses() {
               {PROCESS_STATUS_LABEL[row.status] ?? row.status}
             </span>
           ) : (
-            <span className="text-xs text-muted-foreground">Open</span>
+            <span className="text-xs text-muted-foreground">{t('Open')}</span>
           ),
       },
+      ...(hasPaymentStatus
+        ? [
+            {
+              key: 'paymentStatus',
+              label: t('Payment'),
+              render: (row) =>
+                row.paymentStatus && row.paymentStatus !== 'NONE' ? (
+                  <PaymentStatusBadge status={row.paymentStatus} />
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                ),
+            },
+          ]
+        : []),
       {
         key: 'processDate',
-        label: 'Process Date',
+        label: t('Process Date'),
         render: (row) => (row.processDate ? formatDate(row.processDate) : '—'),
       },
       {
-        label: 'Action',
+        label: t('Action'),
         render: (row) => (
           <Button
             variant="ghost"
@@ -143,14 +161,14 @@ export default function VehicleProcesses() {
               e.stopPropagation()
               openDetail(row)
             }}
-            aria-label="View process"
+            aria-label={t('View process')}
           >
             <Eye className="h-4 w-4" />
           </Button>
         ),
       },
     ],
-    []
+    [hasPaymentStatus]
   )
 
   return (
@@ -161,12 +179,12 @@ export default function VehicleProcesses() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">Vehicle Processes</h1>
-          <p className="text-muted-foreground mt-1">Manage your vehicle buy/sell records and RTO processes</p>
+          <h1 className="text-3xl font-bold">{t('Vehicle Processes')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Manage your vehicle buy/sell records and RTO processes')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => navigate('/dealer/processes/new')}>
-            <Plus className="mr-2 h-4 w-4" /> New Process
+            <Plus className="mr-2 h-4 w-4" /> {t('New Process')}
           </Button>
         </div>
       </motion.div>
@@ -179,9 +197,9 @@ export default function VehicleProcesses() {
         }}
       >
         <TabsList className="h-auto flex-wrap justify-start gap-1">
-          {STATUS_TABS.map((t) => (
-            <TabsTrigger key={t.value} value={t.value}>
-              {t.label}
+          {STATUS_TABS.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -195,7 +213,7 @@ export default function VehicleProcesses() {
             setSearchInput(v)
             setPage(1)
           }}
-          placeholder="Search by vehicle number or name"
+          placeholder={t('Search by vehicle number or name')}
           className="w-full sm:flex-1"
         />
         <Select
@@ -206,12 +224,12 @@ export default function VehicleProcesses() {
           }}
         >
           <SelectTrigger className="w-full sm:w-48">
-            <SelectValue placeholder="All tags" />
+            <SelectValue placeholder={t('All tags')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_TAGS}>All tags</SelectItem>
-            {tags.map((t) => (
-              <SelectItem key={tagIdOf(t)} value={tagIdOf(t)}>{t.tagName}</SelectItem>
+            <SelectItem value={ALL_TAGS}>{t('All tags')}</SelectItem>
+            {tags.map((tag) => (
+              <SelectItem key={tagIdOf(tag)} value={tagIdOf(tag)}>{tag.tagName}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -231,21 +249,21 @@ export default function VehicleProcesses() {
         itemLabel="processes"
         emptyTitle={
           search
-            ? 'No matching processes'
+            ? t('No matching processes')
             : statusFilter !== STATUS_ALL
-              ? 'No processes with this status'
+              ? t('No processes with this status')
               : tagFilter !== ALL_TAGS
-                ? 'No processes with this tag'
-                : 'No vehicle processes yet'
+                ? t('No processes with this tag')
+                : t('No vehicle processes yet')
         }
         emptyDescription={
           search
-            ? 'No processes match your search. Try a different vehicle number or name.'
+            ? t('No processes match your search. Try a different vehicle number or name.')
             : statusFilter !== STATUS_ALL
-              ? 'No processes in this status. Try another tab.'
+              ? t('No processes in this status. Try another tab.')
               : tagFilter !== ALL_TAGS
-                ? 'No processes carry this tag yet. Try another tag or clear the filter.'
-                : 'Create your first process to start tracking a vehicle.'
+                ? t('No processes carry this tag yet. Try another tag or clear the filter.')
+                : t('Create your first process to start tracking a vehicle.')
         }
         showExport={false}
         selectable={false}

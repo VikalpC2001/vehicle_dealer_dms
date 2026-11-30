@@ -15,7 +15,7 @@ export default meta
 const samples = [
   { label: 'H1 / Display', class: 'text-3xl font-bold', size: '36px', sample: 'Welcome Back, Super Admin' },
   { label: 'H2', class: 'text-2xl font-bold', size: '30px', sample: 'User Management' },
-  { label: 'H3', class: 'text-xl font-bold', size: '24px', sample: 'Regional Transport Office' },
+  { label: 'H3', class: 'text-xl font-bold', size: '24px', sample: 'Every vehicle deal, in one book' },
   { label: 'Card Title', class: 'text-lg font-bold', size: '18px', sample: 'Recent Activity' },
   { label: 'Card Title Compact', class: 'text-base font-bold', size: '16px', sample: 'Dealer Growth' },
   { label: 'Body', class: 'text-sm font-medium', size: '14px', sample: 'Manage dealers, agents, and approvals' },

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/common/MoneyInput'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -36,6 +37,7 @@ import { getErrorMessage, parseValidationErrors } from '@/lib/authErrors'
 import { formatDate } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { localDigits, t } from '@/i18n'
 
 /** 2-decimal INR formatter (the shared `formatCurrency` is whole-rupee — not used here). */
 const inr = new Intl.NumberFormat('en-IN', {
@@ -44,7 +46,7 @@ const inr = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
-const formatMoney = (n) => inr.format(Number(n ?? 0))
+const formatMoney = (n) => localDigits(inr.format(Number(n ?? 0)))
 
 /**
  * Labels the dealer-perspective `balance` for the logged-in role.
@@ -55,20 +57,20 @@ const formatMoney = (n) => inr.format(Number(n ?? 0))
  * @param {string} [counterparty] - counterparty display name for the "{name} owes you" copy
  * @returns {{ text: string, tone: 'success'|'warning'|'muted' }}
  */
-function balanceLabel(balance, role, counterparty = 'They') {
+function balanceLabel(balance, role, counterparty = t('They')) {
   const value = Number(balance ?? 0)
-  if (value === 0) return { text: 'Settled', tone: 'muted' }
+  if (value === 0) return { text: t('Settled'), tone: 'muted' }
 
   const owesYou = formatMoney(Math.abs(value))
   if (value > 0) {
     return role === 'dealer'
-      ? { text: `You owe ${owesYou}`, tone: 'warning' }
-      : { text: `${counterparty} owes you ${owesYou}`, tone: 'success' }
+      ? { text: t('You owe {amount}', { amount: owesYou }), tone: 'warning' }
+      : { text: t('{name} owes you {amount}', { name: counterparty, amount: owesYou }), tone: 'success' }
   }
   // value < 0
   return role === 'dealer'
-    ? { text: `${counterparty} owes you ${owesYou}`, tone: 'success' }
-    : { text: `You owe ${owesYou}`, tone: 'warning' }
+    ? { text: t('{name} owes you {amount}', { name: counterparty, amount: owesYou }), tone: 'success' }
+    : { text: t('You owe {amount}', { amount: owesYou }), tone: 'warning' }
 }
 
 const TONE_BADGE = { success: 'success', warning: 'warning', muted: 'secondary' }
@@ -81,15 +83,15 @@ const TONE_TEXT = {
 // ---- Entry form (co-located zod schema, mirrors DealerForm) ----
 
 export const entrySchema = z.object({
-  counterpartyId: z.string().min(1, 'Select a counterparty'),
+  counterpartyId: z.string().min(1, t('Select a counterparty')),
   direction: z.enum(['CREDIT', 'DEBIT']),
   amount: z
-    .number({ invalid_type_error: 'Enter an amount' })
-    .positive('Amount must be greater than 0')
+    .number({ invalid_type_error: t('Enter an amount') })
+    .positive(t('Amount must be greater than {min}', { min: 0 }))
     .refine((v) => Number.isFinite(v) && Math.round(v * 100) === v * 100, {
-      message: 'Up to 2 decimal places',
+      message: t('Up to {count} decimal places', { count: 2 }),
     }),
-  description: z.string().max(500, 'Description is too long').optional(),
+  description: z.string().max(500, t('Description is too long')).optional(),
 })
 
 export const defaultEntryValues = {
@@ -101,6 +103,7 @@ export const defaultEntryValues = {
 
 function EntryForm({
   counterpartyLabel,
+  selectPlaceholder,
   counterpartyOptions,
   lockedCounterparty,
   onSubmit,
@@ -154,7 +157,7 @@ function EntryForm({
         ) : (
           <Select value={counterpartyId} onValueChange={(v) => setValue('counterpartyId', v, { shouldValidate: true })}>
             <SelectTrigger id="counterpartyId">
-              <SelectValue placeholder={`Select ${counterpartyLabel.toLowerCase()}`} />
+              <SelectValue placeholder={selectPlaceholder} />
             </SelectTrigger>
             <SelectContent>
               {counterpartyOptions.map((opt) => (
@@ -171,11 +174,11 @@ function EntryForm({
       </div>
 
       <div className="space-y-2">
-        <Label>Direction</Label>
+        <Label>{t('Direction')}</Label>
         <div className="grid grid-cols-2 gap-3">
           {[
-            { value: 'CREDIT', title: 'Credit' },
-            { value: 'DEBIT', title: 'Debit' },
+            { value: 'CREDIT', title: t('Credit') },
+            { value: 'DEBIT', title: t('Debit') },
           ].map((opt) => (
             <button
               key={opt.value}
@@ -193,17 +196,14 @@ function EntryForm({
           ))}
         </div>
         <p className="text-xs text-muted-foreground">
-          Credit raises what the dealer owes the agent; Debit lowers it.
+          {t('Credit raises what the dealer owes the agent; Debit lowers it.')}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="amount">Amount</Label>
-        <Input
+        <Label htmlFor="amount">{t('Amount')}</Label>
+        <MoneyInput
           id="amount"
-          type="number"
-          step="0.01"
-          min="0"
           placeholder="0.00"
           {...register('amount', { setValueAs: (v) => (v === '' ? undefined : Number(v)) })}
         />
@@ -211,10 +211,10 @@ function EntryForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Description (optional)</Label>
+        <Label htmlFor="description">{t('Description (optional)')}</Label>
         <Textarea
           id="description"
-          placeholder="e.g. Agent fee for name transfer"
+          placeholder={t('e.g. Agent fee for name transfer')}
           {...register('description')}
         />
         {errors.description && (
@@ -225,10 +225,10 @@ function EntryForm({
       <Button type="submit" className="w-full" disabled={loading}>
         {loading ? (
           <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Posting...
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Posting...')}
           </>
         ) : (
-          'Post entry'
+          t('Post entry')
         )}
       </Button>
     </form>
@@ -240,7 +240,8 @@ function EntryForm({
 export default function Ledger() {
   const { user } = useAuth()
   const role = user?.role === 'agent' ? 'agent' : 'dealer'
-  const counterpartyLabel = role === 'dealer' ? 'Agent' : 'Dealer'
+  const counterpartyLabel = role === 'dealer' ? t('Agent') : t('Dealer')
+  const selectPlaceholder = role === 'dealer' ? t('Select agent') : t('Select dealer')
   const queryClient = useQueryClient()
 
   const [selected, setSelected] = useState(null) // { id, name } | null
@@ -309,11 +310,11 @@ export default function Ledger() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['khata-accounts'] })
       queryClient.invalidateQueries({ queryKey: ['khata-statement', variables.counterpartyId] })
-      toast({ title: 'Entry posted', description: 'The ledger entry was recorded.', variant: 'success' })
+      toast({ title: t('Entry posted'), description: t('The ledger entry was recorded.'), variant: 'success' })
       setEntryOpen(false)
     },
     onError: (err) => {
-      toast({ title: 'Failed to post entry', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Failed to post entry'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -322,11 +323,11 @@ export default function Ledger() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['khata-accounts'] })
       queryClient.invalidateQueries({ queryKey: ['khata-statement', selected?.id] })
-      toast({ title: 'Entry reversed', description: 'A counter-entry was posted.', variant: 'success' })
+      toast({ title: t('Entry reversed'), description: t('A counter-entry was posted.'), variant: 'success' })
       setReverseTarget(null)
     },
     onError: (err) => {
-      toast({ title: 'Failed to reverse entry', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Failed to reverse entry'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -335,11 +336,11 @@ export default function Ledger() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['khata-accounts'] })
       queryClient.invalidateQueries({ queryKey: ['khata-statement', selected?.id] })
-      toast({ title: 'Account settled', description: 'A balancing entry was posted.', variant: 'success' })
+      toast({ title: t('Account settled'), description: t('A balancing entry was posted.'), variant: 'success' })
       setSettleOpen(false)
     },
     onError: (err) => {
-      toast({ title: 'Failed to settle', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Failed to settle'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -351,25 +352,25 @@ export default function Ledger() {
     () => [
       {
         key: 'entryDate',
-        label: 'Date',
+        label: t('Date'),
         render: (row) => <span className="whitespace-nowrap">{formatDate(row.entryDate)}</span>,
       },
       {
         key: 'description',
-        label: 'Description',
+        label: t('Description'),
         render: (row) => (
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn(row.isReversed && 'line-through text-muted-foreground')}>
               {row.description || '—'}
             </span>
-            {row.isReversed && <Badge variant="secondary">Reversed</Badge>}
-            {row.reversesEntryId && <Badge variant="outline">Reversal</Badge>}
+            {row.isReversed && <Badge variant="secondary">{t('Reversed')}</Badge>}
+            {row.reversesEntryId && <Badge variant="outline">{t('Reversal')}</Badge>}
           </div>
         ),
       },
       {
         key: 'credit',
-        label: 'Credit',
+        label: t('Credit'),
         render: (row) =>
           row.direction === 'CREDIT' ? (
             <span className="text-success whitespace-nowrap">{formatMoney(row.amount)}</span>
@@ -379,7 +380,7 @@ export default function Ledger() {
       },
       {
         key: 'debit',
-        label: 'Debit',
+        label: t('Debit'),
         render: (row) =>
           row.direction === 'DEBIT' ? (
             <span className="text-warning whitespace-nowrap">{formatMoney(row.amount)}</span>
@@ -389,22 +390,22 @@ export default function Ledger() {
       },
       {
         key: 'balanceAfter',
-        label: 'Balance',
+        label: t('Balance'),
         render: (row) => (
           <span className="font-medium whitespace-nowrap">{formatMoney(row.balanceAfter)}</span>
         ),
       },
       {
-        label: 'Actions',
+        label: t('Actions'),
         render: (row) =>
           !row.isReversed && !row.reversesEntryId ? (
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setReverseTarget(row)}
-              aria-label="Reverse entry"
+              aria-label={t('Reverse entry')}
             >
-              <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reverse
+              <RotateCcw className="mr-1 h-3.5 w-3.5" /> {t('Reverse')}
             </Button>
           ) : (
             <span className="text-muted-foreground">—</span>
@@ -420,7 +421,7 @@ export default function Ledger() {
     return (
       <div className="space-y-6">
         <Button variant="ghost" size="sm" className="w-fit" onClick={() => setSelected(null)}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to accounts
+          <ArrowLeft className="mr-2 h-4 w-4" /> {t('Back to accounts')}
         </Button>
 
         <Card>
@@ -430,16 +431,16 @@ export default function Ledger() {
               <h1 className="text-2xl font-bold">{selected.name}</h1>
               <p className={cn('mt-1 text-base font-semibold', TONE_TEXT[bal.tone])}>{bal.text}</p>
               <div className="mt-2 flex gap-4 text-sm text-muted-foreground">
-                <span>Total credit: {formatMoney(account?.totalCredit ?? 0)}</span>
-                <span>Total debit: {formatMoney(account?.totalDebit ?? 0)}</span>
+                <span>{t('Total credit: {amount}', { amount: formatMoney(account?.totalCredit ?? 0) })}</span>
+                <span>{t('Total debit: {amount}', { amount: formatMoney(account?.totalDebit ?? 0) })}</span>
               </div>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setSettleOpen(true)}>
-                <Wallet className="mr-2 h-4 w-4" /> Settle up
+                <Wallet className="mr-2 h-4 w-4" /> {t('Settle up')}
               </Button>
               <Button onClick={() => setEntryOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" /> Add entry
+                <Plus className="mr-2 h-4 w-4" /> {t('Add entry')}
               </Button>
             </div>
           </CardContent>
@@ -452,8 +453,8 @@ export default function Ledger() {
           isLoading={statementLoading}
           isFetching={statementFetching}
           itemLabel="entries"
-          emptyTitle="No entries yet"
-          emptyDescription="Post the first credit or debit entry to start the statement."
+          emptyTitle={t('No entries yet')}
+          emptyDescription={t('Post the first credit or debit entry to start the statement.')}
           showExport={false}
           selectable={false}
           getRowId={(row) => row.ledgerEntryId}
@@ -462,13 +463,14 @@ export default function Ledger() {
         <Dialog open={entryOpen} onOpenChange={setEntryOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Add ledger entry</DialogTitle>
+              <DialogTitle>{t('Add ledger entry')}</DialogTitle>
               <DialogDescription>
-                Record a credit or debit against {selected.name}.
+                {t('Record a credit or debit against {name}.', { name: selected.name })}
               </DialogDescription>
             </DialogHeader>
             <EntryForm
               counterpartyLabel={counterpartyLabel}
+              selectPlaceholder={selectPlaceholder}
               counterpartyOptions={counterpartyOptions}
               lockedCounterparty={selected}
               onSubmit={handlePostEntry}
@@ -480,9 +482,17 @@ export default function Ledger() {
         <ConfirmModal
           open={!!reverseTarget}
           onOpenChange={() => setReverseTarget(null)}
-          title="Reverse entry"
-          description={`Reverse this ${reverseTarget?.direction === 'CREDIT' ? 'credit' : 'debit'} of ${formatMoney(reverseTarget?.amount ?? 0)}? A counter-entry will be posted; the original is kept for audit.`}
-          confirmLabel="Reverse"
+          title={t('Reverse entry')}
+          description={
+            reverseTarget?.direction === 'CREDIT'
+              ? t('Reverse this credit of {amount}? A counter-entry will be posted; the original is kept for audit.', {
+                  amount: formatMoney(reverseTarget?.amount ?? 0),
+                })
+              : t('Reverse this debit of {amount}? A counter-entry will be posted; the original is kept for audit.', {
+                  amount: formatMoney(reverseTarget?.amount ?? 0),
+                })
+          }
+          confirmLabel={t('Reverse')}
           variant="destructive"
           onConfirm={() => reverseMutation.mutate(reverseTarget.ledgerEntryId)}
           loading={reverseMutation.isPending}
@@ -491,9 +501,9 @@ export default function Ledger() {
         <ConfirmModal
           open={settleOpen}
           onOpenChange={setSettleOpen}
-          title="Settle up"
-          description={`Post a balancing entry to settle the account with ${selected.name} in full?`}
-          confirmLabel="Settle up"
+          title={t('Settle up')}
+          description={t('Post a balancing entry to settle the account with {name} in full?', { name: selected.name })}
+          confirmLabel={t('Settle up')}
           onConfirm={() => settleMutation.mutate(selected.id)}
           loading={settleMutation.isPending}
         />
@@ -510,13 +520,15 @@ export default function Ledger() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">Ledger</h1>
+          <h1 className="text-3xl font-bold">{t('Ledger')}</h1>
           <p className="mt-1 text-muted-foreground">
-            Khata book of money between you and your {counterpartyLabel.toLowerCase()}s
+            {role === 'dealer'
+              ? t('Khata book of money between you and your agents')
+              : t('Khata book of money between you and your dealers')}
           </p>
         </div>
         <Button onClick={() => setEntryOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> Add entry
+          <Plus className="mr-2 h-4 w-4" /> {t('Add entry')}
         </Button>
       </motion.div>
 
@@ -533,8 +545,12 @@ export default function Ledger() {
         </div>
       ) : accounts.length === 0 ? (
         <EmptyState
-          title="No accounts yet"
-          description={`Post an entry against an ${counterpartyLabel.toLowerCase()} to open a khata account.`}
+          title={t('No accounts yet')}
+          description={
+            role === 'dealer'
+              ? t('Post an entry against an agent to open a khata account.')
+              : t('Post an entry against an dealer to open a khata account.')
+          }
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -576,13 +592,16 @@ export default function Ledger() {
       <Dialog open={entryOpen} onOpenChange={setEntryOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add ledger entry</DialogTitle>
+            <DialogTitle>{t('Add ledger entry')}</DialogTitle>
             <DialogDescription>
-              Pick an {counterpartyLabel.toLowerCase()} and record a credit or debit.
+              {role === 'dealer'
+                ? t('Pick an agent and record a credit or debit.')
+                : t('Pick an dealer and record a credit or debit.')}
             </DialogDescription>
           </DialogHeader>
           <EntryForm
             counterpartyLabel={counterpartyLabel}
+            selectPlaceholder={selectPlaceholder}
             counterpartyOptions={counterpartyOptions}
             lockedCounterparty={null}
             onSubmit={handlePostEntry}

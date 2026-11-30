@@ -11,28 +11,31 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { StateCitySelect } from '@/components/common/StateCitySelect'
+import { MobileInput } from '@/components/common/MobileInput'
 import { agentInvitationService } from '@/services/agentInvitationService'
 import { useAuth } from '@/context/AuthContext'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { APP_NAME } from '@/lib/constants'
+import { mobileField, normalizeMobile, optionalMobileField } from '@/lib/inputMasks'
+import { t } from '@/i18n'
 
 const onboardingSchema = z
   .object({
-    firmName: z.string().min(2, 'Firm name is required'),
-    agentName: z.string().min(2, 'Your name is required'),
-    displayName: z.string().min(2, 'Display name is required'),
-    mobileNo: z.string().min(7, 'Enter a valid mobile number'),
+    firmName: z.string().min(2, t('Firm name is required')),
+    agentName: z.string().min(2, t('Your name is required')),
+    displayName: z.string().min(2, t('Display name is required')),
+    mobileNo: mobileField,
     address: z.string().optional(),
     city: z.string().optional(),
     state: z.string().optional(),
     pincode: z.string().optional(),
-    whatsappNo: z.string().optional(),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    whatsappNo: optionalMobileField,
+    password: z.string().min(8, t('Password must be at least {count} characters', { count: 8 })),
     confirmPassword: z.string(),
   })
   .refine((d) => d.password === d.confirmPassword, {
-    message: 'Passwords do not match',
+    message: t('Passwords do not match'),
     path: ['confirmPassword'],
   })
 
@@ -85,7 +88,7 @@ export default function AgentOnboarding() {
           firmName: '',
           agentName: prefill.agentName ?? '',
           displayName: prefill.agentName ?? '',
-          mobileNo: prefill.mobileNo ?? '',
+          mobileNo: normalizeMobile(prefill.mobileNo),
           address: '',
           city: '',
           state: '',
@@ -105,15 +108,15 @@ export default function AgentOnboarding() {
       const result = await agentInvitationService.accept(token, payload)
       applySession(result)
       toast({
-        title: 'Welcome aboard!',
+        title: t('Welcome aboard!'),
         description: result?.granted
-          ? 'Your agent account is ready and linked to your dealer.'
-          : 'Your agent account is ready. Your dealer will activate you shortly.',
+          ? t('Your agent account is ready and linked to your dealer.')
+          : t('Your agent account is ready. Your dealer will activate you shortly.'),
         variant: 'success',
       })
       navigate('/agent/dashboard', { replace: true })
     } catch (err) {
-      toast({ title: 'Could not complete onboarding', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Could not complete onboarding'), description: getErrorMessage(err), variant: 'destructive' })
     } finally {
       setSubmitting(false)
     }
@@ -123,7 +126,7 @@ export default function AgentOnboarding() {
     return (
       <OnboardingShell>
         <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /> Validating your invitation…
+          <Loader2 className="h-5 w-5 animate-spin" /> {t('Validating your invitation…')}
         </div>
       </OnboardingShell>
     )
@@ -135,13 +138,13 @@ export default function AgentOnboarding() {
         <Card className="border-0 shadow-xl">
           <CardContent className="py-12 text-center">
             <AlertTriangle className="mx-auto h-14 w-14 text-warning" />
-            <h2 className="mt-4 text-2xl font-bold">Invitation unavailable</h2>
+            <h2 className="mt-4 text-2xl font-bold">{t('Invitation unavailable')}</h2>
             <p className="mt-2 text-muted-foreground">{getErrorMessage(error)}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Ask your dealer to send you a fresh invitation link.
+              {t('Ask your dealer to send you a fresh invitation link.')}
             </p>
             <Button asChild variant="outline" className="mt-6">
-              <Link to="/login">Go to sign in</Link>
+              <Link to="/login">{t('Go to sign in')}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -157,43 +160,44 @@ export default function AgentOnboarding() {
             <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-success/10">
               <CheckCircle2 className="h-6 w-6 text-success" />
             </div>
-            <CardTitle className="text-2xl">Join {prefill?.dealerName}</CardTitle>
+            <CardTitle className="text-2xl">{t('Join {name}', { name: prefill?.dealerName })}</CardTitle>
             <CardDescription>
-              You've been invited to onboard as an RTO agent. Complete your profile to get started.
+              {t("You've been invited to onboard as an RTO agent. Complete your profile to get started.")}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div className="space-y-2">
-                <Label>Invited email</Label>
+                <Label>{t('Invited email')}</Label>
                 <Input value={prefill?.emailId ?? ''} disabled readOnly />
-                <p className="text-xs text-muted-foreground">Your login email — set from your invitation.</p>
+                <p className="text-xs text-muted-foreground">{t('Your login email — set from your invitation.')}</p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Firm / Agency Name</Label>
-                  <Input placeholder="Your agency" {...register('firmName')} />
+                  <Label>{t('Firm / Agency Name')}</Label>
+                  <Input placeholder={t('Your agency')} {...register('firmName')} />
                   {errors.firmName && <p className="text-sm text-destructive">{errors.firmName.message}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Your Name</Label>
+                  <Label>{t('Your Name')}</Label>
                   <Input {...register('agentName')} />
                   {errors.agentName && <p className="text-sm text-destructive">{errors.agentName.message}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Display Name</Label>
+                  <Label>{t('Display Name')}</Label>
                   <Input {...register('displayName')} />
                   {errors.displayName && <p className="text-sm text-destructive">{errors.displayName.message}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Mobile Number</Label>
-                  <Input {...register('mobileNo')} />
+                  <Label>{t('Mobile Number')}</Label>
+                  <MobileInput {...register('mobileNo')} />
                   {errors.mobileNo && <p className="text-sm text-destructive">{errors.mobileNo.message}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>WhatsApp Number (optional)</Label>
-                  <Input {...register('whatsappNo')} />
+                  <Label>{t('WhatsApp Number (optional)')}</Label>
+                  <MobileInput {...register('whatsappNo')} />
+                  {errors.whatsappNo && <p className="text-sm text-destructive">{errors.whatsappNo.message}</p>}
                 </div>
                 <Controller
                   control={control}
@@ -217,21 +221,21 @@ export default function AgentOnboarding() {
                 />
 
                 <div className="space-y-2">
-                  <Label>Pincode (optional)</Label>
+                  <Label>{t('Pincode (optional)')}</Label>
                   <Input {...register('pincode')} />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label>Address (optional)</Label>
+                <Label>{t('Address (optional)')}</Label>
                 <Input {...register('address')} />
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Password</Label>
+                  <Label>{t('Password')}</Label>
                   <div className="relative">
-                    <Input type={showPassword ? 'text' : 'password'} placeholder="Create password" {...register('password')} />
+                    <Input type={showPassword ? 'text' : 'password'} placeholder={t('Create password')} {...register('password')} />
                     <button
                       type="button"
                       className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
@@ -247,8 +251,8 @@ export default function AgentOnboarding() {
                   {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Confirm Password</Label>
-                  <Input type="password" placeholder="Confirm password" {...register('confirmPassword')} />
+                  <Label>{t('Confirm Password')}</Label>
+                  <Input type="password" placeholder={t('Confirm password')} {...register('confirmPassword')} />
                   {errors.confirmPassword && (
                     <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
                   )}
@@ -258,10 +262,10 @@ export default function AgentOnboarding() {
               <Button type="submit" className="w-full" size="lg" disabled={submitting}>
                 {submitting ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating your account…
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Creating your account…')}
                   </>
                 ) : (
-                  'Complete onboarding'
+                  t('Complete onboarding')
                 )}
               </Button>
             </form>

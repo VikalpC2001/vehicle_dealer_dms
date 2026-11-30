@@ -10,6 +10,7 @@ import { TableLoadingSkeleton } from '@/components/tables/TableLoadingSkeleton'
 import { notificationService } from '@/services/notificationService'
 import { formatDateTime, cn } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 const typeIcons = {
   registration: UserPlus,
@@ -37,7 +38,7 @@ export default function Notifications() {
     mutationFn: () => notificationService.markAllRead(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] })
-      toast({ title: 'All marked as read', variant: 'success' })
+      toast({ title: t('All marked as read'), variant: 'success' })
     },
   })
 
@@ -45,24 +46,24 @@ export default function Notifications() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Notifications</h1>
-          <p className="text-muted-foreground mt-1">Stay updated on platform activity</p>
+          <h1 className="text-3xl font-bold">{t('Notifications')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Stay updated on platform activity')}</p>
         </div>
         <Button variant="outline" onClick={() => markAllMutation.mutate()} disabled={markAllMutation.isPending}>
-          <CheckCheck className="mr-2 h-4 w-4" /> Mark All Read
+          <CheckCheck className="mr-2 h-4 w-4" /> {t('Mark All Read')}
         </Button>
       </div>
 
       <Tabs value={filter} onValueChange={setFilter}>
         <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="unread">Unread</TabsTrigger>
+          <TabsTrigger value="all">{t('All')}</TabsTrigger>
+          <TabsTrigger value="unread">{t('Unread')}</TabsTrigger>
         </TabsList>
         <TabsContent value={filter} className="mt-4">
           {isLoading ? (
             <TableLoadingSkeleton rows={5} />
           ) : notifications.length === 0 ? (
-            <EmptyState title="No notifications" description="You're all caught up. New alerts will appear here." />
+            <EmptyState title={t('No notifications')} description={t("You're all caught up. New alerts will appear here.")} />
           ) : (
             <div className="space-y-3">
               <AnimatePresence>
@@ -91,7 +92,7 @@ export default function Notifications() {
                           </div>
                           {!notif.read && (
                             <Button variant="ghost" size="sm" onClick={() => markReadMutation.mutate(notif.id)}>
-                              Mark Read
+                              {t('Mark Read')}
                             </Button>
                           )}
                         </CardContent>

@@ -1,5 +1,6 @@
 import { ProcessBinList } from '@/components/vehicle-process/ProcessBinList'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
+import { t } from '@/i18n'
 
 /**
  * Agent recycle bin — the caller agent's own soft-deleted processes across all placeholder dealers
@@ -8,8 +9,8 @@ import { vehicleProcessService } from '@/services/vehicleProcessService'
 export default function AgentBin() {
   return (
     <ProcessBinList
-      title="Bin"
-      description="Deleted processes are kept here for 7 days. Restore them or delete them permanently."
+      title={t('Bin')}
+      description={t('Deleted processes are kept here for {days} days. Restore them or delete them permanently.', { days: 7 })}
       binQueryKey={['vehicle-processes', 'agent-bin']}
       loadBin={({ page, limit }) => vehicleProcessService.getAgentBin({ page, limit })}
     />

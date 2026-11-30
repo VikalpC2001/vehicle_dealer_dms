@@ -35,6 +35,7 @@ import { dealerUserService } from '@/services/dealerUserService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { getInitials } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 const NO_ROLE = '__none__'
 
@@ -70,8 +71,8 @@ export default function RolesPermissions() {
   if (!allowed) {
     return (
       <EmptyState
-        title="You don't have access to manage roles"
-        description="Ask a dealership owner to grant you the “Manage roles & permissions” capability."
+        title={t("You don't have access to manage roles")}
+        description={t('Ask a dealership owner to grant you the “Manage roles & permissions” capability.')}
       />
     )
   }
@@ -85,10 +86,10 @@ export default function RolesPermissions() {
       >
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-6 w-6 text-primary" />
-          <h1 className="text-3xl font-bold">Roles &amp; Permissions</h1>
+          <h1 className="text-3xl font-bold">{t('Roles & Permissions')}</h1>
         </div>
         <p className="text-muted-foreground">
-          Define capability-based roles and assign them to your team members.
+          {t('Define capability-based roles and assign them to your team members.')}
         </p>
       </motion.div>
 
@@ -97,8 +98,8 @@ export default function RolesPermissions() {
           layoutId="roles-permissions-tabs"
           value={tab}
           tabs={[
-            { value: 'roles', label: 'Roles' },
-            { value: 'team', label: 'Team' },
+            { value: 'roles', label: t('Roles') },
+            { value: 'team', label: t('Team') },
           ]}
         />
         <AnimatedTabPanel value="roles">
@@ -133,22 +134,22 @@ function RolesSection() {
     mutationFn: (payload) => dealerRoleService.create(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealer-roles'] })
-      toast({ title: 'Role created', description: 'The new role is ready to assign.', variant: 'success' })
+      toast({ title: t('Role created'), description: t('The new role is ready to assign.'), variant: 'success' })
       setAddOpen(false)
     },
     onError: (err) =>
-      toast({ title: 'Could not create role', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not create role'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }) => dealerRoleService.update(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealer-roles'] })
-      toast({ title: 'Role updated', description: 'Changes take effect immediately.', variant: 'success' })
+      toast({ title: t('Role updated'), description: t('Changes take effect immediately.'), variant: 'success' })
       setEditRole(null)
     },
     onError: (err) =>
-      toast({ title: 'Could not update role', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not update role'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
@@ -156,21 +157,21 @@ function RolesSection() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealer-roles'] })
       queryClient.invalidateQueries({ queryKey: ['dealer-users'] })
-      toast({ title: 'Role deleted', description: 'Members dropped to read-only access.', variant: 'success' })
+      toast({ title: t('Role deleted'), description: t('Members dropped to read-only access.'), variant: 'success' })
       setDeleteTarget(null)
     },
     onError: (err) =>
-      toast({ title: 'Could not delete role', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not delete role'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          {roles.length} {roles.length === 1 ? 'role' : 'roles'}
+          {roles.length === 1 ? t('{count} role', { count: roles.length }) : t('{count} roles', { count: roles.length })}
         </p>
         <Button onClick={() => setAddOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> Add Role
+          <Plus className="mr-2 h-4 w-4" /> {t('Add Role')}
         </Button>
       </div>
 
@@ -182,8 +183,8 @@ function RolesSection() {
         </div>
       ) : roles.length === 0 ? (
         <EmptyState
-          title="No roles yet"
-          description="Create your first role to grant employees scoped access."
+          title={t('No roles yet')}
+          description={t('Create your first role to grant employees scoped access.')}
         />
       ) : (
         <div className="space-y-3">
@@ -194,23 +195,26 @@ function RolesSection() {
                   <p className="font-semibold">{role.roleName}</p>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">
-                      {role.capabilities?.length ?? 0}{' '}
-                      {(role.capabilities?.length ?? 0) === 1 ? 'permission' : 'permissions'}
+                      {(role.capabilities?.length ?? 0) === 1
+                        ? t('{count} permission', { count: role.capabilities?.length ?? 0 })
+                        : t('{count} permissions', { count: role.capabilities?.length ?? 0 })}
                     </Badge>
                     <Badge variant="outline">
-                      {role.memberCount ?? 0} {(role.memberCount ?? 0) === 1 ? 'member' : 'members'}
+                      {(role.memberCount ?? 0) === 1
+                        ? t('{count} member', { count: role.memberCount ?? 0 })
+                        : t('{count} members', { count: role.memberCount ?? 0 })}
                     </Badge>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon" onClick={() => setEditRole(role)} aria-label="Edit role">
+                  <Button variant="ghost" size="icon" onClick={() => setEditRole(role)} aria-label={t('Edit role')}>
                     <Edit className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => setDeleteTarget(role)}
-                    aria-label="Delete role"
+                    aria-label={t('Delete role')}
                   >
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
@@ -242,9 +246,9 @@ function RolesSection() {
       <ConfirmModal
         open={!!deleteTarget}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Delete Role"
-        description={`Delete “${deleteTarget?.roleName ?? 'this role'}”? Its ${deleteTarget?.memberCount ?? 0} member(s) will drop to read-only access. This cannot be undone.`}
-        confirmLabel="Delete"
+        title={t('Delete Role')}
+        description={t('Delete “{name}”? Its {count} member(s) will drop to read-only access. This cannot be undone.', { name: deleteTarget?.roleName ?? t('this role'), count: deleteTarget?.memberCount ?? 0 })}
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(getDealerRoleId(deleteTarget))}
         loading={deleteMutation.isPending}
@@ -289,7 +293,7 @@ function RoleDialogBody({ role, capabilities, onCancel, onSubmit, loading }) {
   const handleSave = () => {
     const name = roleName.trim()
     if (name.length < 1) {
-      setNameError('Role name is required')
+      setNameError(t('Role name is required'))
       return
     }
     onSubmit({ roleName: name, capabilities: selected })
@@ -298,17 +302,17 @@ function RoleDialogBody({ role, capabilities, onCancel, onSubmit, loading }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{isEdit ? 'Edit Role' : 'Add Role'}</DialogTitle>
+        <DialogTitle>{isEdit ? t('Edit Role') : t('Add Role')}</DialogTitle>
         <DialogDescription>
-          Name the role and choose the capabilities its members should have.
+          {t('Name the role and choose the capabilities its members should have.')}
         </DialogDescription>
       </DialogHeader>
 
       <div className="space-y-2">
-        <Label htmlFor="roleName">Role name</Label>
+        <Label htmlFor="roleName">{t('Role name')}</Label>
         <Input
           id="roleName"
-          placeholder="e.g. Front Desk"
+          placeholder={t('e.g. Front Desk')}
           value={roleName}
           onChange={(e) => setRoleName(e.target.value)}
         />
@@ -319,7 +323,7 @@ function RoleDialogBody({ role, capabilities, onCancel, onSubmit, loading }) {
         {groups.map((group) => (
           <div key={group.name} className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {group.name}
+              {t(group.name)}
             </p>
             <div className="divide-y divide-border rounded-lg border border-border">
               {group.items.map((cap) => (
@@ -328,7 +332,7 @@ function RoleDialogBody({ role, capabilities, onCancel, onSubmit, loading }) {
                   htmlFor={`cap-${cap.key}`}
                   className="flex cursor-pointer items-center justify-between gap-4 p-3"
                 >
-                  <span className="text-sm">{cap.label}</span>
+                  <span className="text-sm">{t(cap.label)}</span>
                   <Switch
                     id={`cap-${cap.key}`}
                     checked={selected.includes(cap.key)}
@@ -343,10 +347,10 @@ function RoleDialogBody({ role, capabilities, onCancel, onSubmit, loading }) {
 
       <DialogFooter className="gap-2">
         <Button variant="outline" onClick={onCancel} disabled={loading}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button onClick={handleSave} disabled={loading}>
-          {loading ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Role'}
+          {loading ? t('Saving...') : isEdit ? t('Save Changes') : t('Create Role')}
         </Button>
       </DialogFooter>
     </>
@@ -371,10 +375,10 @@ function TeamSection() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealer-users'] })
       queryClient.invalidateQueries({ queryKey: ['dealer-roles'] })
-      toast({ title: 'Role updated', description: 'The member’s access has been updated.', variant: 'success' })
+      toast({ title: t('Role updated'), description: t('The member’s access has been updated.'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not update role', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not update role'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   if (isLoading) {
@@ -390,8 +394,8 @@ function TeamSection() {
   if (members.length === 0) {
     return (
       <EmptyState
-        title="No team members"
-        description="Add employees from Settings to assign them roles here."
+        title={t('No team members')}
+        description={t('Add employees from Settings to assign them roles here.')}
       />
     )
   }
@@ -400,7 +404,7 @@ function TeamSection() {
     <div className="space-y-3">
       {members.map((member) => {
         const user = member.user ?? {}
-        const name = user.userName || user.emailId || 'Employee'
+        const name = user.userName || user.emailId || t('Employee')
         const pending = assignMutation.isPending && assignMutation.variables?.userId === member.userId
         return (
           <Card key={member.userId}>
@@ -418,7 +422,7 @@ function TeamSection() {
               </div>
 
               {member.isOwner ? (
-                <Badge variant="success">Owner — full access</Badge>
+                <Badge variant="success">{t('Owner — full access')}</Badge>
               ) : (
                 <Select
                   value={member.roleId ?? NO_ROLE}
@@ -431,10 +435,10 @@ function TeamSection() {
                   disabled={pending}
                 >
                   <SelectTrigger className="w-full sm:w-60">
-                    <SelectValue placeholder="No role (read-only)" />
+                    <SelectValue placeholder={t('No role (read-only)')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NO_ROLE}>No role (read-only)</SelectItem>
+                    <SelectItem value={NO_ROLE}>{t('No role (read-only)')}</SelectItem>
                     {roles.map((role) => (
                       <SelectItem key={getDealerRoleId(role)} value={getDealerRoleId(role)}>
                         {role.roleName}

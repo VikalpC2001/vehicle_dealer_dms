@@ -47,6 +47,16 @@ export const CAPABILITIES = [
   { key: 'roles.manage', label: 'Manage roles & permissions', group: 'People' },
   { key: 'agents.manage', label: 'Manage agents', group: 'Agents & Money' },
   { key: 'ledger.view', label: 'View khata/ledger', group: 'Agents & Money' },
+  {
+    key: 'payments.view',
+    label: 'View vehicle payments, pending amounts & banks',
+    group: 'Agents & Money',
+  },
+  {
+    key: 'payments.manage',
+    label: 'Record payments, set sale terms & manage banks',
+    group: 'Agents & Money',
+  },
 ] as const satisfies readonly DealerCapability[];
 
 /** Union of every valid capability key. */

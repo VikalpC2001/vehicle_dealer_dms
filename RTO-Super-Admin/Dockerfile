@@ -6,7 +6,7 @@
 # Build (from RTO-Super-Admin/):
 #   docker build \
 #     --build-arg VITE_API_BASE_URL=https://api.dcarjt.com/api/v1 \
-#     --build-arg VITE_APP_NAME="RTO Super Admin" \
+#     --build-arg VITE_APP_NAME="E Dealer Book" \
 #     -t frontend .
 #
 # Base images are pinned by digest; update them deliberately.
@@ -27,7 +27,7 @@ COPY . .
 
 # Other VITE_* settings (storage key names) use the defaults in src/lib/constants.js.
 ARG VITE_API_BASE_URL
-ARG VITE_APP_NAME="RTO Super Admin"
+ARG VITE_APP_NAME="E Dealer Book"
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL} \
     VITE_APP_NAME=${VITE_APP_NAME}
 RUN test -n "$VITE_API_BASE_URL" || { echo "VITE_API_BASE_URL build argument is required" >&2; exit 1; } \

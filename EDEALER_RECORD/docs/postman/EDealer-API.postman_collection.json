@@ -160,6 +160,22 @@
     {
       "key": "dealerRoleId",
       "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "bankId",
+      "value": ""
+    },
+    {
+      "key": "settlementId",
+      "value": ""
+    },
+    {
+      "key": "processId2",
+      "value": ""
     }
   ],
   "item": [
@@ -1852,10 +1868,10 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"registrationNumber\": \"MH12AB1234\",\n  \"chassisNumber\": null,\n  \"engineNumber\": null,\n  \"vehicleType\": \"Car\",\n  \"make\": \"Maruti\",\n  \"model\": \"Swift\",\n  \"registrationDate\": \"2020-01-15\",\n  \"manufactureMonth\": 6,\n  \"manufactureYear\": 2019,\n  \"processDate\": \"2026-04-05T12:00:00.000Z\",\n  \"status\": \"SOLD\",\n  \"dealNumber\": \"DEAL-2026-0042\",\n  \"persons\": [\n    {\n      \"personName\": \"John Seller\",\n      \"address\": null,\n      \"mobileNumber\": \"+919999999999\",\n      \"personType\": \"SELLER\"\n    },\n    {\n      \"personName\": \"Jane Buyer\",\n      \"address\": null,\n      \"mobileNumber\": \"+918888888888\",\n      \"personType\": \"BUYER\"\n    }\n  ],\n  \"uploadPhotos\": [\n    {\n      \"category\": \"RC Front\",\n      \"imageName\": \"rc-front.png\"\n    },\n    {\n      \"category\": \"RC Back\",\n      \"imageName\": \"rc-back.png\"\n    }\n  ],\n  \"processReferences\": [\n    {\n      \"referenceId\": \"{{referenceId}}\",\n      \"referenceType\": \"SELL\"\n    }\n  ]\n}"
+              "raw": "{\n  \"registrationNumber\": \"MH12AB1234\",\n  \"chassisNumber\": null,\n  \"engineNumber\": null,\n  \"vehicleType\": \"Car\",\n  \"make\": \"Maruti\",\n  \"model\": \"Swift\",\n  \"registrationDate\": \"2020-01-15\",\n  \"manufactureMonth\": 6,\n  \"manufactureYear\": 2019,\n  \"processDate\": \"2026-04-05T12:00:00.000Z\",\n  \"status\": \"SOLD\",\n  \"dealNumber\": \"DEAL-2026-0042\",\n  \"purchaseDate\": \"2026-04-01\",\n  \"saleDate\": \"2026-04-05\",\n  \"persons\": [\n    {\n      \"personName\": \"John Seller\",\n      \"address\": null,\n      \"mobileNumber\": \"+919999999999\",\n      \"alternateMobile\": null,\n      \"personType\": \"SELLER\"\n    },\n    {\n      \"personName\": \"Jane Buyer\",\n      \"address\": null,\n      \"mobileNumber\": \"+918888888888\",\n      \"alternateMobile\": null,\n      \"personType\": \"BUYER\"\n    }\n  ],\n  \"uploadPhotos\": [\n    {\n      \"category\": \"RC Front\",\n      \"imageName\": \"rc-front.png\"\n    },\n    {\n      \"category\": \"RC Back\",\n      \"imageName\": \"rc-back.png\"\n    }\n  ],\n  \"processReferences\": [\n    {\n      \"referenceId\": \"{{referenceId}}\",\n      \"referenceType\": \"SELL\"\n    }\n  ]\n}"
             },
             "url": "{{baseUrl}}/api/v1/vehicle-processes/start",
-            "description": "One-shot start: upsert vehicle, create process, optional persons[], uploadPhotos[] (category+imageName), processReferences[] (referenceId+referenceType BUY|SELL), optional status (SOLD|COMPLETE|SCRAP, default null=OPEN) + dealNumber (<=100). dealerId from JWT. 4113 (one open per vehicle per dealer) only fires for an OPEN create."
+            "description": "One-shot start: upsert vehicle, create process, optional persons[], uploadPhotos[] (category+imageName), processReferences[] (referenceId+referenceType BUY|SELL), optional status (SOLD|COMPLETE|SCRAP, default null=OPEN) + dealNumber (<=100). dealerId from JWT. 4113 (one open per vehicle per dealer) only fires for an OPEN create. Optional purchaseDate (YYYY-MM-DD, the day the vehicle was bought) and saleDate (YYYY-MM-DD, saved as soldDate; needs status SOLD or COMPLETE)."
           }
         },
         {
@@ -2173,6 +2189,24 @@
           }
         },
         {
+          "name": "Set Process References (seller / buyer)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerReferenceId\": \"{{referenceId}}\",\n  \"buyerReferenceId\": null\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/vehicle-processes/{{processId}}/references",
+            "description": "Set or remove who referred the seller (SELL) and the buyer (BUY). Omit = keep, null = remove. Each id must be one of the dealer's references (4057 not found, 4035 other dealer). Returns { seller, buyer }."
+          }
+        },
+        {
           "name": "List Process Comments",
           "request": {
             "method": "GET",
@@ -2267,7 +2301,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"personName\": \"Jane Buyer\",\n  \"address\": null,\n  \"mobileNumber\": \"+918888888888\",\n  \"personType\": \"BUYER\",\n  \"idImageName\": null\n}"
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"personName\": \"Jane Buyer\",\n  \"address\": null,\n  \"mobileNumber\": \"+918888888888\",\n  \"alternateMobile\": \"9888888888\",\n  \"personType\": \"BUYER\",\n  \"idImageName\": null\n}"
             },
             "url": "{{baseUrl}}/api/v1/persons",
             "description": "Add a person to a vehicle process. dealerId from JWT; optional body dealerId for ADMIN. processId must belong to that dealer. Adding a BUYER while an ACTIVE buyer already exists returns 422 (code 4064) — use \"Change Buyer\" instead. Optional idImageName (an uploaded fileKey) is stored as the person's ID photo (category 'Buyer ID'/'Seller ID'), relocated into the process folder and linked to them so it shows in the process Documents."
@@ -2299,10 +2333,42 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"personName\": \"New Buyer\",\n  \"address\": null,\n  \"mobileNumber\": \"+917777777777\",\n  \"buyerIdImageName\": null\n}"
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"personName\": \"New Buyer\",\n  \"address\": null,\n  \"mobileNumber\": \"+917777777777\",\n  \"alternateMobile\": \"9888888888\",\n  \"buyerIdImageName\": null\n}"
             },
             "url": "{{baseUrl}}/api/v1/persons/change-buyer",
             "description": "Atomically cancel the process's current ACTIVE buyer (soft — kept for history with their ID photo) and add this new ACTIVE buyer. Optional buyerIdImageName (an uploaded fileKey) is linked to the new buyer as a 'Buyer ID' photo and relocated into the process folder. dealerId from JWT; optional body dealerId for ADMIN. Returns 201 with the new buyer."
+          }
+        },
+        {
+          "name": "Revoke Buyer (reopen process)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.data && json.data.personId) pm.collectionVariables.set('personId', json.data.personId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"reason\": \"Buyer cancelled the deal\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/persons/revoke-buyer",
+            "description": "Revoke the active buyer (kept in the history: cancelKind REVOKED, cancelledAt, cancelReason, cancelledSalePrice) and reopen the process (status null, soldDate null, sale price + terms cleared). 409/4116 while money from the buyer or bank is recorded; 4118 no active buyer; 4113 another open process for the vehicle. Responds with the reopened process."
           }
         },
         {
@@ -2335,7 +2401,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"personName\": \"Jane Buyer Updated\",\n  \"address\": \"City\",\n  \"mobileNumber\": \"+918888888888\",\n  \"personType\": \"BUYER\",\n  \"idImageName\": null\n}"
+              "raw": "{\n  \"personName\": \"Jane Buyer Updated\",\n  \"address\": \"City\",\n  \"mobileNumber\": \"+918888888888\",\n  \"alternateMobile\": \"9888888888\",\n  \"personType\": \"BUYER\",\n  \"idImageName\": null\n}"
             },
             "url": "{{baseUrl}}/api/v1/persons/{{personId}}",
             "description": "Full replace of mutable fields. Optional idImageName (an uploaded fileKey) REPLACES the person's linked ID photo (relocated + linked). Optional ?dealerId= for ADMIN."
@@ -2812,6 +2878,386 @@
             ],
             "url": "{{baseUrl}}/api/v1/process-expenses/{{expenseId}}",
             "description": "Delete an expense."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Process Payments",
+      "description": "Paid / received / pending money per vehicle process. Needs payments.view (reads) or payments.manage (writes).",
+      "item": [
+        {
+          "name": "Get Process Payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments?processId={{processId}}",
+            "description": "Money position (summary) + payment history of one process."
+          }
+        },
+        {
+          "name": "Save Deal (prices + terms + paid now)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"purchasePrice\": 45000,\n  \"sellerPayment\": {\n    \"amount\": 40000,\n    \"paidOn\": \"2026-11-20\",\n    \"method\": \"CASH\"\n  },\n  \"purchasePendingNote\": \"RC book missing\",\n  \"salePrice\": 60000,\n  \"purchaseDate\": \"2026-11-25\",\n  \"saleDate\": \"2026-11-29\",\n  \"salePaymentMode\": \"FINANCE\",\n  \"financeBankId\": \"{{bankId}}\",\n  \"financeLoanAmount\": 45000,\n  \"buyerPayment\": {\n    \"amount\": 15000,\n    \"paidOn\": \"2026-11-20\",\n    \"method\": \"UPI\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/process-payments/deal",
+            "description": "Prices, terms and paid-now payments in one transaction (all or nothing). Send only what changes. purchaseDate (YYYY-MM-DD, null clears) and saleDate (YYYY-MM-DD, saved as soldDate — only once the process is marked Sold, else 409/4115) are optional."
+          }
+        },
+        {
+          "name": "Record Payment to Seller",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments",
+            "description": "party SELLER = paid to the seller. Refused (4304) above the pending amount.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"party\": \"SELLER\",\n  \"amount\": 40000,\n  \"paidOn\": \"2026-11-01\",\n  \"method\": \"CASH\",\n  \"note\": \"Advance; 5,000 held until RC book\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Record Payment from Buyer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments",
+            "description": "party BUYER = received from the buyer (down payment for a financed sale).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"party\": \"BUYER\",\n  \"amount\": 15000,\n  \"paidOn\": \"2026-11-03\",\n  \"method\": \"UPI\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Record Payment from Bank",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments",
+            "description": "party BANK = received from the finance bank for this one vehicle (stored as a one-vehicle bank payment).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"party\": \"BANK\",\n  \"amount\": 45000,\n  \"paidOn\": \"2026-11-10\",\n  \"method\": \"BANK_TRANSFER\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Void Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments/{{paymentId}}/void",
+            "description": "Voids a payment (kept in history, out of totals). 4307 for a multi-vehicle bank payment.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Entered twice\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Set Payment Terms (finance)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments/terms",
+            "description": "Sale 60,000 = down payment 15,000 + loan 45,000 from the bank. Send only what changes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"salePaymentMode\": \"FINANCE\",\n  \"financeBankId\": \"{{bankId}}\",\n  \"financeLoanAmount\": 45000,\n  \"purchasePendingNote\": \"RC book not handed over yet\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Set Payment Terms (part payment)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments/terms",
+            "description": "Part now, the rest by the due date (overdue after it).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"processId\": \"{{processId}}\",\n  \"salePaymentMode\": \"PARTIAL\",\n  \"saleDueDate\": \"2026-12-05\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Pending - I have to pay",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments/pending?party=SELLER&page=1&limit=10",
+            "description": "Money still to pay sellers; totals over the whole list."
+          }
+        },
+        {
+          "name": "Pending - Buyers have to pay",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments/pending?party=BUYER&page=1&limit=10",
+            "description": "Overdue first. overdueOnly=true to filter."
+          }
+        },
+        {
+          "name": "Pending - Banks have to pay",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments/pending?party=BANK&page=1&limit=10",
+            "description": "Loans still due from banks; bankId= to filter."
+          }
+        },
+        {
+          "name": "Payment Overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-payments/overview",
+            "description": "Dashboard totals: to pay, from buyers (overdue), from banks."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dealer Banks",
+      "description": "Banks / finance companies of a dealer, their loans and bank payments (one payment can cover several vehicles, fully or partly).",
+      "item": [
+        {
+          "name": "List Banks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/dealer-banks",
+            "description": "Banks with totals. includeInactive=true for deactivated ones."
+          }
+        },
+        {
+          "name": "Banks Dropdown",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/dealer-banks/ddl",
+            "description": "Active banks [{ bankId, name }]."
+          }
+        },
+        {
+          "name": "Create Bank",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/dealer-banks",
+            "description": "Name unique per dealer (ignoring case).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"HDFC Bank\",\n  \"branch\": \"Ahmedabad\",\n  \"contactName\": \"Loan desk\",\n  \"contactNumber\": \"9000000000\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Bank",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/dealer-banks/{{bankId}}",
+            "description": "Bank + loans (PENDING / PART_PAID / SETTLED) + bank payments."
+          }
+        },
+        {
+          "name": "Update / Deactivate Bank",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/dealer-banks/{{bankId}}",
+            "description": "Edit fields, or isActive false to deactivate.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch\": \"CG Road\",\n  \"isActive\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Bank",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/dealer-banks/{{bankId}}",
+            "description": "Only a bank never used (4311 otherwise)."
+          }
+        },
+        {
+          "name": "Record Bank Payment (several vehicles)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/dealer-banks/{{bankId}}/settlements",
+            "description": "One transfer from the bank for several financed vehicles; each line full or partial.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paidOn\": \"2026-11-10\",\n  \"method\": \"BANK_TRANSFER\",\n  \"reference\": \"UTR123456\",\n  \"lines\": [\n    {\n      \"processId\": \"{{processId}}\",\n      \"amount\": 45000\n    },\n    {\n      \"processId\": \"{{processId2}}\",\n      \"amount\": 20000\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Void Bank Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/dealer-banks/settlements/{{settlementId}}/void",
+            "description": "Voids the bank payment and all its vehicle lines.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Wrong vehicle\"\n}"
+            }
           }
         }
       ]

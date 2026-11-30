@@ -23,6 +23,7 @@ import { dealerUserService } from '@/services/dealerUserService'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 const ALL = '__all__'
 
@@ -84,14 +85,14 @@ export default function TaskBoard() {
       const previous = queryClient.getQueryData(boardKey)
       queryClient.setQueryData(boardKey, (old) =>
         Array.isArray(old)
-          ? old.map((t) =>
-              t.processTaskId === card.processTaskId
+          ? old.map((task) =>
+              task.processTaskId === card.processTaskId
                 ? {
-                    ...t,
+                    ...task,
                     status: statusName,
-                    completedAt: isDone ? (t.completedAt ?? new Date().toISOString()) : null,
+                    completedAt: isDone ? (task.completedAt ?? new Date().toISOString()) : null,
                   }
-                : t
+                : task
             )
           : old
       )
@@ -99,7 +100,7 @@ export default function TaskBoard() {
     },
     onError: (err, _vars, ctx) => {
       if (ctx?.previous) queryClient.setQueryData(boardKey, ctx.previous)
-      toast({ title: 'Could not move task', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Could not move task'), description: getErrorMessage(err), variant: 'destructive' })
     },
     // Broad prefix so the change also reaches the per-process tasks panel (['process-tasks', processId])
     // and the ticket dialog (['process-tasks', 'by-process', …]) on the vehicle details page, not just the board.
@@ -119,16 +120,16 @@ export default function TaskBoard() {
         className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">Task Board</h1>
-          <p className="text-muted-foreground mt-1">Drag a task between columns to change its status</p>
+          <h1 className="text-3xl font-bold">{t('Task Board')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Drag a task between columns to change its status')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Select value={assignee} onValueChange={setAssignee} disabled={mine}>
             <SelectTrigger className="w-48">
-              <SelectValue placeholder="All assignees" />
+              <SelectValue placeholder={t('All assignees')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All assignees</SelectItem>
+              <SelectItem value={ALL}>{t('All assignees')}</SelectItem>
               {users.map((u) => (
                 <SelectItem key={u.userId} value={u.userId}>
                   {u.userName || u.emailId}
@@ -138,13 +139,13 @@ export default function TaskBoard() {
           </Select>
 
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <Switch checked={mine} onCheckedChange={setMine} aria-label="My tasks" />
-            My tasks
+            <Switch checked={mine} onCheckedChange={setMine} aria-label={t('My tasks')} />
+            {t('My tasks')}
           </label>
 
           <Button variant="outline" asChild>
             <Link to="/dealer/tasks/history">
-              <CheckCheck className="mr-2 h-4 w-4" /> Task History
+              <CheckCheck className="mr-2 h-4 w-4" /> {t('Task History')}
             </Link>
           </Button>
 
@@ -160,8 +161,8 @@ export default function TaskBoard() {
         </div>
       ) : tasks.length === 0 ? (
         <EmptyState
-          title="No tasks found"
-          description="No tasks match the current filters. Create tasks from a vehicle process to see them here."
+          title={t('No tasks found')}
+          description={t('No tasks match the current filters. Create tasks from a vehicle process to see them here.')}
         />
       ) : (
         <TaskKanbanBoard

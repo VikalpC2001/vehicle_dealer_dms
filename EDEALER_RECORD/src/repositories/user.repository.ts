@@ -61,6 +61,22 @@ export async function deleteUser(userId: string): Promise<User> {
 }
 
 /**
+ * Names of the given users, keyed by user id (unknown ids are left out). Used to show who recorded a
+ * payment without loading whole user rows.
+ *
+ * @param userIds - User UUIDs (duplicates are fine).
+ */
+export async function findUserNamesByIds(userIds: string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(userIds)];
+  if (ids.length === 0) return new Map();
+  const users = await prisma.user.findMany({
+    where: { userId: { in: ids } },
+    select: { userId: true, userName: true },
+  });
+  return new Map(users.map((u) => [u.userId, u.userName]));
+}
+
+/**
  * Finds a user by ID. Returns null if not found.
  */
 export async function findUserById(userId: string): Promise<User | null> {

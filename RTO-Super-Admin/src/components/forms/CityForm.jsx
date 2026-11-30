@@ -8,13 +8,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { parseValidationErrors } from '@/lib/authErrors'
+import { t } from '@/i18n'
 
 const citySchema = z.object({
-  stateId: z.string().min(1, 'Please select a state'),
-  cityName: z.string().min(2, 'City name must be at least 2 characters'),
+  stateId: z.string().min(1, t('Please select a state')),
+  cityName: z.string().min(2, t('City name must be at least 2 characters')),
 })
 
-export function CityForm({ defaultValues, states = [], onSubmit, loading, submitLabel = 'Save City', lockState = false }) {
+export function CityForm({ defaultValues, states = [], onSubmit, loading, submitLabel = t('Save City'), lockState = false }) {
   const {
     register,
     handleSubmit,
@@ -54,14 +55,14 @@ export function CityForm({ defaultValues, states = [], onSubmit, loading, submit
   return (
     <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
       <div className="space-y-2">
-        <Label>State</Label>
+        <Label>{t('State')}</Label>
         <Select
           value={stateId}
           onValueChange={(v) => setValue('stateId', v, { shouldValidate: true })}
           disabled={lockState}
         >
           <SelectTrigger>
-            <SelectValue placeholder="Select state" />
+            <SelectValue placeholder={t('Select state')} />
           </SelectTrigger>
           <SelectContent>
             {states.map((s) => (
@@ -73,13 +74,13 @@ export function CityForm({ defaultValues, states = [], onSubmit, loading, submit
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="cityName">City Name</Label>
-        <Input id="cityName" placeholder="Mumbai" {...register('cityName')} />
+        <Label htmlFor="cityName">{t('City Name')}</Label>
+        <Input id="cityName" placeholder={t('Mumbai')} {...register('cityName')} />
         {errors.cityName && <p className="text-sm text-destructive">{errors.cityName.message}</p>}
       </div>
 
       <Button type="submit" className="w-full" disabled={loading || states.length === 0}>
-        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : submitLabel}
+        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving...')}</> : submitLabel}
       </Button>
     </form>
   )

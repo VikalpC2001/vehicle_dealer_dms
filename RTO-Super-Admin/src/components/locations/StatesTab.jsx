@@ -10,6 +10,7 @@ import { stateService, getStateId } from '@/services/stateService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { toast } from '@/hooks/use-toast'
+import { t, localDigits } from '@/i18n'
 
 const STATE_PAGE_SIZE = PAGE_SIZE.location
 
@@ -34,10 +35,10 @@ export function StatesTab() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['states'] })
       queryClient.invalidateQueries({ queryKey: ['states-ddl'] })
-      toast({ title: 'State added', description: 'New state created successfully.', variant: 'success' })
+      toast({ title: t('State added'), description: t('New state created successfully.'), variant: 'success' })
       setFormOpen(false)
     },
-    onError: (err) => toast({ title: 'Failed to add state', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to add state'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const updateMutation = useMutation({
@@ -45,10 +46,10 @@ export function StatesTab() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['states'] })
       queryClient.invalidateQueries({ queryKey: ['states-ddl'] })
-      toast({ title: 'State updated', description: 'State saved successfully.', variant: 'success' })
+      toast({ title: t('State updated'), description: t('State saved successfully.'), variant: 'success' })
       setEditState(null)
     },
-    onError: (err) => toast({ title: 'Failed to update state', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to update state'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
@@ -57,11 +58,11 @@ export function StatesTab() {
       queryClient.invalidateQueries({ queryKey: ['states'] })
       queryClient.invalidateQueries({ queryKey: ['states-ddl'] })
       queryClient.invalidateQueries({ queryKey: ['cities'] })
-      toast({ title: 'State deleted', description: 'State has been removed.', variant: 'success' })
+      toast({ title: t('State deleted'), description: t('State has been removed.'), variant: 'success' })
       setDeleteTarget(null)
       if (states.length === 1 && page > 1) setPage((current) => current - 1)
     },
-    onError: (err) => toast({ title: 'Failed to delete state', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to delete state'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const columns = useMemo(
@@ -69,22 +70,22 @@ export function StatesTab() {
       {
         label: '#',
         render: (_row, index) => (
-          <span className="text-muted-foreground">{(page - 1) * STATE_PAGE_SIZE + index + 1}</span>
+          <span className="text-muted-foreground">{localDigits((page - 1) * STATE_PAGE_SIZE + index + 1)}</span>
         ),
       },
       {
         key: 'stateName',
-        label: 'State Name',
+        label: t('State Name'),
         render: (row) => <span className="font-semibold">{row.stateName}</span>,
       },
       {
-        label: 'Actions',
+        label: t('Actions'),
         render: (row) => (
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={() => setEditState(row)} aria-label="Edit state">
+            <Button variant="ghost" size="icon" onClick={() => setEditState(row)} aria-label={t('Edit state')}>
               <Edit className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(row)} aria-label="Delete state">
+            <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(row)} aria-label={t('Delete state')}>
               <Trash2 className="h-4 w-4 text-destructive" />
             </Button>
           </div>
@@ -100,7 +101,7 @@ export function StatesTab() {
         <div />
         <TableToolbarActions>
           <Button onClick={() => setFormOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> Add State
+            <Plus className="mr-2 h-4 w-4" /> {t('Add State')}
           </Button>
         </TableToolbarActions>
       </TableToolbar>
@@ -116,9 +117,9 @@ export function StatesTab() {
         onPageChange={setPage}
         isLoading={isLoading}
         isFetching={isFetching}
-        itemLabel="states"
-        emptyTitle="No states found"
-        emptyDescription="Add your first state to get started."
+        itemLabel={t('states')}
+        emptyTitle={t('No states found')}
+        emptyDescription={t('Add your first state to get started.')}
         showExport={false}
         selectable={false}
         getRowId={getStateId}
@@ -127,30 +128,30 @@ export function StatesTab() {
       <StateFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
-        title="Add State"
-        description="Enter the name of the new state."
+        title={t('Add State')}
+        description={t('Enter the name of the new state.')}
         onSubmit={(values) => createMutation.mutateAsync(values)}
         loading={createMutation.isPending}
-        submitLabel="Add State"
+        submitLabel={t('Add State')}
       />
 
       <StateFormDialog
         open={!!editState}
         onOpenChange={(open) => !open && setEditState(null)}
-        title="Edit State"
-        description={`Update state name for ${editState?.stateName ?? 'state'}.`}
+        title={t('Edit State')}
+        description={t('Update state name for {name}.', { name: editState?.stateName ?? t('state') })}
         defaultValues={{ stateName: editState?.stateName }}
         onSubmit={(values) => updateMutation.mutateAsync({ id: getStateId(editState), payload: values })}
         loading={updateMutation.isPending}
-        submitLabel="Save Changes"
+        submitLabel={t('Save Changes')}
       />
 
       <ConfirmModal
         open={!!deleteTarget}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Delete State"
-        description={`Delete ${deleteTarget?.stateName}? Cities linked to this state may be affected.`}
-        confirmLabel="Delete"
+        title={t('Delete State')}
+        description={t('Delete {name}? Cities linked to this state may be affected.', { name: deleteTarget?.stateName })}
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(getStateId(deleteTarget))}
         loading={deleteMutation.isPending}

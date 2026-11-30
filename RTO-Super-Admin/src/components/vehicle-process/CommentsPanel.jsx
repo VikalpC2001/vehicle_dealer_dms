@@ -12,12 +12,20 @@ import { commentsService } from '@/services/commentsService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { formatDateTime, cn } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /** Colour treatment for the author-role badge. */
 const ROLE_BADGE = {
   DEALER: 'border-primary/20 bg-primary/10 text-primary',
   AGENT: 'border-warning/20 bg-warning/10 text-warning',
   ADMIN: 'border-border bg-muted text-muted-foreground',
+}
+
+/** Shown text for the author-role badge (the server sends one of these enum values). */
+const ROLE_LABEL = {
+  DEALER: t('DEALER'),
+  AGENT: t('AGENT'),
+  ADMIN: t('ADMIN'),
 }
 
 /** Initials for the author avatar bubble. */
@@ -75,7 +83,7 @@ export function CommentsPanel({ processId, fill = false, className }) {
       invalidate()
     },
     onError: (err) =>
-      toast({ title: 'Could not post comment', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not post comment'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const updateMutation = useMutation({
@@ -86,7 +94,7 @@ export function CommentsPanel({ processId, fill = false, className }) {
       invalidate()
     },
     onError: (err) =>
-      toast({ title: 'Could not update comment', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not update comment'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
@@ -94,10 +102,10 @@ export function CommentsPanel({ processId, fill = false, className }) {
     onSuccess: () => {
       setDeleteTarget(null)
       invalidate()
-      toast({ title: 'Comment deleted', variant: 'success' })
+      toast({ title: t('Comment deleted'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not delete comment', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not delete comment'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const handleSubmit = (e) => {
@@ -122,7 +130,7 @@ export function CommentsPanel({ processId, fill = false, className }) {
     <Card className={cn(fill && 'flex h-full min-h-0 flex-col overflow-hidden', className)}>
       <CardHeader className="flex-row items-center gap-2 space-y-0 shrink-0">
         <MessageSquare className="h-4 w-4 text-muted-foreground" />
-        <CardTitle className="text-base">Comments ({comments.length})</CardTitle>
+        <CardTitle className="text-base">{t('Comments ({count})', { count: comments.length })}</CardTitle>
       </CardHeader>
       <CardContent className={cn('space-y-4', fill && 'flex min-h-0 flex-1 flex-col gap-4 space-y-0')}>
         <div className={cn(fill && 'min-h-0 flex-1 overflow-y-auto pr-1')}>
@@ -132,7 +140,7 @@ export function CommentsPanel({ processId, fill = false, className }) {
             <Skeleton className="h-12 w-2/3 rounded-lg" />
           </div>
         ) : comments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No comments yet. Start the conversation below.</p>
+          <p className="text-sm text-muted-foreground">{t('No comments yet. Start the conversation below.')}</p>
         ) : (
           <ul className="space-y-4">
             {comments.map((c) => {
@@ -150,15 +158,15 @@ export function CommentsPanel({ processId, fill = false, className }) {
                   </div>
                   <div className={cn('flex min-w-0 flex-col gap-1', mine && 'items-end', editing ? 'w-full' : 'max-w-[85%]')}>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="text-xs font-medium">{mine ? 'You' : c.authorName || 'Unknown'}</span>
+                      <span className="text-xs font-medium">{mine ? t('You') : c.authorName || t('Unknown')}</span>
                       <Badge
                         variant="outline"
                         className={cn('px-1.5 py-0 text-[10px] font-medium', ROLE_BADGE[c.authorRole] ?? ROLE_BADGE.ADMIN)}
                       >
-                        {c.authorRole}
+                        {ROLE_LABEL[c.authorRole] ?? c.authorRole}
                       </Badge>
                       <span className="text-[11px] text-muted-foreground">{formatDateTime(c.createdAt)}</span>
-                      {wasEdited(c) && <span className="text-[11px] text-muted-foreground">(edited)</span>}
+                      {wasEdited(c) && <span className="text-[11px] text-muted-foreground">{t('(edited)')}</span>}
                     </div>
 
                     {editing ? (
@@ -177,13 +185,13 @@ export function CommentsPanel({ processId, fill = false, className }) {
                         <div className="flex gap-2">
                           <Button size="sm" onClick={saveEdit} disabled={!editText.trim() || updateMutation.isPending}>
                             {updateMutation.isPending ? (
-                              <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Saving…</>
+                              <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Saving…')}</>
                             ) : (
-                              'Save'
+                              t('Save')
                             )}
                           </Button>
                           <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} disabled={updateMutation.isPending}>
-                            Cancel
+                            {t('Cancel')}
                           </Button>
                         </div>
                       </div>
@@ -208,7 +216,7 @@ export function CommentsPanel({ processId, fill = false, className }) {
                             size="icon"
                             className="h-6 w-6"
                             onClick={() => startEdit(c)}
-                            aria-label="Edit comment"
+                            aria-label={t('Edit comment')}
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
@@ -218,7 +226,7 @@ export function CommentsPanel({ processId, fill = false, className }) {
                           size="icon"
                           className="h-6 w-6"
                           onClick={() => setDeleteTarget(c)}
-                          aria-label="Delete comment"
+                          aria-label={t('Delete comment')}
                         >
                           <Trash2 className="h-3.5 w-3.5 text-destructive" />
                         </Button>
@@ -236,7 +244,7 @@ export function CommentsPanel({ processId, fill = false, className }) {
           <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Write a comment…"
+            placeholder={t('Write a comment…')}
             rows={2}
             maxLength={2000}
             onKeyDown={(e) => {
@@ -247,9 +255,9 @@ export function CommentsPanel({ processId, fill = false, className }) {
           <div className="flex justify-end">
             <Button type="submit" size="sm" disabled={!text.trim() || createMutation.isPending}>
               {createMutation.isPending ? (
-                <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Posting…</>
+                <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Posting…')}</>
               ) : (
-                <><Send className="mr-1.5 h-4 w-4" /> Comment</>
+                <><Send className="mr-1.5 h-4 w-4" /> {t('Comment')}</>
               )}
             </Button>
           </div>
@@ -259,9 +267,9 @@ export function CommentsPanel({ processId, fill = false, className }) {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete comment"
-        description="This permanently removes the comment for everyone on this thread. This cannot be undone."
-        confirmLabel="Delete"
+        title={t('Delete comment')}
+        description={t('This permanently removes the comment for everyone on this thread. This cannot be undone.')}
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.commentId)}
         loading={deleteMutation.isPending}

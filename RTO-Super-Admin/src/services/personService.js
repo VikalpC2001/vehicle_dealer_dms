@@ -19,15 +19,16 @@ export const personService = {
     return Array.isArray(result) ? result : []
   },
 
-  /** POST /persons — { processId, personName, mobileNumber, personType, address?, idImageName? }.
-   * `idImageName` (a flat upload key) is stored as the person's ID photo and linked to them. */
+  /** POST /persons — { processId, personName, mobileNumber, alternateMobile?, personType, address?, idImageName? }.
+   * `idImageName` (a flat upload key) is stored as the person's ID photo and linked to them.
+   * `alternateMobile` is the optional "Other number" (10 digits, or null = none). */
   async create(payload, dealerId) {
     const body = dealerId ? { ...payload, dealerId } : payload
     const { data } = await api.post('/persons', body, dealerId ? { params: { dealerId } } : undefined)
     return unwrap(data)
   },
 
-  /** PATCH /persons/:id — { personName, mobileNumber, personType, address?, idImageName? }.
+  /** PATCH /persons/:id — { personName, mobileNumber, alternateMobile?, personType, address?, idImageName? }.
    * A new `idImageName` replaces the person's linked ID photo. */
   async update(id, payload, dealerId) {
     const body = dealerId ? { ...payload, dealerId } : payload
@@ -43,11 +44,22 @@ export const personService = {
 
   /**
    * POST /persons/change-buyer — cancel the current active buyer (kept for history with their ID)
-   * and add a new one. `payload` = { processId, personName, mobileNumber, address?, buyerIdImageName? }.
+   * and add a new one. `payload` = { processId, personName, mobileNumber, alternateMobile?, address?, buyerIdImageName? }.
    */
   async changeBuyer(payload, dealerId) {
     const body = dealerId ? { ...payload, dealerId } : payload
     const { data } = await api.post('/persons/change-buyer', body, dealerId ? { params: { dealerId } } : undefined)
+    return unwrap(data)
+  },
+
+  /**
+   * POST /persons/revoke-buyer — revoke the active buyer (kept in the history with the reason and the
+   * sale price) and reopen the process; the sale is cleared. `payload` = { processId, reason? }.
+   * 409/4116 while money from the buyer or bank is recorded; 4118 when there is no buyer.
+   */
+  async revokeBuyer(payload, dealerId) {
+    const body = dealerId ? { ...payload, dealerId } : payload
+    const { data } = await api.post('/persons/revoke-buyer', body, dealerId ? { params: { dealerId } } : undefined)
     return unwrap(data)
   },
 }

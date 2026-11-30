@@ -13,6 +13,7 @@ import { FileUploadInput } from '@/components/vehicle-process/FileUploadInput'
 import { ImageCropperDialog } from '@/components/vehicle-process/ImageCropperDialog'
 import { validateImageFile } from '@/services/uploadService'
 import { isPdfFile } from '@/lib/vehicleProcess'
+import { t } from '@/i18n'
 
 /**
  * The form body of {@link UploadFileDialog}. Kept as a separate component so Radix remounts it fresh
@@ -102,7 +103,7 @@ function UploadFileForm({
             <Label htmlFor="upload-file-category">{nameLabel}</Label>
             <Select value={selectedName} onValueChange={setSelectedName}>
               <SelectTrigger id="upload-file-category">
-                <SelectValue placeholder="Select a document category" />
+                <SelectValue placeholder={t('Select a document category')} />
               </SelectTrigger>
               <SelectContent>
                 {nameOptions.map((opt) => (
@@ -127,7 +128,7 @@ function UploadFileForm({
         )}
         <FileUploadInput
           id="upload-file-input"
-          label="File"
+          label={t('File')}
           showLabel={false}
           status={error ? 'error' : submitting ? 'uploading' : 'idle'}
           previewUrl={previewUrl}
@@ -140,7 +141,7 @@ function UploadFileForm({
 
       <DialogFooter className="gap-2">
         <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button onClick={() => onSubmit(file, resolvedName)} disabled={!canSubmit}>
           {submitting && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
@@ -191,10 +192,10 @@ export function UploadFileDialog({
   onOpenChange,
   title,
   description,
-  submitLabel = 'Save',
+  submitLabel = t('Save'),
   submitting = false,
   withName = false,
-  nameLabel = 'Name',
+  nameLabel = t('Name'),
   namePlaceholder = '',
   nameOptions,
   onSubmit,

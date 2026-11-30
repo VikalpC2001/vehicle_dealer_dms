@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/select'
 import { stateService } from '@/services/stateService'
 import { cityService } from '@/services/cityService'
+import { t } from '@/i18n'
 
 /**
  * Cascading State → City dropdowns backed by the `/states/ddl` + `/cities/ddl/:stateId` APIs.
@@ -59,7 +60,7 @@ export function StateCitySelect({
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor="state">State{req}</Label>
+        <Label htmlFor="state">{t('State')}{req}</Label>
         <Select
           value={stateValue ?? ''}
           onValueChange={(v) => {
@@ -76,7 +77,7 @@ export function StateCitySelect({
             {stateValue ? (
               <span className="truncate">{stateValue}</span>
             ) : (
-              <SelectValue placeholder={statesLoading ? 'Loading…' : 'Select state'} />
+              <SelectValue placeholder={statesLoading ? t('Loading…') : t('Select state')} />
             )}
           </SelectTrigger>
           <SelectContent>
@@ -92,7 +93,7 @@ export function StateCitySelect({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="city">City{req}</Label>
+        <Label htmlFor="city">{t('City')}{req}</Label>
         <Select
           value={cityValue ?? ''}
           onValueChange={(v) => onCityChange(v)}
@@ -102,7 +103,7 @@ export function StateCitySelect({
             {cityValue ? (
               <span className="truncate">{cityValue}</span>
             ) : (
-              <SelectValue placeholder={stateValue ? 'Select city' : 'Select a state first'} />
+              <SelectValue placeholder={stateValue ? t('Select city') : t('Select a state first')} />
             )}
           </SelectTrigger>
           <SelectContent>

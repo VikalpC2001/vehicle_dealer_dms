@@ -8,21 +8,22 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { StateCitySelect } from '@/components/common/StateCitySelect'
+import { MobileInput } from '@/components/common/MobileInput'
+import { mobileField, optionalMobileField } from '@/lib/inputMasks'
 import { parseValidationErrors } from '@/lib/authErrors'
+import { t } from '@/i18n'
 
 export const dealerSchema = z.object({
-  firmName: z.string().min(2, 'Firm name is required'),
-  dealerName: z.string().min(2, 'Dealer name is required'),
-  address: z.string().min(5, 'Address is required'),
-  city: z.string().min(2, 'City is required'),
-  state: z.string().min(2, 'State is required'),
-  pincode: z.string().regex(/^\d{6}$/, 'Pincode must be 6 digits'),
-  mobileNo: z.string().regex(/^\d{10}$/, 'Mobile number must be 10 digits'),
-  emailId: z.string().email('Please enter a valid email'),
-  displayName: z.string().min(2, 'Display name is required'),
-  whatsappNo: z.string().refine((val) => val === '' || /^\d{10}$/.test(val), {
-    message: 'WhatsApp number must be 10 digits',
-  }),
+  firmName: z.string().min(2, t('Firm name is required')),
+  dealerName: z.string().min(2, t('Dealer name is required')),
+  address: z.string().min(5, t('Address is required')),
+  city: z.string().min(2, t('City is required')),
+  state: z.string().min(2, t('State is required')),
+  pincode: z.string().regex(/^\d{6}$/, t('Pincode must be 6 digits')),
+  mobileNo: mobileField,
+  emailId: z.string().email(t('Please enter a valid email')),
+  displayName: z.string().min(2, t('Display name is required')),
+  whatsappNo: optionalMobileField,
   isSubscribe: z.boolean(),
 })
 
@@ -47,7 +48,7 @@ export const defaultDealerValues = {
  * @param {boolean} [props.loading]
  * @param {string} [props.submitLabel]
  */
-export function DealerForm({ defaultValues, onSubmit, loading, submitLabel = 'Save Dealer' }) {
+export function DealerForm({ defaultValues, onSubmit, loading, submitLabel = t('Save Dealer') }) {
   // `values` reactively syncs the form (incl. Controller-bound state/city) to `defaultValues` when a
   // dialog opens or the edited record changes — reset-in-effect didn't re-seed the controlled fields.
   const formValues = useMemo(() => ({ ...defaultDealerValues, ...defaultValues }), [defaultValues])
@@ -84,28 +85,28 @@ export function DealerForm({ defaultValues, onSubmit, loading, submitLabel = 'Sa
   return (
     <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Field label="Firm Name" id="firmName" error={errors.firmName?.message}>
-          <Input id="firmName" placeholder="ABC Motors" {...register('firmName')} />
+        <Field label={t('Firm Name')} id="firmName" error={errors.firmName?.message}>
+          <Input id="firmName" placeholder={t('ABC Motors')} {...register('firmName')} />
         </Field>
-        <Field label="Dealer Name" id="dealerName" error={errors.dealerName?.message}>
-          <Input id="dealerName" placeholder="John Dealer" {...register('dealerName')} />
+        <Field label={t('Dealer Name')} id="dealerName" error={errors.dealerName?.message}>
+          <Input id="dealerName" placeholder={t('John Dealer')} {...register('dealerName')} />
         </Field>
-        <Field label="Display Name" id="displayName" error={errors.displayName?.message}>
-          <Input id="displayName" placeholder="ABC Motors" {...register('displayName')} />
+        <Field label={t('Display Name')} id="displayName" error={errors.displayName?.message}>
+          <Input id="displayName" placeholder={t('ABC Motors')} {...register('displayName')} />
         </Field>
-        <Field label="Email" id="emailId" error={errors.emailId?.message}>
+        <Field label={t('Email')} id="emailId" error={errors.emailId?.message}>
           <Input id="emailId" type="email" placeholder="dealer@example.com" {...register('emailId')} />
         </Field>
-        <Field label="Mobile Number" id="mobileNo" error={errors.mobileNo?.message}>
-          <Input id="mobileNo" placeholder="9876543210" maxLength={10} {...register('mobileNo')} />
+        <Field label={t('Mobile Number')} id="mobileNo" error={errors.mobileNo?.message}>
+          <MobileInput id="mobileNo" {...register('mobileNo')} />
         </Field>
-        <Field label="WhatsApp Number" id="whatsappNo" error={errors.whatsappNo?.message}>
-          <Input id="whatsappNo" placeholder="9876543210" maxLength={10} {...register('whatsappNo')} />
+        <Field label={t('WhatsApp Number')} id="whatsappNo" error={errors.whatsappNo?.message}>
+          <MobileInput id="whatsappNo" {...register('whatsappNo')} />
         </Field>
       </div>
 
-      <Field label="Address" id="address" error={errors.address?.message}>
-        <Input id="address" placeholder="123 Main St" {...register('address')} />
+      <Field label={t('Address')} id="address" error={errors.address?.message}>
+        <Input id="address" placeholder={t('123 Main St')} {...register('address')} />
       </Field>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -129,21 +130,21 @@ export function DealerForm({ defaultValues, onSubmit, loading, submitLabel = 'Sa
             />
           )}
         />
-        <Field label="Pincode" id="pincode" error={errors.pincode?.message}>
+        <Field label={t('Pincode')} id="pincode" error={errors.pincode?.message}>
           <Input id="pincode" placeholder="400001" maxLength={6} {...register('pincode')} />
         </Field>
       </div>
 
       <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-4">
         <div>
-          <p className="text-sm font-medium">Subscription Active</p>
-          <p className="text-xs text-muted-foreground">Enable dealer subscription status</p>
+          <p className="text-sm font-medium">{t('Subscription Active')}</p>
+          <p className="text-xs text-muted-foreground">{t('Enable dealer subscription status')}</p>
         </div>
         <Switch checked={isSubscribe} onCheckedChange={(v) => setValue('isSubscribe', v)} />
       </div>
 
       <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : submitLabel}
+        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving...')}</> : submitLabel}
       </Button>
     </form>
   )

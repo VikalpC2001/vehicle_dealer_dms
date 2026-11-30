@@ -9,6 +9,7 @@ import {
   updatePersonHandler,
   deletePersonHandler,
   changeBuyerHandler,
+  revokeBuyerHandler,
 } from '../controllers/person.controller';
 import {
   createPersonSchema,
@@ -17,6 +18,7 @@ import {
   updatePersonSchema,
   deletePersonSchema,
   changeBuyerSchema,
+  revokeBuyerSchema,
 } from '../validations/person.validation';
 
 const router = Router();
@@ -27,6 +29,7 @@ router.get('/', validate(listPersonsSchema), asyncHandler(listPersonsHandler));
 router.post('/', validate(createPersonSchema), asyncHandler(createPersonHandler));
 // Literal path — before `/:id` so "change-buyer" isn't captured as a person id.
 router.post('/change-buyer', validate(changeBuyerSchema), asyncHandler(changeBuyerHandler));
+router.post('/revoke-buyer', validate(revokeBuyerSchema), asyncHandler(revokeBuyerHandler));
 router.get('/:id', validate(getPersonByIdSchema), asyncHandler(getPersonByIdHandler));
 router.patch('/:id', validate(updatePersonSchema), asyncHandler(updatePersonHandler));
 router.delete('/:id', validate(deletePersonSchema), asyncHandler(deletePersonHandler));

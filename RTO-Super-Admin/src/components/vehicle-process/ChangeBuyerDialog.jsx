@@ -11,20 +11,31 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { MobileInput } from '@/components/common/MobileInput'
 import { ImageCropperDialog } from './ImageCropperDialog'
 import { IdScanOverlay } from './IdScanOverlay'
 import { uploadService, validateImageFile } from '@/services/uploadService'
 import { aiService } from '@/services/aiService'
-import { DOCUMENT_MIME_TYPES, isPdfFile, mapIdProofToPerson } from '@/lib/vehicleProcess'
+import {
+  DOCUMENT_MIME_TYPES,
+  SAME_AS_MOBILE_MESSAGE,
+  isPdfFile,
+  isSameAsMobile,
+  mapIdProofToPerson,
+  toAlternateMobile,
+} from '@/lib/vehicleProcess'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { MOBILE_MESSAGE, MOBILE_PATTERN } from '@/lib/inputMasks'
+import { t } from '@/i18n'
 
-const EMPTY = { personName: '', mobileNumber: '', address: '' }
+const EMPTY = { personName: '', mobileNumber: '', alternateMobile: '', address: '' }
 
 /**
  * Collects a NEW buyer's details plus an optional ID-proof document, then calls `onSubmit` with
- * `{ personName, mobileNumber, address, buyerIdImageName }`. Used by the "Change Buyer" flow (the
- * current buyer is cancelled and this new buyer is added).
+ * `{ personName, mobileNumber, alternateMobile, address, buyerIdImageName }` (`alternateMobile` = the
+ * optional "Other number": 10 digits, or `null`; it can't repeat the mobile). Used by the "Change
+ * Buyer" flow (the current buyer is cancelled and this new buyer is added).
  *
  * A single "Upload Buyer ID" action does both jobs: for an image it crops → runs ID OCR to auto-fill
  * name & address → and stores that same image as the buyer's ID (`buyerIdImageName`); a PDF is stored
@@ -70,7 +81,7 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
     if (!file) return
     const check = validateImageFile(file)
     if (!check.ok) {
-      toast({ title: 'Invalid file', description: check.error, variant: 'destructive' })
+      toast({ title: t('Invalid file'), description: check.error, variant: 'destructive' })
       return
     }
     if (isPdfFile(file)) {
@@ -88,7 +99,7 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
       setBuyerIdImageName(fileKey)
       setIdFileName(name)
     } catch (err) {
-      toast({ title: 'ID upload failed', description: getErrorMessage(err) || err.message, variant: 'destructive' })
+      toast({ title: t('ID upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
     } finally {
       setBusy(false)
     }
@@ -109,7 +120,7 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
         } else if (fields.name || fields.address) {
           applyOcr(fields)
           setScanState(null) // got something → hide the animation
-          toast({ title: 'Details captured from ID', variant: 'success' })
+          toast({ title: t('Details captured from ID'), variant: 'success' })
         } else {
           // The backend returns 200 with all-null fields for an unreadable ID (not an error), so an
           // empty result means nothing was read → offer manual entry instead of a false "captured".
@@ -123,7 +134,7 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
       setBuyerIdImageName(fileKey)
       setIdFileName('buyer-id.webp')
     } catch (err) {
-      toast({ title: 'ID upload failed', description: getErrorMessage(err) || err.message, variant: 'destructive' })
+      toast({ title: t('ID upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
     } finally {
       setBusy(false)
     }
@@ -134,7 +145,15 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
     setIdFileName('')
   }
 
-  const canSave = form.personName.trim() && form.mobileNumber.trim() && !busy
+  const mobileInvalid = form.mobileNumber.length > 0 && !MOBILE_PATTERN.test(form.mobileNumber)
+  // The optional other number: empty, or 10 digits that differ from the mobile.
+  const alternateError =
+    form.alternateMobile.length > 0 && !MOBILE_PATTERN.test(form.alternateMobile)
+      ? `${MOBILE_MESSAGE}.`
+      : isSameAsMobile(form.mobileNumber, form.alternateMobile)
+        ? SAME_AS_MOBILE_MESSAGE
+        : null
+  const canSave = form.personName.trim() && MOBILE_PATTERN.test(form.mobileNumber) && !alternateError && !busy
 
   const submit = (e) => {
     e.preventDefault()
@@ -142,6 +161,7 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
     onSubmit({
       personName: form.personName.trim(),
       mobileNumber: form.mobileNumber.trim(),
+      alternateMobile: toAlternateMobile(form.alternateMobile),
       address: form.address.trim() || null,
       buyerIdImageName: buyerIdImageName || undefined,
     })
@@ -150,33 +170,33 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent>
+        {/* Capped + scrollable so the Change Buyer button stays reachable on short phone screens. */}
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Change Buyer</DialogTitle>
+            <DialogTitle>{t('Change Buyer')}</DialogTitle>
             <DialogDescription>
-              The current buyer will be cancelled (kept for history) and this new buyer added. Upload
-              the new buyer&apos;s ID to auto-fill their name &amp; address.
+              {t("The current buyer will be cancelled (kept for history) and this new buyer added. Upload the new buyer's ID to auto-fill their name & address.")}
             </DialogDescription>
           </DialogHeader>
           <div className="relative">
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
-              <Label>Buyer ID (auto-fills from an image)</Label>
+              <Label>{t('Buyer ID (auto-fills from an image)')}</Label>
               {buyerIdImageName ? (
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                   <span className="flex min-w-0 items-center gap-2">
                     <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{idFileName || 'ID uploaded'}</span>
+                    <span className="truncate">{idFileName || t('ID uploaded')}</span>
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
                     <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-                      Replace
+                      {t('Replace')}
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label="Remove ID"
+                      aria-label={t('Remove ID')}
                       disabled={busy}
                       onClick={removeId}
                     >
@@ -187,9 +207,9 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
               ) : (
                 <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
                   {busy ? (
-                    <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Processing…</>
+                    <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Processing…')}</>
                   ) : (
-                    <><ScanLine className="mr-1.5 h-4 w-4" /> Upload Buyer ID (PDF/image)</>
+                    <><ScanLine className="mr-1.5 h-4 w-4" /> {t('Upload Buyer ID (PDF/image)')}</>
                   )}
                 </Button>
               )}
@@ -201,40 +221,52 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
                 onChange={handleIdFile}
               />
               <p className="text-xs text-muted-foreground">
-                Image IDs are auto-read to fill name &amp; address; PDFs are stored as-is.
+                {t('Image IDs are auto-read to fill name & address; PDFs are stored as-is.')}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="cb-name">Name</Label>
+              <Label htmlFor="cb-name">{t('Name')}</Label>
               <Input
                 id="cb-name"
-                placeholder="Full name"
+                placeholder={t('Full name')}
                 value={form.personName}
                 onChange={(e) => setForm((f) => ({ ...f, personName: e.target.value }))}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="cb-mobile">Mobile Number</Label>
-              <Input
-                id="cb-mobile"
-                placeholder="9876543210"
-                value={form.mobileNumber}
-                onChange={(e) => setForm((f) => ({ ...f, mobileNumber: e.target.value }))}
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="cb-mobile">{t('Mobile Number')}</Label>
+                <MobileInput
+                  id="cb-mobile"
+                  value={form.mobileNumber}
+                  onChange={(e) => setForm((f) => ({ ...f, mobileNumber: e.target.value }))}
+                />
+                {mobileInvalid && <p className="text-sm text-destructive">{MOBILE_MESSAGE}.</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cb-alternate-mobile">{t('Other number (optional)')}</Label>
+                <MobileInput
+                  id="cb-alternate-mobile"
+                  autoComplete="off"
+                  value={form.alternateMobile}
+                  onChange={(e) => setForm((f) => ({ ...f, alternateMobile: e.target.value }))}
+                />
+                {alternateError && <p className="text-sm text-destructive">{alternateError}</p>}
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cb-address">Address</Label>
+              <Label htmlFor="cb-address">{t('Address')}</Label>
               <Textarea
                 id="cb-address"
-                placeholder="Address (optional)"
+                placeholder={t('Address (optional)')}
                 value={form.address}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
               />
             </div>
 
             <Button type="submit" className="w-full" disabled={!canSave || loading}>
-              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Changing…</> : 'Change Buyer'}
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Changing…')}</> : t('Change Buyer')}
             </Button>
           </form>
           {/* ID-scan animation while an uploaded ID is OCR-read; offers manual entry on failure. */}

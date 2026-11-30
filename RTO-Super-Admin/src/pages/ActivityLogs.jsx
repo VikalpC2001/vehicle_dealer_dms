@@ -10,6 +10,7 @@ import { dashboardService } from '@/services/dashboardService'
 import { formatDateTime } from '@/lib/utils'
 import { useState } from 'react'
 import { useDebounce } from '@/hooks/useDebounce'
+import { t } from '@/i18n'
 
 export default function ActivityLogs() {
   const [search, setSearch] = useState('')
@@ -30,11 +31,11 @@ export default function ActivityLogs() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Activity Logs</h1>
-          <p className="text-muted-foreground mt-1">Track all admin actions and system events</p>
+          <h1 className="text-3xl font-bold">{t('Activity Logs')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Track all admin actions and system events')}</p>
         </div>
         <TableToolbarSearch className="w-full md:w-72">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search logs..." />
+          <SearchInput value={search} onChange={setSearch} placeholder={t('Search logs...')} />
         </TableToolbarSearch>
       </div>
 
@@ -42,8 +43,8 @@ export default function ActivityLogs() {
         <TableLoadingSkeleton rows={6} />
       ) : filtered.length === 0 ? (
         <EmptyState
-          title="No activity logs found"
-          description={debouncedSearch ? 'Try a different search term.' : 'Activity will appear here as actions are logged.'}
+          title={t('No activity logs found')}
+          description={debouncedSearch ? t('Try a different search term.') : t('Activity will appear here as actions are logged.')}
         />
       ) : (
         <div className="space-y-3">
@@ -56,7 +57,7 @@ export default function ActivityLogs() {
                   </div>
                   <div className="flex-1">
                     <p className="text-sm font-semibold">{log.action}</p>
-                    <p className="text-xs text-muted-foreground">User: {log.user} · Admin: {log.admin}</p>
+                    <p className="text-xs text-muted-foreground">{t('User: {user} · Admin: {admin}', { user: log.user, admin: log.admin })}</p>
                   </div>
                   <span className="text-xs text-muted-foreground whitespace-nowrap">{formatDateTime(log.date)}</span>
                 </CardContent>

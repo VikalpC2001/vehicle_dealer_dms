@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { AI_ERROR_MESSAGES } from '@/lib/vehicleProcess'
+import { t } from '@/i18n'
 
 // Resolve the same API base the app uses, but call AI endpoints with a BARE axios
 // instance: they are multipart/form-data and auth:none, so the app's JSON +
@@ -14,7 +15,7 @@ const OCR_TIMEOUT_MS = 45000
 export function getAiErrorMessage(error) {
   const code = error?.response?.data?.code
   if (code && AI_ERROR_MESSAGES[code]) return AI_ERROR_MESSAGES[code]
-  return 'Could not read the document automatically. Please enter the details manually.'
+  return t('Could not read the document automatically. Please enter the details manually.')
 }
 
 async function postImage(path, file) {

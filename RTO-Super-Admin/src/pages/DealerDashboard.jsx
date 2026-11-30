@@ -24,6 +24,7 @@ import { DateRangePicker } from '@/components/common/DateRangePicker'
 import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessService'
 import { PROCESS_STATUS_LABEL, PROCESS_STATUS_COLOUR } from '@/lib/processStatus'
 import { formatDate, formatManufacture } from '@/lib/utils'
+import { getDateLocale, localDigits, t, tn } from '@/i18n'
 
 const OPEN_COLOUR = '#94a3b8'
 const AXIS = '#64748b'
@@ -62,7 +63,7 @@ function buildTrend(processes, range) {
     while (cur <= last) {
       buckets.push({
         key: `${cur.getFullYear()}-${cur.getMonth()}-${cur.getDate()}`,
-        label: cur.toLocaleString('en-IN', { day: '2-digit', month: 'short' }),
+        label: cur.toLocaleString(getDateLocale(), { day: '2-digit', month: 'short' }),
         value: 0,
       })
       cur.setDate(cur.getDate() + 1)
@@ -73,7 +74,7 @@ function buildTrend(processes, range) {
     while (cur <= last) {
       buckets.push({
         key: `${cur.getFullYear()}-${cur.getMonth()}`,
-        label: cur.toLocaleString('en-IN', { month: 'short', year: '2-digit' }),
+        label: cur.toLocaleString(getDateLocale(), { month: 'short', year: '2-digit' }),
         value: 0,
       })
       cur.setMonth(cur.getMonth() + 1)
@@ -113,7 +114,7 @@ function KpiTile({ icon: Icon, label, value, colour, loading, index }) {
             {loading ? (
               <Skeleton className="h-7 w-12" />
             ) : (
-              <p className="text-2xl font-bold leading-tight">{value}</p>
+              <p className="text-2xl font-bold leading-tight">{localDigits(value)}</p>
             )}
             <p className="truncate text-xs text-muted-foreground">{label}</p>
           </div>
@@ -152,15 +153,15 @@ export default function DealerDashboard() {
   const countsLoading = countQueries.some((q) => q.isLoading)
 
   const kpis = [
-    { label: 'Total Processes', value: total, icon: Car, colour: '#2563eb', loading: listLoading },
-    { label: 'Open', value: openC, icon: CircleDashed, colour: OPEN_COLOUR, loading: countsLoading },
-    { label: 'Sold', value: soldC, icon: IndianRupee, colour: PROCESS_STATUS_COLOUR.SOLD, loading: countsLoading },
-    { label: 'Complete', value: completeC, icon: CheckCircle2, colour: PROCESS_STATUS_COLOUR.COMPLETE, loading: countsLoading },
-    { label: 'Scrap', value: scrapC, icon: Recycle, colour: PROCESS_STATUS_COLOUR.SCRAP, loading: countsLoading },
+    { label: t('Total Processes'), value: total, icon: Car, colour: '#2563eb', loading: listLoading },
+    { label: t('Open'), value: openC, icon: CircleDashed, colour: OPEN_COLOUR, loading: countsLoading },
+    { label: t('Sold'), value: soldC, icon: IndianRupee, colour: PROCESS_STATUS_COLOUR.SOLD, loading: countsLoading },
+    { label: t('Complete'), value: completeC, icon: CheckCircle2, colour: PROCESS_STATUS_COLOUR.COMPLETE, loading: countsLoading },
+    { label: t('Scrap'), value: scrapC, icon: Recycle, colour: PROCESS_STATUS_COLOUR.SCRAP, loading: countsLoading },
   ]
 
   const statusData = [
-    { name: 'Open', value: openC, colour: OPEN_COLOUR },
+    { name: t('Open'), value: openC, colour: OPEN_COLOUR },
     { name: PROCESS_STATUS_LABEL.SOLD, value: soldC, colour: PROCESS_STATUS_COLOUR.SOLD },
     { name: PROCESS_STATUS_LABEL.COMPLETE, value: completeC, colour: PROCESS_STATUS_COLOUR.COMPLETE },
     { name: PROCESS_STATUS_LABEL.SCRAP, value: scrapC, colour: PROCESS_STATUS_COLOUR.SCRAP },
@@ -170,9 +171,13 @@ export default function DealerDashboard() {
   // The trend is bucketed from the (page-capped) list; flag it as sampled when the range actually has
   // more than the fetched page so it never silently undercounts. The KPI tiles stay accurate.
   const trendSampled = total > processes.length
-  const trendTitle =
-    (range ? `New processes (${range.label})` : 'New processes (last 6 months)') +
-    (trendSampled ? ' · sampled (100 most recent)' : '')
+  const trendTitle = range
+    ? trendSampled
+      ? t('New processes ({range}) · sampled ({count} most recent)', { range: range.label, count: 100 })
+      : t('New processes ({range})', { range: range.label })
+    : trendSampled
+      ? t('New processes (last {months} months) · sampled ({count} most recent)', { months: 6, count: 100 })
+      : t('New processes (last {months} months)', { months: 6 })
 
   const recent = processes.slice(0, 6)
 
@@ -184,11 +189,11 @@ export default function DealerDashboard() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Overview of your vehicle processes</p>
+          <h1 className="text-3xl font-bold">{t('Dashboard')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Overview of your vehicle processes')}</p>
         </div>
         <Button onClick={() => navigate('/dealer/processes/new')}>
-          <Plus className="mr-2 h-4 w-4" /> New Process
+          <Plus className="mr-2 h-4 w-4" /> {t('New Process')}
         </Button>
       </motion.div>
 
@@ -200,11 +205,13 @@ export default function DealerDashboard() {
       {/* Analytics date-range filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Showing{' '}
-          <span className="font-medium text-foreground">{range ? range.label : 'all time'}</span>
-          {range && (
-            <span> · {formatDate(range.from)} – {formatDate(range.to)}</span>
-          )}
+          {range
+            ? tn('Showing {range} · {from} – {to}', {
+                range: <span className="font-medium text-foreground">{range.label}</span>,
+                from: formatDate(range.from),
+                to: formatDate(range.to),
+              })
+            : tn('Showing {range}', { range: <span className="font-medium text-foreground">{t('all time')}</span> })}
         </p>
         <DateRangePicker onChange={setRange} />
       </div>
@@ -221,20 +228,20 @@ export default function DealerDashboard() {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Processes by status</CardTitle>
+              <CardTitle className="text-base">{t('Processes by status')}</CardTitle>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={statusData} layout="vertical" margin={{ left: 8, right: 28, top: 4, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={GRID} horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: AXIS }} axisLine={false} tickLine={false} />
+                  <XAxis type="number" allowDecimals={false} tickFormatter={localDigits} tick={{ fontSize: 12, fill: AXIS }} axisLine={false} tickLine={false} />
                   <YAxis type="category" dataKey="name" width={72} tick={{ fontSize: 12, fill: AXIS }} axisLine={false} tickLine={false} />
-                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} contentStyle={TOOLTIP_STYLE} formatter={(v) => [v, 'Processes']} />
+                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} contentStyle={TOOLTIP_STYLE} formatter={(v) => [localDigits(v), t('Processes')]} />
                   <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={28}>
                     {statusData.map((d) => (
                       <Cell key={d.name} fill={d.colour} />
                     ))}
-                    <LabelList dataKey="value" position="right" fontSize={12} fill={AXIS} />
+                    <LabelList dataKey="value" position="right" fontSize={12} fill={AXIS} formatter={localDigits} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -252,9 +259,9 @@ export default function DealerDashboard() {
                 <BarChart data={monthData} margin={{ left: 0, right: 8, top: 4, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={GRID} vertical={false} />
                   <XAxis dataKey="label" minTickGap={16} tick={{ fontSize: 12, fill: AXIS }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: AXIS }} axisLine={false} tickLine={false} width={28} />
-                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} contentStyle={TOOLTIP_STYLE} formatter={(v) => [v, 'Processes']} />
-                  <Bar dataKey="value" name="Processes" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                  <YAxis allowDecimals={false} tickFormatter={localDigits} tick={{ fontSize: 12, fill: AXIS }} axisLine={false} tickLine={false} width={28} />
+                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} contentStyle={TOOLTIP_STYLE} formatter={(v) => [localDigits(v), t('Processes')]} />
+                  <Bar dataKey="value" name={t('Processes')} fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={44} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>
@@ -265,9 +272,9 @@ export default function DealerDashboard() {
       {/* Recent processes */}
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">Recent Processes</CardTitle>
+          <CardTitle className="text-base">{t('Recent Processes')}</CardTitle>
           <Button variant="ghost" size="sm" onClick={() => navigate('/dealer/processes')}>
-            View all
+            {t('View all')}
           </Button>
         </CardHeader>
         <CardContent>
@@ -279,14 +286,14 @@ export default function DealerDashboard() {
             </div>
           ) : recent.length === 0 ? (
             <EmptyState
-              title="No processes yet"
-              description="Create your first process to start tracking a vehicle."
+              title={t('No processes yet')}
+              description={t('Create your first process to start tracking a vehicle.')}
             />
           ) : (
             <div className="divide-y divide-border">
               {recent.map((proc) => {
                 const id = getProcessId(proc)
-                const reg = proc?.vehicle?.registrationNumber ?? proc?.registrationNumber ?? 'Vehicle process'
+                const reg = proc?.vehicle?.registrationNumber ?? proc?.registrationNumber ?? t('Vehicle process')
                 return (
                   <button
                     key={id}
@@ -316,7 +323,7 @@ export default function DealerDashboard() {
                           {PROCESS_STATUS_LABEL[proc.status]}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">Open</span>
+                        <span className="text-xs text-muted-foreground">{t('Open')}</span>
                       )}
                     </div>
                   </button>

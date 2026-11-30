@@ -1,4 +1,4 @@
-# E-Dealer / RTO platform
+# E Dealer Book
 
 A multi-tenant SaaS for second-hand vehicle **dealers** and **RTO agents**, with a **super-admin** who approves accounts. Dealers keep vehicle buy/sell records and a per-vehicle process: documents are uploaded and read by OCR, then buyers, tasks and RTO work are assigned to agents. A khata ledger tracks money between dealers and agents.
 

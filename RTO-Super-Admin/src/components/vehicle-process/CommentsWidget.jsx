@@ -6,6 +6,7 @@ import { MessageSquare, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CommentsPanel } from './CommentsPanel'
 import { commentsService } from '@/services/commentsService'
+import { t, localDigits } from '@/i18n'
 
 /**
  * Floating comments button + corner chat popover for a process. Portaled to `<body>` so `fixed`
@@ -49,7 +50,7 @@ export function CommentsWidget({ processId }) {
           <motion.div
             id="comments-widget-panel"
             role="dialog"
-            aria-label="Comments"
+            aria-label={t('Comments')}
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 8 }}
@@ -65,14 +66,14 @@ export function CommentsWidget({ processId }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="fixed bottom-6 right-6 z-20 h-14 w-14 rounded-full p-0 shadow-lg"
-        aria-label={open ? 'Close comments' : `Open comments (${comments.length})`}
+        aria-label={open ? t('Close comments') : t('Open comments ({count})', { count: comments.length })}
         aria-expanded={open}
         aria-controls="comments-widget-panel"
       >
         {open ? <X className="h-6 w-6" /> : <MessageSquare className="h-6 w-6" />}
         {!open && comments.length > 0 && (
           <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold text-white">
-            {comments.length > 99 ? '99+' : comments.length}
+            {localDigits(comments.length > 99 ? '99+' : comments.length)}
           </span>
         )}
       </Button>

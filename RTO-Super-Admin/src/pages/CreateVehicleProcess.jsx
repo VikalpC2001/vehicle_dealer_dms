@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useCapabilities } from '@/hooks/useCapabilities'
+import { paymentService } from '@/services/paymentService'
+import { invalidatePaymentQueries } from '@/lib/payments'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
@@ -10,6 +13,7 @@ import { ProcessCreatedScreen } from '@/components/vehicle-process/ProcessCreate
 import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /** Vehicle fields from the submitted start payload, for the success screen. */
 function vehicleFromPayload(p = {}) {
@@ -32,15 +36,41 @@ export default function CreateVehicleProcess() {
   const [created, setCreated] = useState(null)
   const [wizardKey, setWizardKey] = useState(0)
 
+  const { can } = useCapabilities()
+  const paymentOptions = can('payments.manage')
+
   const createMutation = useMutation({
-    mutationFn: (payload) => vehicleProcessService.start(payload),
-    onSuccess: (data, payload) => {
-      queryClient.invalidateQueries({ queryKey: ['vehicle-processes'] })
+    // Create the process, then (dealers who record payments) save how its prices are paid. The second
+    // call is all-or-nothing on its own; if it fails the process still exists and the dealer finishes
+    // it on the Payments tab.
+    mutationFn: async ({ payload, deal }) => {
+      const data = await vehicleProcessService.start(payload)
       const id = getProcessId(data?.process ?? data)
+      let paymentError = null
+      if (deal && id) {
+        try {
+          await paymentService.saveDeal({ processId: id, ...deal })
+        } catch (err) {
+          paymentError = err
+        }
+      }
+      return { data, id, paymentError }
+    },
+    onSuccess: ({ id, paymentError }, { payload }) => {
+      queryClient.invalidateQueries({ queryKey: ['vehicle-processes'] })
+      if (paymentError) {
+        toast({
+          title: t('Process created, but the payments were not saved'),
+          description: t("{error} Add them on the vehicle's Payments tab.", { error: getErrorMessage(paymentError) }),
+          variant: 'destructive',
+        })
+      } else if (id) {
+        invalidatePaymentQueries(queryClient, id)
+      }
       setCreated({ id, vehicle: vehicleFromPayload(payload) })
     },
     onError: (err) => {
-      toast({ title: 'Could not create process', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Could not create process'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -63,11 +93,11 @@ export default function CreateVehicleProcess() {
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <Button variant="ghost" size="sm" className="mb-2 -ml-2" onClick={() => navigate('/dealer/processes')}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to processes
+          <ArrowLeft className="mr-2 h-4 w-4" /> {t('Back to processes')}
         </Button>
-        <h1 className="text-3xl font-bold">New Vehicle Process</h1>
+        <h1 className="text-3xl font-bold">{t('New Vehicle Process')}</h1>
         <p className="text-muted-foreground mt-1">
-          Upload the documents, verify the auto-filled details, and create the process.
+          {t('Upload the documents, verify the auto-filled details, and create the process.')}
         </p>
       </motion.div>
 
@@ -75,7 +105,8 @@ export default function CreateVehicleProcess() {
         <CardContent className="p-6">
           <VehicleProcessWizard
             key={wizardKey}
-            onSubmit={(payload) => createMutation.mutateAsync(payload)}
+            onSubmit={(payload, extra) => createMutation.mutateAsync({ payload, deal: extra?.deal ?? null })}
+            paymentOptions={paymentOptions}
             submitting={createMutation.isPending}
             onCancel={() => navigate('/dealer/processes')}
           />

@@ -34,6 +34,8 @@ import processAssignmentRoutes from './process-assignment.routes';
 import placeholderDealerRoutes from './placeholder-dealer.routes';
 import khataRoutes from './khata.routes';
 import registrationRoutes from './registration.routes';
+import processPaymentRoutes from './process-payment.routes';
+import dealerBankRoutes from './dealer-bank.routes';
 
 const router = Router();
 
@@ -78,5 +80,7 @@ router.use('/process-assignments', processAssignmentRoutes);
 router.use('/placeholder-dealers', placeholderDealerRoutes);
 router.use('/khata', khataRoutes);
 router.use('/registrations', registrationRoutes);
+router.use('/process-payments', processPaymentRoutes);
+router.use('/dealer-banks', dealerBankRoutes);
 
 export default router;

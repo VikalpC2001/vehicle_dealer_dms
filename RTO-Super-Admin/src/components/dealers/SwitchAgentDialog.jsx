@@ -19,6 +19,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { formatCurrency, cn } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { localDigits, t, tn } from '@/i18n'
 
 /**
  * Dealer: switch off (or deactivate) an active agent. Shows the agent's OPEN assignments (which
@@ -33,7 +34,7 @@ import { toast } from '@/hooks/use-toast'
 export function SwitchAgentDialog({ open, onOpenChange, grant }) {
   const queryClient = useQueryClient()
   const oldAgentId = grant?.agent?.agentId
-  const oldAgentName = grant?.agent?.displayName || grant?.agent?.firmName || 'this agent'
+  const oldAgentName = grant?.agent?.displayName || grant?.agent?.firmName || t('this agent')
 
   const [settleDecision, setSettleDecision] = useState('KEEP')
   const [settleAmount, setSettleAmount] = useState('')
@@ -85,18 +86,18 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
       queryClient.invalidateQueries({ queryKey: ['khata'] })
       queryClient.invalidateQueries({ queryKey: ['agent-assignments'] })
       const parts = []
-      if (res?.completedCount) parts.push(`${res.completedCount} task(s) completed`)
-      if (res?.settledEntry) parts.push('balance settled')
-      if (res?.newGrant) parts.push('replacement activated')
+      if (res?.completedCount) parts.push(t('{count} task(s) completed', { count: res.completedCount }))
+      if (res?.settledEntry) parts.push(t('balance settled'))
+      if (res?.newGrant) parts.push(t('replacement activated'))
       toast({
-        title: replacement ? 'Agent switched' : 'Agent deactivated',
+        title: replacement ? t('Agent switched') : t('Agent deactivated'),
         description: parts.length ? parts.join(', ') + '.' : undefined,
         variant: 'success',
       })
       close(false)
     },
     onError: (err) =>
-      toast({ title: 'Could not switch agent', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not switch agent'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const amountInvalid =
@@ -109,16 +110,15 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Switch / deactivate — {oldAgentName}</DialogTitle>
+          <DialogTitle>{t('Switch / deactivate — {name}', { name: oldAgentName })}</DialogTitle>
           <DialogDescription>
-            Review {oldAgentName}'s open work and balance, then deactivate them or switch to another
-            agent. Nothing is deleted — history is preserved.
+            {t("Review {name}'s open work and balance, then deactivate them or switch to another agent. Nothing is deleted — history is preserved.", { name: oldAgentName })}
           </DialogDescription>
         </DialogHeader>
 
         {previewLoading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading current work…
+            <Loader2 className="h-4 w-4 animate-spin" /> {t('Loading current work…')}
           </div>
         ) : (
           <div className="space-y-5">
@@ -126,8 +126,8 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
             <section className="space-y-2">
               <div className="flex items-center gap-2 text-sm font-medium">
                 <ClipboardList className="h-4 w-4 text-muted-foreground" />
-                Active tasks
-                <Badge variant="secondary">{preview?.openAssignmentCount ?? 0}</Badge>
+                {t('Active tasks')}
+                <Badge variant="secondary">{localDigits(preview?.openAssignmentCount ?? 0)}</Badge>
               </div>
               {preview?.openAssignmentCount ? (
                 <>
@@ -135,19 +135,21 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
                     {preview.openAssignments.map((a) => (
                       <div key={a.assignmentId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                         <span className="truncate">
-                          {a.process?.vehicle?.registrationNumber || 'Vehicle'}
+                          {a.process?.vehicle?.registrationNumber || t('Vehicle')}
                           <span className="ml-2 text-muted-foreground">{a.service?.shortName || a.service?.serviceName}</span>
                         </span>
-                        <Badge variant="outline">{a.status}</Badge>
+                        <Badge variant="outline">{t(a.status)}</Badge>
                       </div>
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    These will be marked <span className="font-medium">complete</span> when you switch.
+                    {tn('These will be marked {complete} when you switch.', {
+                      complete: <span className="font-medium">{t('complete')}</span>,
+                    })}
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-muted-foreground">No open tasks with this agent.</p>
+                <p className="text-sm text-muted-foreground">{t('No open tasks with this agent.')}</p>
               )}
             </section>
 
@@ -155,18 +157,23 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
             <section className="space-y-2">
               <div className="flex items-center gap-2 text-sm font-medium">
                 <Wallet className="h-4 w-4 text-muted-foreground" />
-                Ledger balance
+                {t('Ledger balance')}
               </div>
               {hasBalance ? (
                 <>
                   <p className="text-sm">
-                    Pending balance:{' '}
-                    <span className={cn('font-semibold', balance > 0 ? 'text-warning' : 'text-success')}>
-                      {formatCurrency(Math.abs(balance))}
-                    </span>{' '}
-                    <span className="text-muted-foreground">
-                      {balance > 0 ? '(you owe the agent)' : '(agent owes you)'}
-                    </span>
+                    {tn('Pending balance: {amount} {note}', {
+                      amount: (
+                        <span className={cn('font-semibold', balance > 0 ? 'text-warning' : 'text-success')}>
+                          {formatCurrency(Math.abs(balance))}
+                        </span>
+                      ),
+                      note: (
+                        <span className="text-muted-foreground">
+                          {balance > 0 ? t('(you owe the agent)') : t('(agent owes you)')}
+                        </span>
+                      ),
+                    })}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -177,9 +184,9 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
                         settleDecision === 'SETTLE' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted',
                       )}
                     >
-                      <span className="font-medium">Settle now</span>
+                      <span className="font-medium">{t('Settle now')}</span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        Posts a balancing ledger entry (history preserved).
+                        {t('Posts a balancing ledger entry (history preserved).')}
                       </span>
                     </button>
                     <button
@@ -190,16 +197,16 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
                         settleDecision === 'KEEP' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted',
                       )}
                     >
-                      <span className="font-medium">Keep open</span>
+                      <span className="font-medium">{t('Keep open')}</span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        Leave the balance on the ledger to settle later.
+                        {t('Leave the balance on the ledger to settle later.')}
                       </span>
                     </button>
                   </div>
                   {settleDecision === 'SETTLE' && (
                     <div className="space-y-1.5">
                       <Label htmlFor="settleAmount" className="text-xs">
-                        Partial amount (optional — blank settles the full balance)
+                        {t('Partial amount (optional — blank settles the full balance)')}
                       </Label>
                       <Input
                         id="settleAmount"
@@ -208,12 +215,12 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
                         value={settleAmount}
                         onChange={(e) => setSettleAmount(e.target.value)}
                       />
-                      {amountInvalid && <p className="text-xs text-destructive">Enter a valid amount.</p>}
+                      {amountInvalid && <p className="text-xs text-destructive">{t('Enter a valid amount.')}</p>}
                     </div>
                   )}
                 </>
               ) : (
-                <p className="text-sm text-muted-foreground">Balance is settled — nothing pending.</p>
+                <p className="text-sm text-muted-foreground">{t('Balance is settled — nothing pending.')}</p>
               )}
             </section>
 
@@ -221,7 +228,7 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
             <section className="space-y-2">
               <div className="flex items-center gap-2 text-sm font-medium">
                 <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />
-                Switch to a new agent (optional)
+                {t('Switch to a new agent (optional)')}
               </div>
               {replacement ? (
                 <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
@@ -231,22 +238,22 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
                       <span className="ml-2 text-xs text-muted-foreground">{replacement.emailId}</span>
                     ) : null}
                   </span>
-                  <Button variant="ghost" size="icon" onClick={() => setReplacement(null)} aria-label="Clear replacement">
+                  <Button variant="ghost" size="icon" onClick={() => setReplacement(null)} aria-label={t('Clear replacement')}>
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
               ) : (
                 <>
-                  <SearchInput value={replaceQuery} onChange={setReplaceQuery} placeholder="Search agent to switch to…" />
+                  <SearchInput value={replaceQuery} onChange={setReplaceQuery} placeholder={t('Search agent to switch to…')} />
                   {canSearchReplace && (
                     <div className="rounded-md border border-border">
                       {replaceSearching ? (
                         <p className="flex items-center justify-center gap-2 py-3 text-sm text-muted-foreground">
-                          <Loader2 className="h-4 w-4 animate-spin" /> Searching…
+                          <Loader2 className="h-4 w-4 animate-spin" /> {t('Searching…')}
                         </p>
                       ) : replaceResults.filter((r) => r.agentId !== oldAgentId).length === 0 ? (
                         <p className="flex items-center justify-center gap-2 py-3 text-sm text-muted-foreground">
-                          <SearchIcon className="h-4 w-4" /> No agents found.
+                          <SearchIcon className="h-4 w-4" /> {t('No agents found.')}
                         </p>
                       ) : (
                         <div className="divide-y divide-border">
@@ -263,7 +270,7 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
                                   {r.displayName || r.firmName}
                                   {r.emailId ? <span className="ml-2 text-xs text-muted-foreground">{r.emailId}</span> : null}
                                 </span>
-                                <span className="text-xs font-medium text-primary">Select</span>
+                                <span className="text-xs font-medium text-primary">{t('Select')}</span>
                               </button>
                             ))}
                         </div>
@@ -271,7 +278,7 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
                     </div>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    Leave empty to just deactivate {oldAgentName}.
+                    {t('Leave empty to just deactivate {name}.', { name: oldAgentName })}
                   </p>
                 </>
               )}
@@ -281,7 +288,7 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => close(false)} disabled={mutation.isPending}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             onClick={() => mutation.mutate()}
@@ -290,12 +297,12 @@ export function SwitchAgentDialog({ open, onOpenChange, grant }) {
           >
             {mutation.isPending ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Applying…
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Applying…')}
               </>
             ) : replacement ? (
-              'Switch agent'
+              t('Switch agent')
             ) : (
-              'Deactivate agent'
+              t('Deactivate agent')
             )}
           </Button>
         </DialogFooter>

@@ -9,6 +9,7 @@ import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { agentStatusService } from '@/services/agentStatusService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t, tn } from '@/i18n'
 
 /** Maps a dealer-assigned assignment row to a unified board card. */
 function assignmentToCard(a) {
@@ -68,10 +69,10 @@ export default function AgentBoard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agent-assignments'] })
       queryClient.invalidateQueries({ queryKey: ['agent-board-processes'] })
-      toast({ title: 'Status updated', variant: 'success' })
+      toast({ title: t('Status updated'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not move card', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not move card'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const cards = [...assignments.map(assignmentToCard), ...ownProcesses.map(ownProcessToCard)]
@@ -80,14 +81,18 @@ export default function AgentBoard() {
   return (
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-3xl font-bold">Task Board</h1>
+        <h1 className="text-3xl font-bold">{t('Task Board')}</h1>
         <p className="text-muted-foreground mt-1">
-          All your work in one place — drag a card between columns to change its status.
+          {t('All your work in one place — drag a card between columns to change its status.')}
           <span className="ml-1 inline-flex items-center gap-1 align-middle">
-            <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">Assigned</span>
-            = from a dealer,
-            <span className="rounded-full border border-warning/20 bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">Own</span>
-            = you created.
+            {tn('{assigned} = from a dealer, {own} = you created.', {
+              assigned: (
+                <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">{t('Assigned')}</span>
+              ),
+              own: (
+                <span className="rounded-full border border-warning/20 bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">{t('Own')}</span>
+              ),
+            })}
           </span>
         </p>
       </motion.div>
@@ -100,8 +105,8 @@ export default function AgentBoard() {
         </div>
       ) : cards.length === 0 ? (
         <EmptyState
-          title="Nothing on your board yet"
-          description="Dealer-assigned work and processes you create for your own dealers will show up here."
+          title={t('Nothing on your board yet')}
+          description={t('Dealer-assigned work and processes you create for your own dealers will show up here.')}
         />
       ) : (
         <AgentTaskBoard

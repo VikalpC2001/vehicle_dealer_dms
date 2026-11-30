@@ -8,6 +8,9 @@ import {
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
+import { formatMoney } from '@/lib/payments'
+import { formatDate } from '@/lib/utils'
+import { t } from '@/i18n'
 
 /**
  * Read-only modal showing a previous (cancelled) buyer's details alongside their ID document(s).
@@ -28,31 +31,61 @@ export function PreviousBuyerDialog({ open, onOpenChange, buyer, onPreview }) {
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <User className="h-4 w-4 text-muted-foreground" /> Previous Buyer
+            <User className="h-4 w-4 text-muted-foreground" /> {t('Previous Buyer')}
           </DialogTitle>
-          <DialogDescription>This buyer was replaced and is kept for history.</DialogDescription>
+          <DialogDescription>
+            {buyer?.cancelKind === 'REVOKED'
+              ? t('This buyer was revoked (the vehicle was reopened) and is kept for history.')
+              : t('This buyer was replaced and is kept for history.')}
+          </DialogDescription>
         </DialogHeader>
 
         {buyer && (
           <div className="grid gap-6 text-sm sm:grid-cols-2">
             {/* Left — buyer details */}
             <div className="space-y-3">
-              <p className="text-xs font-medium text-muted-foreground">Buyer details</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('Buyer details')}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-medium">{buyer.personName}</p>
                 <Badge variant="outline" className="border-destructive/20 bg-destructive/10 text-destructive">
-                  Cancelled
+                  {buyer.cancelKind === 'REVOKED' ? t('Revoked') : buyer.cancelKind === 'CHANGED' ? t('Changed') : t('Cancelled')}
                 </Badge>
               </div>
               {buyer.mobileNumber && (
                 <div>
-                  <p className="text-xs text-muted-foreground">Mobile</p>
+                  <p className="text-xs text-muted-foreground">{t('Mobile')}</p>
                   <p>{buyer.mobileNumber}</p>
+                </div>
+              )}
+              {buyer.alternateMobile && (
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('Other number')}</p>
+                  <p>{buyer.alternateMobile}</p>
+                </div>
+              )}
+              {buyer.cancelledAt && (
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    {buyer.cancelKind === 'REVOKED' ? t('Revoked on') : t('Replaced on')}
+                  </p>
+                  <p>{formatDate(buyer.cancelledAt)}</p>
+                </div>
+              )}
+              {buyer.cancelReason && (
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('Reason')}</p>
+                  <p className="wrap-anywhere">{buyer.cancelReason}</p>
+                </div>
+              )}
+              {buyer.cancelledSalePrice != null && (
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('Sale price at the time')}</p>
+                  <p>{formatMoney(buyer.cancelledSalePrice)}</p>
                 </div>
               )}
               {buyer.address && (
                 <div>
-                  <p className="text-xs text-muted-foreground">Address</p>
+                  <p className="text-xs text-muted-foreground">{t('Address')}</p>
                   <p className="whitespace-pre-line">{buyer.address}</p>
                 </div>
               )}
@@ -60,7 +93,7 @@ export function PreviousBuyerDialog({ open, onOpenChange, buyer, onPreview }) {
 
             {/* Right — ID proof, shown inline (click to enlarge) */}
             <div className="space-y-3">
-              <p className="text-xs font-medium text-muted-foreground">ID proof</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('ID proof')}</p>
               {photos.length > 0 ? (
                 <div className="max-h-[22rem] space-y-3 overflow-y-auto pr-1">
                   {photos.map((p) => (
@@ -69,12 +102,12 @@ export function PreviousBuyerDialog({ open, onOpenChange, buyer, onPreview }) {
                       type="button"
                       onClick={() => onPreview({ url: p.photoUrl, label: p.category })}
                       className="group relative block w-full overflow-hidden rounded-lg border border-border bg-muted/30"
-                      aria-label={`Preview ${p.category}`}
+                      aria-label={t('Preview {name}', { name: p.category })}
                     >
                       {isPdfUrl(p.photoUrl) ? (
                         <div className="flex h-40 flex-col items-center justify-center gap-2 text-muted-foreground">
                           <FileText className="h-7 w-7" />
-                          <span className="text-xs font-medium">Open PDF</span>
+                          <span className="text-xs font-medium">{t('Open PDF')}</span>
                         </div>
                       ) : (
                         <>
@@ -84,7 +117,7 @@ export function PreviousBuyerDialog({ open, onOpenChange, buyer, onPreview }) {
                             className="max-h-72 w-full object-contain"
                           />
                           <span className="pointer-events-none absolute right-2 top-2 flex items-center gap-1 rounded-md bg-background/80 px-2 py-1 text-[10px] font-medium text-muted-foreground opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
-                            <Maximize2 className="h-3 w-3" /> Enlarge
+                            <Maximize2 className="h-3 w-3" /> {t('Enlarge')}
                           </span>
                         </>
                       )}
@@ -97,7 +130,7 @@ export function PreviousBuyerDialog({ open, onOpenChange, buyer, onPreview }) {
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground">No documents were uploaded for this buyer.</p>
+                <p className="text-muted-foreground">{t('No documents were uploaded for this buyer.')}</p>
               )}
             </div>
           </div>

@@ -2005,11 +2005,13 @@ Starts a workflow: **upserts** a **Vehicle** by `registrationNumber`, then creat
 - **`processReferences`** (optional): omit or `[]` to skip. Each item: `{ referenceId, referenceType }` where `referenceType` is `BUY` (buyer reference) or `SELL` (seller reference). `referenceId` must exist in **`dealer_references`** and belong to the dealer when scoped. At most one row per `referenceType` per request.
 - **`status`** (optional): the process's initial fixed lifecycle status — one of `SOLD` / `COMPLETE` / `SCRAP`, or omit/`null` for **OPEN** (default). When a terminal status is chosen at creation, the "at most one open process per vehicle per dealer" invariant does **not** apply, so `4113` is never raised for a non-OPEN create.
 - **`dealNumber`** (optional): a human-facing deal/reference number (free-text, trimmed, ≤100 chars). Omit, `null`, or blank to leave it unset.
+- **`purchaseDate`** (optional): the day the dealer bought the vehicle, `YYYY-MM-DD` (stored as a `DATE`). Not the created date — `processDate` / `createdAt` stay automatic.
+- **`saleDate`** (optional): the day the vehicle was sold, `YYYY-MM-DD`. It is saved as the process's **`soldDate`**, so it needs `status` `SOLD` or `COMPLETE` (else `422`/`4220` on `saleDate`). Without it, a `SOLD` create stamps `soldDate` with `processDate` as before.
 - `processDate` defaults to **now** if omitted; otherwise send an ISO-8601 string.
 
 **Auth:** Bearer token required.
 
-**Request body:** Same fields as **`POST /api/v1/vehicles`** (`registrationNumber` required; other vehicle fields optional/nullable), plus optional `processDate` (ISO string), plus optional **`dealerId`** (required for **`ADMIN`**), plus optional **`persons`**, **`uploadPhotos`**, **`processReferences`** (arrays, may be empty), plus optional **`status`** (`SOLD` | `COMPLETE` | `SCRAP` | `null`, default `null` = OPEN) and **`dealNumber`** (string, ≤100).
+**Request body:** Same fields as **`POST /api/v1/vehicles`** (`registrationNumber` required; other vehicle fields optional/nullable), plus optional `processDate` (ISO string), plus optional **`dealerId`** (required for **`ADMIN`**), plus optional **`persons`**, **`uploadPhotos`**, **`processReferences`** (arrays, may be empty), plus optional **`status`** (`SOLD` | `COMPLETE` | `SCRAP` | `null`, default `null` = OPEN), **`dealNumber`** (string, ≤100), **`purchaseDate`** and **`saleDate`** (`YYYY-MM-DD`).
 
 **Example:**
 
@@ -2022,6 +2024,8 @@ Starts a workflow: **upserts** a **Vehicle** by `registrationNumber`, then creat
   "processDate": "2026-04-05T12:00:00.000Z",
   "status": "SOLD",
   "dealNumber": "DEAL-2026-0042",
+  "purchaseDate": "2026-04-01",
+  "saleDate": "2026-04-05",
   "persons": [
     {
       "personName": "John Seller",
@@ -2181,6 +2185,7 @@ Returns **vehicle**, **owner** (seller), **buyer**, **references**, and **photos
   "status": "SOLD | COMPLETE | SCRAP | null",
   "dealNumber": "DEAL-2026-0042 | null",
   "soldDate": "2026-10-04T12:00:00.000Z | null",
+  "purchaseDate": "2026-10-01 | null",
   "buyerChangedAt": "2026-10-04T12:00:00.000Z | null",
   "trackingNumber": "IND123456789 | null",
   "receipt": {
@@ -2205,7 +2210,8 @@ Returns **vehicle**, **owner** (seller), **buyer**, **references**, and **photos
     "personId": "uuid",
     "personName": "John Seller",
     "address": null,
-    "mobileNumber": "+919999999999"
+    "mobileNumber": "+919999999999",
+    "alternateMobile": "9888888888 | null"
   },
   "buyer": {
     "personId": "uuid",
@@ -2259,7 +2265,8 @@ Returns **vehicle**, **owner** (seller), **buyer**, **references**, and **photos
 
 - **`status`** — the process's fixed lifecycle status: `SOLD` / `COMPLETE` / `SCRAP`, or `null` (OPEN, unset).
 - **`dealNumber`** — the optional human-facing deal/reference number captured at creation, or `null`.
-- **`soldDate`** — timestamp the process was first marked `SOLD` (preserved through a later `COMPLETE`), or `null` until sold.
+- **`soldDate`** — timestamp the process was first marked `SOLD` (preserved through a later `COMPLETE`), or `null` until sold. The dealer UI shows it as the **sale date**; it can be chosen at creation (`saleDate`) or in `PUT /process-payments/deal`.
+- **`purchaseDate`** — the day the dealer bought the vehicle (`YYYY-MM-DD`), or `null` when not recorded. (`GET /vehicle-processes/:id` returns it too, as a `DATE` at UTC midnight, e.g. `2026-10-01T00:00:00.000Z`.)
 - **`buyerChangedAt`** — timestamp the active buyer was last replaced via change-buyer, or `null` if never changed.
 - **`createdAt`** — when the process row was created (used by the client to detect creation-time seller/buyer for the party-date display). The persons list (`GET /persons`) likewise now returns each person's `createdAt`.
 - **`owner`** — first `SELLER` person on the process, or `null`.
@@ -2345,7 +2352,7 @@ The agent sets (or clears) the **RC-book post/courier tracking number** after di
 
 ### PATCH /api/v1/vehicle-processes/:id/status
 
-Set or clear a process's **fixed lifecycle status** (`SOLD` / `COMPLETE` / `SCRAP`, or `null` = OPEN). The caller must manage the process's dealer (agent-aware scope). Setting a terminal value is always allowed **except `SOLD`, which requires an active `BUYER` person** on the process (else `4114`). The first time a process becomes `SOLD`, its **`soldDate`** is stamped (preserved through a later `COMPLETE`, but **cleared** when reopened to OPEN or set to `SCRAP`). Sending `null` **reopens** the process and is rejected when **another** OPEN process already exists for the same vehicle under the same dealer (the "at most one open process per vehicle per dealer" invariant).
+Set or clear a process's **fixed lifecycle status** (`SOLD` / `COMPLETE` / `SCRAP`, or `null` = OPEN). The caller must manage the process's dealer (agent-aware scope). Setting a terminal value is always allowed **except `SOLD`, which requires an active `BUYER` person** on the process (else `4114`). The first time a process becomes `SOLD`, its **`soldDate`** is stamped (preserved through a later `COMPLETE`, but **cleared** when reopened to OPEN or set to `SCRAP`). Sending `null` **reopens** the process and is rejected when **another** OPEN process already exists for the same vehicle under the same dealer (the "at most one open process per vehicle per dealer" invariant). It is also rejected with **`4117`** while the process has an **active buyer** — revoke the buyer with `POST /persons/revoke-buyer`, which reopens the process.
 
 **Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
 
@@ -2413,6 +2420,21 @@ Full-replace the process's tags (Finder-style labels). The caller must manage th
 **Error codes:** `4050` — vehicle process not found; `4235` — one or more tags do not belong to this dealer; `4034` — wrong dealer; `4039` — agent does not manage this dealer; `4226` — process not linked to a dealer; `4220` — invalid body.
 
 ---
+
+
+### PUT /api/v1/vehicle-processes/:id/references
+
+Set or remove who referred the **seller** (`SELL` reference) and the **buyer** (`BUY` reference) after the process was created. Each id must be one of the process dealer's references (`/dealer-references`). Applied atomically.
+
+**Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
+
+**Path:** `id` = `processId`.
+
+**Body:** `sellerReferenceId?` (UUID or `null`), `buyerReferenceId?` (UUID or `null`) — omit = keep, `null` = remove; optional `dealerId` (agent).
+
+**Response:** `{ seller, buyer }`, each `{ processReferenceId, referenceId, referenceName, referenceNumber, referenceType }` or `null` (same shape as `references` in `GET /vehicle-processes/:id/details`).
+
+**Error codes:** `4057` — reference not found; `4035` — another dealer's reference; `4050`, `4034`/`4039`/`4032`–`4033`, `4226` — scope; `4220` — invalid body.
 
 ### DELETE /api/v1/vehicle-processes/:id
 
@@ -2623,17 +2645,24 @@ Buyer/seller rows linked to a **vehicle process** (`processId`). All routes are 
 - `personId` (UUID, PK)
 - `processId` (UUID, FK → `vehicle_process`, cascade delete)
 - `personName`, `mobileNumber` (required strings)
+- `alternateMobile` (optional "other number", exactly 10 digits, or `null`)
 - `address` (optional text)
 - `personType` — `SELLER` | `BUYER`
+- `status` — `ACTIVE` | `CANCELLED`
+- Buyer history (set when a buyer stops being the buyer): `cancelledAt`, `cancelKind` (`CHANGED` = replaced via change-buyer, `REVOKED` = revoked so the vehicle reopened; `null` on rows cancelled before this field existed), `cancelReason` (revoke only), `cancelledSalePrice` (revoke only: the sale price at that moment)
 - `createdAt`, `updatedAt`
 
 ---
 
 > **One active buyer.** A process may have only ONE `ACTIVE` buyer. Adding a second buyer returns `4064` — replace the buyer via `POST /persons/change-buyer` instead, which CANCELs the current buyer (kept for history) and adds the new one. Dealers and managing agents can both do this.
+>
+> **No going back to Open with a buyer.** `PATCH /vehicle-processes/:id/status` with `status: null` is refused (`4117`) while the process has an active buyer. Use `POST /persons/revoke-buyer`, which keeps the buyer in the history and reopens the process.
+
+**`alternateMobile`** (all person writes below, and each `persons[]` item of `POST /vehicle-processes/start`): optional; exactly 10 digits; `''` or `null` = none. On `PATCH /persons/:id`, omitting it keeps the stored value and `null` removes it.
 
 ### POST /api/v1/persons
 
-**Body:** `processId` (UUID), `personName`, `mobileNumber`, `personType`, optional `address` (string or `null`), optional **`idImageName`** (the flat upload `fileKey` of the person's ID photo). Optional **`dealerId`** in body (agent passes a managed dealer; **`ADMIN`** any).
+**Body:** `processId` (UUID), `personName`, `mobileNumber`, `personType`, optional `alternateMobile`, optional `address` (string or `null`), optional **`idImageName`** (the flat upload `fileKey` of the person's ID photo). Optional **`dealerId`** in body (agent passes a managed dealer; **`ADMIN`** any).
 
 When `idImageName` is provided it is relocated into the process folder and stored as a `ProcessUploadPhoto` linked to the new person (category `'Buyer ID'` / `'Seller ID'`), so it appears in the process's Documents while the person is active.
 
@@ -2645,11 +2674,28 @@ When `idImageName` is provided it is relocated into the process folder and store
 
 Replaces the process's active buyer: the current `ACTIVE` buyer is set to `CANCELLED` (kept for history, with their ID photo linked to them), and a new `ACTIVE` buyer is created. Optionally attaches the new buyer's ID photo (uploaded flat first, then relocated into the process folder and linked to the new buyer). Atomic.
 
-**Body:** `processId` (UUID), `personName`, `mobileNumber`, optional `address`, optional `buyerIdImageName` (the flat upload `fileKey`). Optional **`dealerId`** (agent managed / ADMIN).
+**Body:** `processId` (UUID), `personName`, `mobileNumber`, optional `alternateMobile`, optional `address`, optional `buyerIdImageName` (the flat upload `fileKey`). Optional **`dealerId`** (agent managed / ADMIN).
 
-**Response (201):** the new buyer.
+**Response (201):** the new buyer. The replaced buyer gets `cancelKind: 'CHANGED'` and `cancelledAt`.
 
 **Error codes:** `4050` — process not found; `4034`/`4039`/`4032`–`4033`/`4226` — scope; `4220` — invalid body.
+
+---
+
+### POST /api/v1/persons/revoke-buyer
+
+Revokes the process's active buyer and **reopens** the process — the only way back to OPEN once a vehicle has a buyer. In one transaction (under the same row lock that payments use):
+
+- the buyer becomes `CANCELLED` with `cancelKind: 'REVOKED'`, `cancelledAt`, the optional `cancelReason` and `cancelledSalePrice` (the sale price at that moment); their ID docs stay linked to them (history);
+- the process goes to `status: null` (OPEN) with `soldDate: null`, and the **sale is cleared**: `salePrice`, `salePaymentMode`, `saleDueDate`, `financeBankId`, `financeLoanAmount` → `null`. The purchase side and references are untouched.
+
+Refused while money received from the buyer or the finance bank is still recorded — void those payments first.
+
+**Body:** `processId` (UUID), optional `reason` (≤ 255), optional **`dealerId`** (agent managed / ADMIN).
+
+**Response (200):** the reopened process (same shape as `GET /vehicle-processes/:id`).
+
+**Error codes:** `4116` — money from the buyer or bank is recorded (void it first); `4118` — the process has no active buyer; `4113` — another OPEN process exists for this vehicle; `4050`, `4034`/`4039`/`4032`–`4033`/`4226` — scope; `4220` — invalid body.
 
 ---
 
@@ -2657,7 +2703,7 @@ Replaces the process's active buyer: the current `ACTIVE` buyer is set to `CANCE
 
 **Query:** `processId` (UUID, required). Optional **`dealerId`** for agent/ADMIN.
 
-**Response:** `data` is an array of persons ordered by `createdAt`, each `{ personId, personName, address, mobileNumber, personType, status ('ACTIVE'|'CANCELLED'), idPhotos: [{ processUploadPhotoId, category, imageName, photoUrl }] }`. `idPhotos` are the ID-proof docs linked to that person (used to show a cancelled buyer's ID under them).
+**Response:** `data` is an array of persons ordered by `createdAt`, each `{ personId, personName, address, mobileNumber, alternateMobile, personType, status ('ACTIVE'|'CANCELLED'), createdAt, cancelledAt, cancelKind ('CHANGED'|'REVOKED'|null), cancelReason, cancelledSalePrice, idPhotos: [{ processUploadPhotoId, category, imageName, photoUrl }] }`. `idPhotos` are the ID-proof docs linked to that person (used to show a cancelled buyer's ID under them).
 
 **Error codes:** `4050`, `4034`, `4032`–`4033`, `4226`.
 
@@ -2673,7 +2719,7 @@ Replaces the process's active buyer: the current `ACTIVE` buyer is set to `CANCE
 
 ### PATCH /api/v1/persons/:id
 
-**Body:** `personName`, `mobileNumber`, `personType`, optional `address`, optional **`idImageName`** (the flat upload `fileKey` of a new ID photo). Optional query **`dealerId`** for **`ADMIN`**.
+**Body:** `personName`, `mobileNumber`, `personType`, optional `alternateMobile` (omit = keep, `null` = remove), optional `address`, optional **`idImageName`** (the flat upload `fileKey` of a new ID photo). Optional query **`dealerId`** for **`ADMIN`**.
 
 When `idImageName` is provided it **replaces** the person's linked ID photo(s) (relocated into the process folder, stored as a `ProcessUploadPhoto` linked to the person).
 
@@ -2727,6 +2773,114 @@ Updates `label` / `amount` / `category`. **Error codes:** `4060`, `4050`, `4034`
 ### DELETE /api/v1/process-expenses/:id
 
 Deletes an expense. **Error codes:** `4060`, `4050`, `4034`.
+
+---
+
+## Process Payments
+
+What was actually **paid to the seller** and **received from the buyer or the finance bank** for each vehicle process, and what is still **pending**. The agreed amounts stay on the process: `purchasePrice` and `salePrice` are the FULL prices (profit keeps using them); payments are recorded against them, and every pending amount is derived, never stored:
+
+- **Purchase:** agreed = `purchasePrice`; paid = Σ SELLER payments; pending = agreed − paid. A reason for holding money back (e.g. missing documents) goes in `purchasePendingNote`.
+- **Sale:** `salePaymentMode` = `FULL` (buyer pays everything), `PARTIAL` (part now, the rest by `saleDueDate`) or `FINANCE` (buyer pays the down payment, a bank pays `financeLoanAmount`). The buyer owes `salePrice − loan` (the whole price when not financed); the bank owes the loan. Example: sale 60,000 = down payment 15,000 + loan 45,000.
+- **Overdue:** `saleDueDate` is before today (server business date, IST in production) and the buyer still owes money.
+
+Payments are **never edited or deleted**: a mistake is **voided** — the row stays in the history (`voided: true`) and drops out of every total. A payment can never exceed what is pending, and a price, loan or mode can never be changed below money already recorded (`4304`, `4308`); concurrent payments on one vehicle are serialized with a row lock.
+
+**Auth:** JWT + dealer capability **`payments.view`** (reads) / **`payments.manage`** (writes). The dealership owner holds both; employees need a role that grants them (Roles & Permissions). Agents hold no dealer capabilities → `403`/`4067`. The dealer comes from the session; a super-admin passes `dealerId`.
+
+### Summary object (`summary`)
+
+```json
+{
+  "purchase": { "agreed": 45000, "paid": 40000, "pending": 5000, "note": "RC book not handed over yet" },
+  "sale": {
+    "price": 60000, "mode": "FINANCE", "dueDate": "2026-12-05", "overdue": false,
+    "buyerDue": 15000, "buyerReceived": 15000, "buyerPending": 0,
+    "finance": { "bankId": "uuid", "bankName": "HDFC Bank", "loanAmount": 45000, "received": 0, "pending": 45000 },
+    "received": 15000, "pending": 45000
+  },
+  "totals": { "toPay": 5000, "toReceive": 45000 },
+  "status": "PENDING"
+}
+```
+
+`agreed`/`pending`/`price`/`buyerDue`/`buyerPending`/`sale.pending` are `null` while that price is not set; `finance` is `null` unless `mode` is `FINANCE`. `status`: `NONE` (no prices), `OVERDUE`, `PENDING` (something to pay or receive), `SETTLED`.
+
+### Payment object
+
+`paymentId`, `party` (`SELLER` | `BUYER` | `BANK`), `amount`, `paidOn` (`YYYY-MM-DD`), `method` (`CASH` | `UPI` | `BANK_TRANSFER` | `CHEQUE` | `OTHER` | `null`), `note`, `createdAt`, `createdBy` (`{ userId, name }` — the user who recorded it, `name` = their user name or `null`; `null` for none), `voided`, `voidedAt`, `voidReason`, `settlement` (BANK only: `{ settlementId, reference, bankId, bankName, vehicleCount }`, else `null`).
+
+### GET /api/v1/process-payments?processId=
+
+A vehicle's money position and full payment history (newest first, voided included). **Response:** `{ processId, summary, payments: Payment[] }`. **Errors:** `4050` (not found / in the bin), `4034` (another dealer's), `4067`.
+
+### POST /api/v1/process-payments
+
+Records one payment. **Body:** `processId`, `party` (`SELLER` = paid to the seller, `BUYER` = received from the buyer, `BANK` = received from the finance bank), `amount` (> 0, ≤ 2 decimals), `paidOn` (`YYYY-MM-DD`), `method?`, `note?` (≤ 500). A `BANK` payment is stored as a one-vehicle bank payment (it also appears on the bank's page). **Response (201):** same as GET. **Errors:** `4303` (that price / finance is not set yet), `4304` (more than pending), `4305` (no finance bank), `4050`, `4034`, `4220`, `4067`.
+
+### POST /api/v1/process-payments/:id/void
+
+Voids a payment. **Body:** `reason` (required, ≤ 255). **Response:** same as GET. **Errors:** `4300` (not found), `4306` (already voided), `4307` (a bank payment covering several vehicles — void it on the bank's page), `4067`.
+
+### PUT /api/v1/process-payments/deal
+
+Saves a whole deal at once — prices, payment terms and what was paid / received **right now** — in one transaction: all of it is stored or none of it. Used by the create wizard (right after the process is created) and the "Edit deal" form. Send only what changes. **Body:** `processId`, `purchasePrice?` / `salePrice?` (≥ 0, ≤ 2 decimals, `null` clears), `purchaseDate?` (`YYYY-MM-DD`, `null` clears), `saleDate?` (`YYYY-MM-DD` — saved as the process's `soldDate`, so only once the process is marked Sold; else `409`/`4115`), any field of `PATCH …/terms` (`purchasePendingNote`, `salePaymentMode`, `saleDueDate`, `financeBankId`, `financeLoanAmount`), `sellerPayment?` and `buyerPayment?` (`{ amount, paidOn, method?, note? }` — paid to the seller / received from the buyer now; checked against what the NEW terms leave pending). A purchase price needs an active seller and a sale price an active buyer. **Response:** same as GET. **Errors:** `4315` (seller / buyer missing), `4115` (sale date on a process not marked Sold), `4308`, `4309`, `4301`, `4312`, `4303`, `4304`, `4050`, `4034`, `4220`, `4067`.
+
+### PATCH /api/v1/process-payments/terms
+
+Sets payment terms; send only what changes. **Body:** `processId`, `purchasePendingNote?` (≤ 255, `null` clears), `salePaymentMode?` (`FULL` | `PARTIAL` | `FINANCE` | `null`), `saleDueDate?` (`YYYY-MM-DD` | `null`), `financeBankId?`, `financeLoanAmount?`. A mode other than `FINANCE` clears the bank and loan. `FINANCE` needs the sale price, an active bank of this dealer and a loan ≤ the sale price. **Response:** same as GET. **Errors:** `4309` (invalid finance terms), `4301` (bank not found), `4312` (bank deactivated), `4308` (conflicts with recorded payments: bank money already received, loan below it, or buyer share below what the buyer paid), `4067`.
+
+### GET /api/v1/process-payments/pending?party=
+
+One pending list of the dealer: `party=SELLER` (I have to pay), `BUYER` (buyers have to pay), `BANK` (banks have to pay). **Query:** `search?` (registration, seller/buyer name or mobile), `bankId?` (BANK only), `overdueOnly?` (`true`), `page?`, `limit?` (≤ 100). Sorted overdue first, then earliest due date, then oldest deal. **Response:** `{ data: Row[], meta, totals: { count, amount, overdueCount, overdueAmount } }` (totals cover the whole filtered list). **Row:** `processId`, `registrationNumber`, `vehicle` ("Make Model"), `processDate`, `status`, `party`, `personName`, `mobileNumber` (seller for SELLER, buyer otherwise), `bank` (`{ bankId, name }` for BANK), `agreed` (purchase price / buyer's share / loan), `paid`, `pending`, `dueDate` (BUYER), `overdue`, `note` (SELLER hold-back reason).
+
+### GET /api/v1/process-payments/overview
+
+Dealer-wide totals for the dashboard. **Response:** `{ toPay: { count, amount }, fromBuyers: { count, amount, overdueCount, overdueAmount }, fromBanks: { count, amount } }`.
+
+### On `GET /api/v1/vehicle-processes`
+
+For a dealer user with `payments.view`, every row also carries `paymentStatus` (`NONE` | `SETTLED` | `PENDING` | `OVERDUE`); for everyone else the field is absent. Changing `purchasePrice`/`salePrice` through `PATCH /api/v1/vehicle-processes/:id` is refused with `4308` when the new price is below money already recorded against it (or would be cleared while payments or finance depend on it).
+
+---
+
+## Dealer Banks
+
+A dealer's banks and finance companies for financed sales, each with its loans (the FINANCE processes) and the payments received from it. One bank payment (**settlement**) can cover **several vehicles**, paying the whole remaining loan of each or **part** of it. **Auth:** as Process Payments (`payments.view` / `payments.manage`).
+
+**Bank object:** `bankId`, `name` (unique per dealer, ignoring case), `branch`, `contactName`, `contactNumber`, `note`, `isActive`, `createdAt`, `stats: { loanCount, pendingCount, loanAmount, received, pending }`.
+
+### GET /api/v1/dealer-banks
+
+The banks with their totals, by name. **Query:** `includeInactive?` (`true`). **Response:** `Bank[]`.
+
+### GET /api/v1/dealer-banks/ddl
+
+Active banks for pickers: `[{ bankId, name }]`.
+
+### GET /api/v1/dealer-banks/:id
+
+A bank's page. **Response:** Bank + `loans` (unsettled first: `processId`, `registrationNumber`, `vehicle`, `buyerName`, `processDate`, `soldDate` (sale day, or `null` if never marked Sold), `salePrice`, `loanAmount`, `received`, `pending`, `state` = `PENDING` | `PART_PAID` | `SETTLED`) + `settlements` (newest first: `settlementId`, `paidOn`, `method`, `reference`, `note`, `total`, `createdAt`, `voided`, `voidedAt`, `voidReason`, `lines: [{ paymentId, processId, registrationNumber, amount }]`). **Errors:** `4301`.
+
+### POST /api/v1/dealer-banks
+
+**Body:** `name` (required, ≤ 150), `branch?`, `contactName?`, `contactNumber?` (≤ 20), `note?` (≤ 500). **Response (201):** Bank. **Errors:** `4310` (name already used).
+
+### PATCH /api/v1/dealer-banks/:id
+
+Edits fields, or `isActive: false` to deactivate (it keeps its loans and payments but can't be chosen for a new financed sale). **Response:** the bank's page object. **Errors:** `4301`, `4310`.
+
+### DELETE /api/v1/dealer-banks/:id
+
+Only for a bank that was never used. **Errors:** `4301`, `4311` (has loans or payments — deactivate instead).
+
+### POST /api/v1/dealer-banks/:id/settlements
+
+Records one payment from the bank. **Body:** `paidOn`, `method?`, `reference?` (UTR / cheque no., ≤ 100), `note?`, `lines: [{ processId, amount }]` (1–100 vehicles, each financed by this bank; amount ≤ its pending loan). **Response (201):** the bank's page object. **Errors:** `4305` (vehicle not financed by this bank), `4304` (more than pending), `4313` (vehicle listed twice), `4050`, `4301`.
+
+### POST /api/v1/dealer-banks/settlements/:settlementId/void
+
+Voids a bank payment and all its vehicle lines. **Body:** `reason`. **Response:** the bank's page object. **Errors:** `4302` (not found), `4314` (already voided).
 
 ---
 

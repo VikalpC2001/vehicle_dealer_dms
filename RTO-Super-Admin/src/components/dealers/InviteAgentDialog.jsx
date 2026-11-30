@@ -14,14 +14,17 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MobileInput } from '@/components/common/MobileInput'
 import { agentInvitationService } from '@/services/agentInvitationService'
 import { getErrorMessage, parseValidationErrors } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { optionalMobileField } from '@/lib/inputMasks'
+import { t } from '@/i18n'
 
 const inviteSchema = z.object({
-  agentName: z.string().min(2, 'Agent name is required'),
-  emailId: z.string().email('Enter a valid email'),
-  mobileNo: z.string().optional(),
+  agentName: z.string().min(2, t('Agent name is required')),
+  emailId: z.string().email(t('Enter a valid email')),
+  mobileNo: optionalMobileField,
 })
 
 /**
@@ -57,8 +60,8 @@ export function InviteAgentDialog({ open, onOpenChange, defaultEmail = '' }) {
       queryClient.invalidateQueries({ queryKey: ['agent-invitations'] })
       queryClient.invalidateQueries({ queryKey: ['dealer-agents'] })
       toast({
-        title: 'Invitation sent',
-        description: `We've emailed an onboarding link to ${invitation?.emailId}.`,
+        title: t('Invitation sent'),
+        description: t("We've emailed an onboarding link to {email}.", { email: invitation?.emailId }),
         variant: 'success',
       })
       close(false)
@@ -69,7 +72,7 @@ export function InviteAgentDialog({ open, onOpenChange, defaultEmail = '' }) {
       if (keys.length) {
         keys.forEach((field) => setError(field, { message: fieldErrors[field] }))
       } else {
-        toast({ title: 'Could not send invitation', description: getErrorMessage(err), variant: 'destructive' })
+        toast({ title: t('Could not send invitation'), description: getErrorMessage(err), variant: 'destructive' })
       }
     },
   })
@@ -84,40 +87,39 @@ export function InviteAgentDialog({ open, onOpenChange, defaultEmail = '' }) {
     <Dialog open={open} onOpenChange={close}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Invite a new agent</DialogTitle>
+          <DialogTitle>{t('Invite a new agent')}</DialogTitle>
           <DialogDescription>
-            Send an email invitation. The agent completes their own onboarding, and (if you have a
-            free slot) they're added to your agents automatically.
+            {t("Send an email invitation. The agent completes their own onboarding, and (if you have a free slot) they're added to your agents automatically.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label>Agent name</Label>
-            <Input placeholder="e.g. Ramesh Kumar" {...register('agentName')} />
+            <Label>{t('Agent name')}</Label>
+            <Input placeholder={t('e.g. Ramesh Kumar')} {...register('agentName')} />
             {errors.agentName && <p className="text-sm text-destructive">{errors.agentName.message}</p>}
           </div>
           <div className="space-y-2">
-            <Label>Email</Label>
+            <Label>{t('Email')}</Label>
             <Input type="email" placeholder="agent@example.com" {...register('emailId')} />
             {errors.emailId && <p className="text-sm text-destructive">{errors.emailId.message}</p>}
           </div>
           <div className="space-y-2">
-            <Label>Mobile number (optional)</Label>
-            <Input placeholder="98765 43210" {...register('mobileNo')} />
+            <Label>{t('Mobile number (optional)')}</Label>
+            <MobileInput {...register('mobileNo')} />
             {errors.mobileNo && <p className="text-sm text-destructive">{errors.mobileNo.message}</p>}
           </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => close(false)} disabled={mutation.isPending}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sending…
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Sending…')}
                 </>
               ) : (
                 <>
-                  <Send className="mr-2 h-4 w-4" /> Send invitation
+                  <Send className="mr-2 h-4 w-4" /> {t('Send invitation')}
                 </>
               )}
             </Button>

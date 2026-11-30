@@ -14,13 +14,14 @@ import { userService } from '@/services/userService'
 import { useDebounce } from '@/hooks/useDebounce'
 import { toast } from '@/hooks/use-toast'
 import { formatDate } from '@/lib/utils'
+import { t } from '@/i18n'
 
 const tabs = [
-  { value: 'all', label: 'All Users', filter: {} },
-  { value: 'dealers', label: 'Dealers', filter: { role: 'dealer' } },
-  { value: 'agents', label: 'Agents', filter: { role: 'agent' } },
-  { value: 'pending', label: 'Pending Approval', filter: { status: 'pending' } },
-  { value: 'suspended', label: 'Suspended', filter: { status: 'suspended' } },
+  { value: 'all', label: t('All Users'), filter: {} },
+  { value: 'dealers', label: t('Dealers'), filter: { role: 'dealer' } },
+  { value: 'agents', label: t('Agents'), filter: { role: 'agent' } },
+  { value: 'pending', label: t('Pending Approval'), filter: { status: 'pending' } },
+  { value: 'suspended', label: t('Suspended'), filter: { status: 'suspended' } },
 ]
 
 export default function Users() {
@@ -31,7 +32,7 @@ export default function Users() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const currentFilter = tabs.find((t) => t.value === activeTab)?.filter || {}
+  const currentFilter = tabs.find((tab) => tab.value === activeTab)?.filter || {}
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['users', activeTab, debouncedSearch],
@@ -42,7 +43,7 @@ export default function Users() {
     mutationFn: ({ id, status }) => userService.updateStatus(id, status),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast({ title: 'Success', description: 'User status updated.', variant: 'success' })
+      toast({ title: t('Success'), description: t('User status updated.'), variant: 'success' })
       setConfirmAction(null)
     },
   })
@@ -51,7 +52,7 @@ export default function Users() {
     mutationFn: (id) => userService.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast({ title: 'Deleted', description: 'User has been removed.', variant: 'success' })
+      toast({ title: t('Deleted'), description: t('User has been removed.'), variant: 'success' })
       setConfirmAction(null)
     },
   })
@@ -59,7 +60,7 @@ export default function Users() {
   const columns = [
     {
       key: 'name',
-      label: 'User Name',
+      label: t('User Name'),
       sortable: true,
       render: (row) => (
         <button className="font-semibold text-primary hover:underline cursor-pointer" onClick={() => navigate(`/users/${row.id}`)}>
@@ -67,14 +68,14 @@ export default function Users() {
         </button>
       ),
     },
-    { key: 'role', label: 'Role', sortable: true, render: (row) => <Badge variant="secondary" className="capitalize">{row.role}</Badge> },
-    { key: 'email', label: 'Email', sortable: true },
-    { key: 'phone', label: 'Phone' },
-    { key: 'plan', label: 'Subscription Plan', sortable: true },
-    { key: 'registrationDate', label: 'Registration Date', sortable: true, render: (row) => formatDate(row.registrationDate) },
-    { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
+    { key: 'role', label: t('Role'), sortable: true, render: (row) => <Badge variant="secondary" className="capitalize">{row.role}</Badge> },
+    { key: 'email', label: t('Email'), sortable: true },
+    { key: 'phone', label: t('Phone') },
+    { key: 'plan', label: t('Subscription Plan'), sortable: true },
+    { key: 'registrationDate', label: t('Registration Date'), sortable: true, render: (row) => formatDate(row.registrationDate) },
+    { key: 'status', label: t('Status'), render: (row) => <StatusBadge status={row.status} /> },
     {
-      label: 'Actions',
+      label: t('Actions'),
       render: (row) => (
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <Button variant="ghost" size="icon" onClick={() => navigate(`/users/${row.id}`)}><Eye className="h-4 w-4" /></Button>
@@ -99,11 +100,11 @@ export default function Users() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">User Management</h1>
-          <p className="text-muted-foreground mt-1">Manage dealers, agents, and approvals</p>
+          <h1 className="text-3xl font-bold">{t('User Management')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Manage dealers, agents, and approvals')}</p>
         </div>
         <TableToolbarSearch className="w-full md:w-72">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search users..." />
+          <SearchInput value={search} onChange={setSearch} placeholder={t('Search users...')} />
         </TableToolbarSearch>
       </div>
 
@@ -121,9 +122,9 @@ export default function Users() {
               exportFilename={`users-${tab.value}.csv`}
               onRowClick={(row) => navigate(`/users/${row.id}`)}
               isLoading={isLoading}
-              itemLabel="users"
-              emptyTitle="No users found"
-              emptyDescription="Try adjusting your search or tab filter."
+              itemLabel={t('users')}
+              emptyTitle={t('No users found')}
+              emptyDescription={t('Try adjusting your search or tab filter.')}
             />
           </TabsContent>
         ))}
@@ -132,9 +133,13 @@ export default function Users() {
       <ConfirmModal
         open={!!confirmAction}
         onOpenChange={() => setConfirmAction(null)}
-        title={confirmAction?.type === 'delete' ? 'Delete User' : 'Suspend User'}
-        description={`Are you sure you want to ${confirmAction?.type} ${confirmAction?.user?.name}? This action will be logged.`}
-        confirmLabel={confirmAction?.type === 'delete' ? 'Delete' : 'Suspend'}
+        title={confirmAction?.type === 'delete' ? t('Delete User') : t('Suspend User')}
+        description={
+          confirmAction?.type === 'delete'
+            ? t('Are you sure you want to delete {name}? This action will be logged.', { name: confirmAction?.user?.name })
+            : t('Are you sure you want to suspend {name}? This action will be logged.', { name: confirmAction?.user?.name })
+        }
+        confirmLabel={confirmAction?.type === 'delete' ? t('Delete') : t('Suspend')}
         variant={confirmAction?.type === 'delete' ? 'destructive' : 'default'}
         onConfirm={handleConfirm}
         loading={statusMutation.isPending || deleteMutation.isPending}

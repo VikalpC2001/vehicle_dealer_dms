@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { TaskCard } from './TaskCard'
+import { t, localDigits } from '@/i18n'
 
 const UNSORTED = '__unsorted__'
 
@@ -28,10 +29,10 @@ export function TaskKanbanBoard({ tasks, statuses, onMove, onCardClick }) {
   })
   // Bucket every task — open OR completed — into its own status column, so completed tasks live in
   // the DONE column and can be dragged back out, not stranded in a separate read-only lane.
-  tasks.forEach((t) => {
-    const status = (t.status ?? '').trim().toLowerCase()
+  tasks.forEach((task) => {
+    const status = (task.status ?? '').trim().toLowerCase()
     const match = names.find((n) => n.toLowerCase() === status)
-    groups[match ?? UNSORTED].push(t)
+    groups[match ?? UNSORTED].push(task)
   })
 
   // Completed (DONE) columns are ordered by completion date — most recently completed first — so the
@@ -62,7 +63,7 @@ export function TaskKanbanBoard({ tasks, statuses, onMove, onCardClick }) {
     e.preventDefault()
     setDragOverCol(null)
     const id = e.dataTransfer.getData('text/plain')
-    const card = tasks.find((t) => t.processTaskId === id)
+    const card = tasks.find((task) => task.processTaskId === id)
     // Allow moving a task to ANY status — including a completed task back to an open one.
     if (card && statusName && card.status !== statusName) onMove(card, statusName)
   }
@@ -76,7 +77,7 @@ export function TaskKanbanBoard({ tasks, statuses, onMove, onCardClick }) {
       done: s.isDone,
     })),
     ...(groups[UNSORTED].length
-      ? [{ key: UNSORTED, name: 'Unsorted', colour: null, droppable: false }]
+      ? [{ key: UNSORTED, name: t('Unsorted'), colour: null, droppable: false }]
       : []),
   ]
 
@@ -104,21 +105,21 @@ export function TaskKanbanBoard({ tasks, statuses, onMove, onCardClick }) {
               <h3 className="text-sm font-semibold">{col.name}</h3>
             </div>
             <span className="rounded-full bg-card px-2 py-0.5 text-xs text-muted-foreground">
-              {groups[col.key].length}
+              {localDigits(groups[col.key].length)}
             </span>
           </div>
           <div className="space-y-2">
-            {groups[col.key].map((t) => (
+            {groups[col.key].map((task) => (
               <TaskCard
-                key={t.processTaskId}
-                card={t}
+                key={task.processTaskId}
+                card={task}
                 onDragStart={handleDragStart}
                 onClick={onCardClick}
               />
             ))}
             {groups[col.key].length === 0 && (
               <p className="py-6 text-center text-xs text-muted-foreground">
-                {col.droppable ? 'Drop here' : 'Empty'}
+                {col.droppable ? t('Drop here') : t('Empty')}
               </p>
             )}
           </div>

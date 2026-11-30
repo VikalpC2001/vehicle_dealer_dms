@@ -10,18 +10,19 @@ import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { PROCESS_STATUSES } from '@/lib/processStatus'
 import { cn } from '@/lib/utils'
+import { getDateLocale, t } from '@/i18n'
 
 // Selectable lifecycle statuses (Open + the terminal statuses). Keys MUST match the backend.
-const STATUS_OPTIONS = [{ value: 'OPEN', label: 'Open', colour: '#f59e0b' }, ...PROCESS_STATUSES]
+const STATUS_OPTIONS = [{ value: 'OPEN', label: t('Open'), colour: '#f59e0b' }, ...PROCESS_STATUSES]
 
 // Exportable sections — keys MUST match the backend `EXPORT_SECTIONS` enum.
 const SECTIONS = [
-  { key: 'vehicle', label: 'Vehicle Details', hint: 'Reg no, make/model, chassis, engine', icon: Car },
-  { key: 'persons', label: 'Seller & Buyer', hint: 'Names, mobiles & addresses', icon: Users },
-  { key: 'deal', label: 'Deal & Reference', hint: 'Deal no, status, dates, refs', icon: Receipt },
-  { key: 'amount', label: 'Amount & Expense', hint: 'Purchase, sale, expenses, profit', icon: Wallet },
-  { key: 'documents', label: 'Documents Image', hint: 'Document scans (embedded)', icon: FileImage },
-  { key: 'vehicleImages', label: 'Vehicle Image', hint: 'Vehicle photos (embedded)', icon: Images },
+  { key: 'vehicle', label: t('Vehicle Details'), hint: t('Reg no, make/model, chassis, engine'), icon: Car },
+  { key: 'persons', label: t('Seller & Buyer'), hint: t('Names, mobiles & addresses'), icon: Users },
+  { key: 'deal', label: t('Deal & Reference'), hint: t('Deal no, status, dates, refs'), icon: Receipt },
+  { key: 'amount', label: t('Amount & Expense'), hint: t('Purchase, sale, expenses, profit'), icon: Wallet },
+  { key: 'documents', label: t('Documents Image'), hint: t('Document scans (embedded)'), icon: FileImage },
+  { key: 'vehicleImages', label: t('Vehicle Image'), hint: t('Vehicle photos (embedded)'), icon: Images },
 ]
 
 const selectionOf = (value) => Object.fromEntries(SECTIONS.map((s) => [s.key, value]))
@@ -44,7 +45,7 @@ async function readExportError(err) {
   if (blob instanceof Blob) {
     try {
       const parsed = JSON.parse(await blob.text())
-      if (parsed?.message) return parsed.message
+      if (parsed?.message) return t(parsed.message)
     } catch {
       // not JSON — fall through to the generic message
     }
@@ -84,7 +85,7 @@ export default function ExportProcessDetails() {
 
   const handleExport = async (format) => {
     if (noneSelected) {
-      toast({ title: 'Select at least one section to export', variant: 'destructive' })
+      toast({ title: t('Select at least one section to export'), variant: 'destructive' })
       return
     }
     setBusy(format)
@@ -99,12 +100,12 @@ export default function ExportProcessDetails() {
       })
       triggerDownload(blob, filename)
       toast({
-        title: `Exported ${count} process${count === 1 ? '' : 'es'}`,
-        description: truncated ? 'Some rows/images were capped — narrow the date range for the rest.' : undefined,
+        title: count === 1 ? t('Exported {count} process', { count }) : t('Exported {count} processes', { count }),
+        description: truncated ? t('Some rows/images were capped — narrow the date range for the rest.') : undefined,
         variant: 'success',
       })
     } catch (err) {
-      toast({ title: 'Export failed', description: await readExportError(err), variant: 'destructive' })
+      toast({ title: t('Export failed'), description: await readExportError(err), variant: 'destructive' })
     } finally {
       setBusy(null)
     }
@@ -113,26 +114,32 @@ export default function ExportProcessDetails() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-3xl font-bold">Export Process Details</h1>
+        <h1 className="text-3xl font-bold">{t('Export Process Details')}</h1>
         <p className="mt-1 text-muted-foreground">
-          Choose a date range and the details to include, then download as Excel or PDF.
+          {t('Choose a date range and the details to include, then download as Excel or PDF.')}
         </p>
       </motion.div>
 
       {/* Date range: a single-line bar with a Sold Date filter toggle */}
       <Card>
         <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-          <span className="text-sm font-semibold">Date range</span>
+          <span className="text-sm font-semibold">{t('Date range')}</span>
           <DateRangePicker onChange={setRange} />
           <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <Checkbox checked={bySoldDate} onCheckedChange={(v) => setBySoldDate(Boolean(v))} aria-label="Filter by sold date" />
-            Sold Date
+            <Checkbox checked={bySoldDate} onCheckedChange={(v) => setBySoldDate(Boolean(v))} aria-label={t('Filter by sold date')} />
+            {t('Sold Date')}
           </label>
           <span className="ml-auto text-xs text-muted-foreground">
             {range
-              ? `${range.from.toLocaleDateString('en-IN')} – ${range.to.toLocaleDateString('en-IN')}`
-              : 'Defaults to the current month'}
-            {bySoldDate ? ' · by sold date' : ''}
+              ? bySoldDate
+                ? t('{from} – {to} · by sold date', {
+                    from: range.from.toLocaleDateString(getDateLocale()),
+                    to: range.to.toLocaleDateString(getDateLocale()),
+                  })
+                : `${range.from.toLocaleDateString(getDateLocale())} – ${range.to.toLocaleDateString(getDateLocale())}`
+              : bySoldDate
+                ? t('Defaults to the current month · by sold date')
+                : t('Defaults to the current month')}
           </span>
         </CardContent>
       </Card>
@@ -140,7 +147,7 @@ export default function ExportProcessDetails() {
       {/* Status filter: multi-select pills, default all */}
       <Card>
         <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-          <span className="text-sm font-semibold">Status</span>
+          <span className="text-sm font-semibold">{t('Status')}</span>
           <div className="flex flex-wrap gap-2">
             {STATUS_OPTIONS.map((s) => {
               const on = Boolean(statusSel[s.value])
@@ -163,7 +170,7 @@ export default function ExportProcessDetails() {
             })}
           </div>
           <span className="ml-auto text-xs text-muted-foreground">
-            {noStatuses || allStatuses ? 'All statuses — select to filter' : `${selectedStatuses.length} selected`}
+            {noStatuses || allStatuses ? t('All statuses — select to filter') : t('{count} selected', { count: selectedStatuses.length })}
           </span>
         </CardContent>
       </Card>
@@ -172,14 +179,14 @@ export default function ExportProcessDetails() {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold">Details to include</h2>
+            <h2 className="text-base font-semibold">{t('Details to include')}</h2>
             <p className="text-xs text-muted-foreground">
-              {noneSelected ? 'Nothing selected yet.' : `${selectedKeys.length} of ${SECTIONS.length} selected`}
+              {noneSelected ? t('Nothing selected yet.') : t('{count} of {total} selected', { count: selectedKeys.length, total: SECTIONS.length })}
             </p>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all sections" />
-            Select all
+            <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label={t('Select all sections')} />
+            {t('Select all')}
           </label>
         </div>
 
@@ -232,9 +239,9 @@ export default function ExportProcessDetails() {
           className="border-0 hover:opacity-90 disabled:opacity-50"
         >
           {busy === 'excel' ? (
-            <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Preparing Excel…</>
+            <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> {t('Preparing Excel…')}</>
           ) : (
-            <><FileSpreadsheet className="mr-2 h-5 w-5" /> Export Excel</>
+            <><FileSpreadsheet className="mr-2 h-5 w-5" /> {t('Export Excel')}</>
           )}
         </Button>
         <Button
@@ -246,9 +253,9 @@ export default function ExportProcessDetails() {
           className="border-0 hover:opacity-90 disabled:opacity-50"
         >
           {busy === 'pdf' ? (
-            <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Preparing PDF…</>
+            <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> {t('Preparing PDF…')}</>
           ) : (
-            <><FileText className="mr-2 h-5 w-5" /> Export PDF</>
+            <><FileText className="mr-2 h-5 w-5" /> {t('Export PDF')}</>
           )}
         </Button>
       </div>

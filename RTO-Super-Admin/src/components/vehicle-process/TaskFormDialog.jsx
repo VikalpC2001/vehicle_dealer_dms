@@ -26,6 +26,7 @@ import { ProcessSearchSelect } from './ProcessSearchSelect'
 import { dealerTaskStatusService } from '@/services/dealerTaskStatusService'
 import { taskTemplateService } from '@/services/taskTemplateService'
 import { parseValidationErrors } from '@/lib/authErrors'
+import { t } from '@/i18n'
 
 /** Standard task statuses offered in the UI (the backend stores a free string). */
 export const TASK_STATUSES = ['To-Do', 'In Progress', 'Done']
@@ -33,8 +34,8 @@ export const TASK_STATUSES = ['To-Do', 'In Progress', 'Done']
 const UNASSIGNED = '__unassigned__'
 
 export const taskSchema = z.object({
-  taskName: z.string().min(1, 'Task name is required').max(512),
-  taskDate: z.string().min(1, 'Date is required'),
+  taskName: z.string().min(1, t('Task name is required')).max(512),
+  taskDate: z.string().min(1, t('Date is required')),
   assignUserId: z.string().optional().or(z.literal('')),
   status: z.string().min(1),
   // Only used in "picker" mode (creating a task from the board / vehicle list, where the process
@@ -82,7 +83,7 @@ export function TaskFormDialog({
   vehiclePicker = false,
   onSubmit,
   loading,
-  submitLabel = 'Save',
+  submitLabel = t('Save'),
 }) {
   const {
     register,
@@ -139,7 +140,7 @@ export function TaskFormDialog({
 
   const handleFormSubmit = async (values) => {
     if (showVehiclePicker && !values.processId) {
-      setError('processId', { message: 'Select a vehicle' })
+      setError('processId', { message: t('Select a vehicle') })
       return
     }
     // Strip the internal picker field; only include processId when the picker is in use.
@@ -159,12 +160,12 @@ export function TaskFormDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>e.g. "Make insurance", "Make PUC".</DialogDescription>
+          <DialogDescription>{t('e.g. "Make insurance", "Make PUC".')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
           {showVehiclePicker && (
             <div className="space-y-2">
-              <Label htmlFor="processId">Vehicle</Label>
+              <Label htmlFor="processId">{t('Vehicle')}</Label>
               <ProcessSearchSelect
                 id="processId"
                 value={processId || ''}
@@ -176,28 +177,28 @@ export function TaskFormDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="taskName">Task</Label>
+            <Label htmlFor="taskName">{t('Task')}</Label>
             <TaskNameAutocomplete
               id="taskName"
               value={taskName}
               onChange={(v) => setValue('taskName', v, { shouldValidate: true })}
-              suggestions={templates.map((t) => t.templateName).filter(Boolean)}
-              placeholder="Type a task — e.g. Make PUC"
+              suggestions={templates.map((tpl) => tpl.templateName).filter(Boolean)}
+              placeholder={t('Type a task — e.g. Make PUC')}
             />
             {errors.taskName && <p className="text-sm text-destructive">{errors.taskName.message}</p>}
             {templates.length > 0 && (
-              <p className="text-xs text-muted-foreground">Start typing to pick a saved job, or enter a custom task.</p>
+              <p className="text-xs text-muted-foreground">{t('Start typing to pick a saved job, or enter a custom task.')}</p>
             )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="taskDate">Due date</Label>
+              <Label htmlFor="taskDate">{t('Due date')}</Label>
               <Input id="taskDate" type="date" {...register('taskDate')} />
               {errors.taskDate && <p className="text-sm text-destructive">{errors.taskDate.message}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
+              <Label htmlFor="status">{t('Status')}</Label>
               <Select value={status} onValueChange={(v) => setValue('status', v)}>
                 <SelectTrigger id="status">
                   <SelectValue />
@@ -212,16 +213,16 @@ export function TaskFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="assignUserId">Assign to</Label>
+            <Label htmlFor="assignUserId">{t('Assign to')}</Label>
             <Select
               value={assignUserId || UNASSIGNED}
               onValueChange={(v) => setValue('assignUserId', v === UNASSIGNED ? '' : v)}
             >
               <SelectTrigger id="assignUserId">
-                <SelectValue placeholder="Unassigned" />
+                <SelectValue placeholder={t('Unassigned')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                <SelectItem value={UNASSIGNED}>{t('Unassigned')}</SelectItem>
                 {users.map((u) => (
                   <SelectItem key={u.userId} value={u.userId}>
                     {u.userName} ({u.emailId})
@@ -232,7 +233,7 @@ export function TaskFormDialog({
           </div>
 
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : submitLabel}
+            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving...')}</> : submitLabel}
           </Button>
         </form>
       </DialogContent>

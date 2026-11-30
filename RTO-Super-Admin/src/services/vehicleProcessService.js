@@ -195,6 +195,17 @@ export const vehicleProcessService = {
   },
 
   /**
+   * PUT /vehicle-processes/:id/references — set or remove who referred the seller / the buyer.
+   * `body` = { sellerReferenceId?, buyerReferenceId? } (omit = keep, null = remove). Returns
+   * `{ seller, buyer }` (each `{ referenceId, referenceName, referenceNumber, … }` or null).
+   */
+  async setReferences(processId, body, dealerId) {
+    const payload = dealerId ? { ...body, dealerId } : body
+    const { data } = await api.put(`/vehicle-processes/${processId}/references`, payload, dealerId ? { params: { dealerId } } : undefined)
+    return unwrap(data)
+  },
+
+  /**
    * PATCH /vehicle-processes/:id/status — set the fixed lifecycle status ('SOLD'|'COMPLETE'|'SCRAP')
    * or `null` to reopen. Reopening is rejected (409) if another open process exists for the vehicle.
    */

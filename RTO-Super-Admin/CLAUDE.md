@@ -63,6 +63,10 @@ The canonical example is [`src/pages/Dealers.jsx`](src/pages/Dealers.jsx) + [`sr
 - `react-hook-form` + `zodResolver`. **Co-locate and export** the Zod `schema` and `defaultValues` from the form component (`components/forms/<X>Form.jsx`), as `DealerForm.jsx` does.
 - Surface server-side field errors with `parseValidationErrors(err)` (from `@/lib/authErrors`) → `setError(field, { message })`. Generic errors via `getErrorMessage(err)`.
 
+## Language (English / Gujarati)
+
+The whole app runs in English (default) or Gujarati, picked in the top bar or on the login pages (saved in this browser; the page reloads). **Every new piece of visible text goes through `t()` from `@/i18n`** (also placeholders, aria-labels, toasts, Zod messages, column/option labels) and gets a Gujarati entry in `src/i18n/gu/<area>.js`. Shown numbers and dates use the localized formatters (`formatDate`, `formatMoney`, `localDigits`); identifiers (vehicle/mobile numbers) and input values keep 0–9. Rules, glossary and `tc()` for words with two meanings: [`src/i18n/README.md`](src/i18n/README.md). Check with `npm run i18n:check -- --untranslated <files>`.
+
 ## Styling & design system
 
 - **Use shadcn primitives** from `components/ui/`. Build variants with **CVA** + `cn()` (`@/lib/utils`).

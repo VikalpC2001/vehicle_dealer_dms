@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SearchableSelect } from '@/components/common/SearchableSelect'
 import { useDebounce } from '@/hooks/useDebounce'
+import { t } from '@/i18n'
 import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessService'
 
 /**
@@ -16,7 +17,7 @@ import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessSe
  * @param {string} [props.placeholder]
  * @param {string} [props.id]
  */
-export function ProcessSearchSelect({ value, onChange, dealerId, placeholder = 'Search vehicle number…', id }) {
+export function ProcessSearchSelect({ value, onChange, dealerId, placeholder = t('Search vehicle number…'), id }) {
   const [search, setSearch] = useState('')
   const debounced = useDebounce(search.trim(), 300)
 
@@ -45,7 +46,7 @@ export function ProcessSearchSelect({ value, onChange, dealerId, placeholder = '
       onSearch={setSearch}
       loading={pending}
       placeholder={placeholder}
-      emptyText="No vehicles found"
+      emptyText={t('No vehicles found')}
     />
   )
 }

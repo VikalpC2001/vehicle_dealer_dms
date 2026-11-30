@@ -8,6 +8,7 @@ import { VehicleProcessWizard } from '@/components/vehicle-process/VehicleProces
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /**
  * Agent create-process flow for a managed dealer. Reuses the dealer `VehicleProcessWizard`, but
@@ -19,7 +20,7 @@ export default function AgentCreateVehicleProcess() {
   const { state } = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const dealerName = state?.dealerName ?? 'Dealer'
+  const dealerName = state?.dealerName ?? t('Dealer')
   const backTo = `/agent/dealers/${dealerId}/vehicles`
 
   const createMutation = useMutation({
@@ -28,22 +29,22 @@ export default function AgentCreateVehicleProcess() {
       queryClient.invalidateQueries({ queryKey: ['vehicle-processes', 'agent', dealerId] })
       // The new process is also an "Own" card on the agent Task Board — refresh that list too.
       queryClient.invalidateQueries({ queryKey: ['agent-board-processes'] })
-      toast({ title: 'Process created', description: 'The vehicle process has been created.', variant: 'success' })
+      toast({ title: t('Process created'), description: t('The vehicle process has been created.'), variant: 'success' })
       navigate(backTo, { state: { dealerName } })
     },
     onError: (err) =>
-      toast({ title: 'Could not create process', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not create process'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   return (
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <Button variant="ghost" size="sm" className="mb-2 -ml-2" onClick={() => navigate(backTo, { state: { dealerName } })}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to {dealerName} vehicles
+          <ArrowLeft className="mr-2 h-4 w-4" /> {t('Back to {name} vehicles', { name: dealerName })}
         </Button>
-        <h1 className="text-3xl font-bold">New Vehicle Process — {dealerName}</h1>
+        <h1 className="text-3xl font-bold">{t('New Vehicle Process — {name}', { name: dealerName })}</h1>
         <p className="text-muted-foreground mt-1">
-          Upload the documents, verify the auto-filled details, and create the process for this dealer.
+          {t('Upload the documents, verify the auto-filled details, and create the process for this dealer.')}
         </p>
       </motion.div>
 

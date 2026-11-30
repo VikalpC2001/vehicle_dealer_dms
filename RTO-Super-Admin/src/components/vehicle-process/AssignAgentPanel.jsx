@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/common/MoneyInput'
 import { Label } from '@/components/ui/label'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -20,6 +21,7 @@ import { dealerAgentService } from '@/services/dealerAgentService'
 import { rtoServiceService } from '@/services/rtoServiceService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t, localDigits, getDateLocale } from '@/i18n'
 
 const EMPTY = { agentId: '', serviceIds: [], note: '', cost: '', costDate: '', costNote: '' }
 const MAX_AMOUNT = 999999999999.99
@@ -30,7 +32,7 @@ const inr = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
-const formatMoney = (n) => inr.format(Number(n ?? 0))
+const formatMoney = (n) => localDigits(inr.format(Number(n ?? 0)))
 
 /** ISO string → the value a `datetime-local` input expects (local YYYY-MM-DDTHH:mm). */
 function toLocalInput(iso) {
@@ -40,7 +42,7 @@ function toLocalInput(iso) {
   const pad = (x) => String(x).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
-const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-IN') : '')
+const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString(getDateLocale()) : '')
 const isValidAmount = (s) =>
   /^\d+(\.\d{1,2})?$/.test(String(s).trim()) && Number(s) > 0 && Number(s) <= MAX_AMOUNT
 
@@ -102,36 +104,38 @@ export function AssignAgentPanel({ processId }) {
       const createdCount = result?.created?.length ?? 0
       const skippedCount = result?.skippedServiceIds?.length ?? 0
       toast({
-        title: 'Assigned to agent',
+        title: t('Assigned to agent'),
         description:
-          `${createdCount} service${createdCount === 1 ? '' : 's'} assigned` +
-          (skippedCount ? ` · ${skippedCount} already assigned` : ''),
+          (createdCount === 1
+            ? t('{count} service assigned', { count: createdCount })
+            : t('{count} services assigned', { count: createdCount })) +
+          (skippedCount ? ` · ${t('{count} already assigned', { count: skippedCount })}` : ''),
         variant: 'success',
       })
       setOpen(false)
       setForm(EMPTY)
     },
-    onError: (err) => toast({ title: 'Could not assign', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not assign'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const cancelMutation = useMutation({
     mutationFn: (assignmentId) => processAssignmentService.remove(assignmentId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Assignment cancelled', variant: 'success' })
+      toast({ title: t('Assignment cancelled'), variant: 'success' })
       setCancelTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not cancel', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not cancel'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const costMutation = useMutation({
     mutationFn: (payload) => processAssignmentService.updateCost(costTarget.assignmentId, payload),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Cost updated', variant: 'success' })
+      toast({ title: t('Cost updated'), variant: 'success' })
       setCostTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not update cost', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not update cost'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const openCost = (assignment) => {
@@ -169,17 +173,17 @@ export function AssignAgentPanel({ processId }) {
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
           <UserCheck className="h-4 w-4 text-muted-foreground" />
-          Assign to Agent
+          {t('Assign to Agent')}
         </CardTitle>
         <Button size="sm" onClick={() => { setForm(EMPTY); setOpen(true) }}>
-          Assign
+          {t('Assign')}
         </Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : assignments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Not assigned to any agent yet.</p>
+          <p className="text-sm text-muted-foreground">{t('Not assigned to any agent yet.')}</p>
         ) : (
           <div className="divide-y divide-border">
             {assignments.map((assignment) => (
@@ -210,8 +214,8 @@ export function AssignAgentPanel({ processId }) {
                     variant="ghost"
                     size="icon"
                     onClick={() => openCost(assignment)}
-                    aria-label={assignment.cost ? 'Edit agent cost' : 'Add agent cost'}
-                    title={assignment.cost ? 'Edit cost' : 'Add cost'}
+                    aria-label={assignment.cost ? t('Edit agent cost') : t('Add agent cost')}
+                    title={assignment.cost ? t('Edit cost') : t('Add cost')}
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
@@ -219,7 +223,7 @@ export function AssignAgentPanel({ processId }) {
                     variant="ghost"
                     size="icon"
                     onClick={() => setCancelTarget(assignment)}
-                    aria-label="Cancel assignment"
+                    aria-label={t('Cancel assignment')}
                   >
                     <X className="h-4 w-4 text-destructive" />
                   </Button>
@@ -234,8 +238,8 @@ export function AssignAgentPanel({ processId }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Assign to Agent</DialogTitle>
-            <DialogDescription>Pick a granted agent and one or more RTO services to assign for this process.</DialogDescription>
+            <DialogTitle>{t('Assign to Agent')}</DialogTitle>
+            <DialogDescription>{t('Pick a granted agent and one or more RTO services to assign for this process.')}</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -245,10 +249,10 @@ export function AssignAgentPanel({ processId }) {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <Label>Agent</Label>
+              <Label>{t('Agent')}</Label>
               <Select value={form.agentId ?? ''} onValueChange={(v) => setForm((f) => ({ ...f, agentId: v }))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select an agent" />
+                  <SelectValue placeholder={t('Select an agent')} />
                 </SelectTrigger>
                 <SelectContent>
                   {agents.map((item) => (
@@ -260,14 +264,14 @@ export function AssignAgentPanel({ processId }) {
                 </SelectContent>
               </Select>
               {agents.length === 0 && (
-                <p className="text-xs text-muted-foreground">No granted agents. Add one from the My Agents page first.</p>
+                <p className="text-xs text-muted-foreground">{t('No granted agents. Add one from the My Agents page first.')}</p>
               )}
             </div>
             <div className="space-y-2">
-              <Label>RTO Services</Label>
+              <Label>{t('RTO Services')}</Label>
               <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-border p-2">
                 {services.length === 0 ? (
-                  <p className="px-2 py-1.5 text-sm text-muted-foreground">No RTO services available.</p>
+                  <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('No RTO services available.')}</p>
                 ) : (
                   services.map((service) => {
                     const checked = form.serviceIds.includes(service.serviceId)
@@ -297,33 +301,30 @@ export function AssignAgentPanel({ processId }) {
                 )}
               </div>
               {form.serviceIds.length > 0 && (
-                <p className="text-xs text-muted-foreground">{form.serviceIds.length} selected</p>
+                <p className="text-xs text-muted-foreground">{t('{count} selected', { count: form.serviceIds.length })}</p>
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="assignNote">Note (optional)</Label>
+              <Label htmlFor="assignNote">{t('Note (optional)')}</Label>
               <Input
                 id="assignNote"
                 value={form.note}
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-                placeholder="Any instructions for the agent"
+                placeholder={t('Any instructions for the agent')}
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="assignCost">Amount per service (₹) (optional)</Label>
-                <Input
+                <Label htmlFor="assignCost">{t('Amount per service (₹) (optional)')}</Label>
+                <MoneyInput
                   id="assignCost"
-                  type="number"
-                  step="0.01"
-                  min="0"
                   placeholder="0.00"
                   value={form.cost}
                   onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="assignCostDate">Cost date (optional)</Label>
+                <Label htmlFor="assignCostDate">{t('Cost date (optional)')}</Label>
                 <Input
                   id="assignCostDate"
                   type="datetime-local"
@@ -333,24 +334,24 @@ export function AssignAgentPanel({ processId }) {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="assignCostNote">Cost note (optional)</Label>
+              <Label htmlFor="assignCostNote">{t('Cost note (optional)')}</Label>
               <Input
                 id="assignCostNote"
                 value={form.costNote}
                 onChange={(e) => setForm((f) => ({ ...f, costNote: e.target.value }))}
-                placeholder="e.g. Name-transfer fee"
+                placeholder={t('e.g. Name-transfer fee')}
               />
             </div>
             {assignCostInvalid ? (
-              <p className="text-xs text-destructive">Enter a valid amount (up to 2 decimals).</p>
+              <p className="text-xs text-destructive">{t('Enter a valid amount (up to 2 decimals).')}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">Applied to each selected service and recorded in the ledger as money you owe this agent.</p>
+              <p className="text-xs text-muted-foreground">{t('Applied to each selected service and recorded in the ledger as money you owe this agent.')}</p>
             )}
             <Button type="submit" className="w-full" disabled={!canSave || assignCostInvalid || createMutation.isPending}>
               {createMutation.isPending ? (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Assigning…</>
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Assigning…')}</>
               ) : (
-                'Assign'
+                t('Assign')
               )}
             </Button>
           </form>
@@ -361,28 +362,28 @@ export function AssignAgentPanel({ processId }) {
       <Dialog open={Boolean(costTarget)} onOpenChange={(o) => !o && setCostTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{costTarget?.cost ? 'Edit' : 'Add'} agent cost</DialogTitle>
+            <DialogTitle>{costTarget?.cost ? t('Edit agent cost') : t('Add agent cost')}</DialogTitle>
             <DialogDescription>
-              Money you owe {costTarget?.agent?.firmName || costTarget?.agent?.agentName || 'this agent'} for this job.
-              Changing the amount posts a correction to the ledger — history is preserved.
+              {costTarget?.agent?.firmName || costTarget?.agent?.agentName
+                ? t('Money you owe {name} for this job. Changing the amount posts a correction to the ledger — history is preserved.', {
+                    name: costTarget.agent.firmName || costTarget.agent.agentName,
+                  })
+                : t('Money you owe this agent for this job. Changing the amount posts a correction to the ledger — history is preserved.')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="editCost">Amount (₹)</Label>
-                <Input
+                <Label htmlFor="editCost">{t('Amount (₹)')}</Label>
+                <MoneyInput
                   id="editCost"
-                  type="number"
-                  step="0.01"
-                  min="0"
                   placeholder="0.00"
                   value={costForm.cost}
                   onChange={(e) => setCostForm((f) => ({ ...f, cost: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="editCostDate">Date</Label>
+                <Label htmlFor="editCostDate">{t('Date')}</Label>
                 <Input
                   id="editCostDate"
                   type="datetime-local"
@@ -392,30 +393,30 @@ export function AssignAgentPanel({ processId }) {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="editCostNote">Note</Label>
+              <Label htmlFor="editCostNote">{t('Note')}</Label>
               <Input
                 id="editCostNote"
                 value={costForm.costNote}
                 onChange={(e) => setCostForm((f) => ({ ...f, costNote: e.target.value }))}
-                placeholder="e.g. Name-transfer fee"
+                placeholder={t('e.g. Name-transfer fee')}
               />
             </div>
-            {editCostInvalid && <p className="text-xs text-destructive">Enter a valid amount (up to 2 decimals).</p>}
+            {editCostInvalid && <p className="text-xs text-destructive">{t('Enter a valid amount (up to 2 decimals).')}</p>}
             {costForm.cost === '' && (
-              <p className="text-xs text-muted-foreground">Leave the amount empty and save to remove the cost.</p>
+              <p className="text-xs text-muted-foreground">{t('Leave the amount empty and save to remove the cost.')}</p>
             )}
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setCostTarget(null)} disabled={costMutation.isPending}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button onClick={saveCost} disabled={editCostInvalid || costMutation.isPending}>
               {costMutation.isPending ? (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</>
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</>
               ) : costForm.cost === '' ? (
-                'Remove cost'
+                t('Remove cost')
               ) : (
-                'Save cost'
+                t('Save cost')
               )}
             </Button>
           </DialogFooter>
@@ -425,9 +426,15 @@ export function AssignAgentPanel({ processId }) {
       <ConfirmModal
         open={Boolean(cancelTarget)}
         onOpenChange={() => setCancelTarget(null)}
-        title="Cancel assignment"
-        description={`Cancel the assignment to ${cancelTarget?.agent?.firmName || cancelTarget?.agent?.agentName || 'this agent'}? It will be kept for history.`}
-        confirmLabel="Cancel assignment"
+        title={t('Cancel assignment')}
+        description={
+          cancelTarget?.agent?.firmName || cancelTarget?.agent?.agentName
+            ? t('Cancel the assignment to {name}? It will be kept for history.', {
+                name: cancelTarget.agent.firmName || cancelTarget.agent.agentName,
+              })
+            : t('Cancel the assignment to this agent? It will be kept for history.')
+        }
+        confirmLabel={t('Cancel assignment')}
         variant="destructive"
         onConfirm={() => cancelMutation.mutate(cancelTarget?.assignmentId)}
         loading={cancelMutation.isPending}

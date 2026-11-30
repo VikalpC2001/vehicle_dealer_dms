@@ -1,4 +1,6 @@
-export const APP_NAME = import.meta.env.VITE_APP_NAME || 'RTO Super Admin'
+import { t } from '@/i18n'
+
+export const APP_NAME = import.meta.env.VITE_APP_NAME || 'E Dealer Book'
 
 export const OTP_PURPOSE = {
   PASSWORD_RESET: 'PASSWORD_RESET',
@@ -67,45 +69,49 @@ export const SUBSCRIPTION_STATUS = {
 }
 
 export const NAV_ITEMS = [
-  { label: 'Dashboard', path: '/dashboard', icon: 'LayoutDashboard' },
-  { label: 'Requests', path: '/requests', icon: 'Inbox' },
-  { label: 'Dealers', path: '/dealers', icon: 'Store' },
-  { label: 'Agents', path: '/agents', icon: 'UserCog' },
-  { label: 'RTO Services', path: '/rto-services', icon: 'ClipboardList' },
-  { label: 'Document Categories', path: '/document-categories', icon: 'FileStack' },
-  { label: 'State & City', path: '/state-city', icon: 'MapPin' },
-  { label: 'Users', path: '/users', icon: 'Users' },
-  { label: 'Subscriptions', path: '/subscriptions', icon: 'CreditCard' },
-  { label: 'Notifications', path: '/notifications', icon: 'Bell' },
-  { label: 'Activity Logs', path: '/activity', icon: 'Activity' },
-  { label: 'Settings', path: '/settings', icon: 'Settings' },
+  { label: t('Dashboard'), path: '/dashboard', icon: 'LayoutDashboard' },
+  { label: t('Requests'), path: '/requests', icon: 'Inbox' },
+  { label: t('Dealers'), path: '/dealers', icon: 'Store' },
+  { label: t('Agents'), path: '/agents', icon: 'UserCog' },
+  { label: t('RTO Services'), path: '/rto-services', icon: 'ClipboardList' },
+  { label: t('Document Categories'), path: '/document-categories', icon: 'FileStack' },
+  { label: t('State & City'), path: '/state-city', icon: 'MapPin' },
+  { label: t('Users'), path: '/users', icon: 'Users' },
+  { label: t('Subscriptions'), path: '/subscriptions', icon: 'CreditCard' },
+  { label: t('Notifications'), path: '/notifications', icon: 'Bell' },
+  { label: t('Activity Logs'), path: '/activity', icon: 'Activity' },
+  { label: t('Settings'), path: '/settings', icon: 'Settings' },
 ]
 
 export const NAV_ITEMS_DEALER = [
-  { label: 'Dashboard', path: '/dealer/dashboard', icon: 'LayoutDashboard' },
-  { label: 'Vehicle Processes', path: '/dealer/processes', icon: 'Car' },
+  { label: t('Dashboard'), path: '/dealer/dashboard', icon: 'LayoutDashboard' },
+  { label: t('Vehicle Processes'), path: '/dealer/processes', icon: 'Car' },
   // Task History has no sidebar item of its own: it is opened from a button on the Task Board, so
   // the board's item also shows as the current one while that page is open (`alsoActiveOn`).
-  { label: 'Task Board', path: '/dealer/board', icon: 'LayoutGrid', alsoActiveOn: ['/dealer/tasks/history'] },
-  { label: 'Agents', path: '/dealer/agents', icon: 'UserCog', capability: 'agents.manage' },
-  { label: 'Ledger', path: '/dealer/ledger', icon: 'BookOpen', capability: 'ledger.view' },
-  { label: 'Export', path: '/dealer/export', icon: 'FileDown' },
-  { label: 'Vehicle History', path: '/dealer/vehicle-history', icon: 'History' },
+  { label: t('Task Board'), path: '/dealer/board', icon: 'LayoutGrid', alsoActiveOn: ['/dealer/tasks/history'] },
+  { label: t('Agents'), path: '/dealer/agents', icon: 'UserCog', capability: 'agents.manage' },
+  { label: t('Ledger'), path: '/dealer/ledger', icon: 'BookOpen', capability: 'ledger.view' },
+  // Money per vehicle (paid to sellers, received from buyers / banks) and the finance banks. The bank
+  // detail page (/dealer/banks/:bankId) keeps "Banks" highlighted (NavLink matches sub-paths).
+  { label: t('Payments'), path: '/dealer/payments', icon: 'Wallet', capability: 'payments.view' },
+  { label: t('Banks'), path: '/dealer/banks', icon: 'Landmark', capability: 'payments.view' },
+  { label: t('Export'), path: '/dealer/export', icon: 'FileDown' },
+  { label: t('Vehicle History'), path: '/dealer/vehicle-history', icon: 'History' },
   // Mirrors the "Vehicle Processes" item (no `capability`) so the Bin shows for exactly the same
   // dealer users who see the processes list — keeping the capability-gated Sidebar consistent.
-  { label: 'Bin', path: '/dealer/bin', icon: 'Trash2' },
-  { label: 'Roles & Permissions', path: '/dealer/roles', icon: 'ShieldCheck', capability: 'roles.manage' },
-  { label: 'Settings', path: '/dealer/settings', icon: 'Settings' },
+  { label: t('Bin'), path: '/dealer/bin', icon: 'Trash2' },
+  { label: t('Roles & Permissions'), path: '/dealer/roles', icon: 'ShieldCheck', capability: 'roles.manage' },
+  { label: t('Settings'), path: '/dealer/settings', icon: 'Settings' },
 ]
 
 export const NAV_ITEMS_AGENT = [
-  { label: 'Dashboard', path: '/agent/dashboard', icon: 'LayoutDashboard' },
-  { label: 'Task Board', path: '/agent/board', icon: 'LayoutGrid' },
-  { label: 'Assignments', path: '/agent/assignments', icon: 'ClipboardList' },
-  { label: 'Dealers', path: '/agent/dealers', icon: 'Store' },
-  { label: 'Bin', path: '/agent/bin', icon: 'Trash2' },
-  { label: 'Ledger', path: '/agent/ledger', icon: 'BookOpen' },
-  { label: 'Settings', path: '/agent/settings', icon: 'Settings' },
+  { label: t('Dashboard'), path: '/agent/dashboard', icon: 'LayoutDashboard' },
+  { label: t('Task Board'), path: '/agent/board', icon: 'LayoutGrid' },
+  { label: t('Assignments'), path: '/agent/assignments', icon: 'ClipboardList' },
+  { label: t('Dealers'), path: '/agent/dealers', icon: 'Store' },
+  { label: t('Bin'), path: '/agent/bin', icon: 'Trash2' },
+  { label: t('Ledger'), path: '/agent/ledger', icon: 'BookOpen' },
+  { label: t('Settings'), path: '/agent/settings', icon: 'Settings' },
 ]
 
 export const STATUS_COLORS = {

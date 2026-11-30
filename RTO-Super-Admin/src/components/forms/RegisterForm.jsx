@@ -11,32 +11,35 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { EmailOtpStep } from '@/components/forms/EmailOtpStep'
+import { MobileInput } from '@/components/common/MobileInput'
 import { useAuth } from '@/context/AuthContext'
 import { registrationService } from '@/services/registrationService'
 import { getErrorMessage, getErrorCode } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { cn, getPasswordStrength } from '@/lib/utils'
 import { homeForRole } from '@/lib/constants'
+import { mobileField } from '@/lib/inputMasks'
+import { t, tn } from '@/i18n'
 
 const registerSchema = z
   .object({
-    fullName: z.string().min(2, 'Name must be at least 2 characters'),
-    email: z.string().email('Please enter a valid email'),
-    mobile: z.string().min(7, 'Please enter a valid mobile number'),
-    companyName: z.string().min(2, 'Company / firm name is required'),
-    role: z.enum(['dealer', 'agent'], { required_error: 'Please select a role' }),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    fullName: z.string().min(2, t('Name must be at least {count} characters', { count: 2 })),
+    email: z.string().email(t('Please enter a valid email')),
+    mobile: mobileField,
+    companyName: z.string().min(2, t('Company / firm name is required')),
+    role: z.enum(['dealer', 'agent'], { required_error: t('Please select a role') }),
+    password: z.string().min(8, t('Password must be at least {count} characters', { count: 8 })),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
+    message: t('Passwords do not match'),
     path: ['confirmPassword'],
   })
 
 /** The two account types, shown as selectable cards. */
 const ROLE_OPTIONS = [
-  { value: 'dealer', label: 'Dealer', hint: 'Buy and sell vehicles', icon: Store },
-  { value: 'agent', label: 'RTO Agent', hint: 'Handle RTO work', icon: UserCog },
+  { value: 'dealer', label: t('Dealer'), hint: t('Buy and sell vehicles'), icon: Store },
+  { value: 'agent', label: t('RTO Agent'), hint: t('Handle RTO work'), icon: UserCog },
 ]
 
 /** Marks a field invalid for assistive tech; the `Input` primitive turns that into a red border. */
@@ -80,11 +83,11 @@ export function RegisterForm() {
       })
       setEmail(data.email)
       setStep('otp')
-      toast({ title: 'Verify your email', description: 'We sent a 6-digit code to your email.', variant: 'success' })
+      toast({ title: t('Verify your email'), description: t('We sent a {count}-digit code to your email.', { count: 6 }), variant: 'success' })
     } catch (err) {
       // A verified account already uses this email → point them to sign-in.
       if (getErrorCode(err) === 4091) setAccountExists(true)
-      toast({ title: 'Registration failed', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Registration failed'), description: getErrorMessage(err), variant: 'destructive' })
     }
   }
 
@@ -93,8 +96,8 @@ export function RegisterForm() {
     const session = applySession(raw)
     const approved = session.user?.approvalStatus === 'APPROVED'
     toast({
-      title: 'Email verified',
-      description: approved ? 'Welcome aboard!' : 'Your account is now pending admin approval.',
+      title: t('Email verified'),
+      description: approved ? t('Welcome aboard!') : t('Your account is now pending admin approval.'),
       variant: 'success',
     })
     navigate(approved ? homeForRole(session.user?.role) : '/pending-approval', { replace: true })
@@ -112,14 +115,15 @@ export function RegisterForm() {
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
       <Card className="border-0 shadow-xl">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Create Account</CardTitle>
-          <CardDescription>Register as a Dealer or Agent — reviewed by our team before access.</CardDescription>
+          <CardTitle className="text-2xl">{t('Create Account')}</CardTitle>
+          <CardDescription>{t('Register as a Dealer or Agent — reviewed by our team before access.')}</CardDescription>
         </CardHeader>
         <CardContent>
           {accountExists && (
             <div className="mb-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
-              This email is already registered.{' '}
-              <Link to="/login" className="font-medium text-primary hover:underline">Sign in instead</Link>.
+              {tn('This email is already registered. {link}.', {
+                link: <Link to="/login" className="font-medium text-primary hover:underline">{t('Sign in instead')}</Link>,
+              })}
             </div>
           )}
           {/* noValidate: the browser's own email check would block the submit with its native bubble,
@@ -138,7 +142,7 @@ export function RegisterForm() {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <Label id="register-as-label">I want to register as</Label>
+              <Label id="register-as-label">{t('I want to register as')}</Label>
               <div role="radiogroup" aria-labelledby="register-as-label" className="grid grid-cols-2 gap-3">
                 {ROLE_OPTIONS.map((option) => {
                   const selected = role === option.value
@@ -182,34 +186,34 @@ export function RegisterForm() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Full Name</Label>
-                <Input placeholder="John Doe" autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={invalid(errors.fullName)} {...register('fullName')} />
+                <Label>{t('Full Name')}</Label>
+                <Input placeholder={t('John Doe')} autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={invalid(errors.fullName)} {...register('fullName')} />
                 {errors.fullName && <p className="text-sm text-destructive">{errors.fullName.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Company / Firm Name</Label>
-                <Input placeholder="Your Company" autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={invalid(errors.companyName)} {...register('companyName')} />
+                <Label>{t('Company / Firm Name')}</Label>
+                <Input placeholder={t('Your Company')} autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={invalid(errors.companyName)} {...register('companyName')} />
                 {errors.companyName && <p className="text-sm text-destructive">{errors.companyName.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Email</Label>
+                <Label>{t('Email')}</Label>
                 <Input type="email" placeholder="john@company.com" autoComplete="off" spellCheck={false} aria-invalid={invalid(errors.email)} {...register('email')} />
                 {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Mobile Number</Label>
-                <Input placeholder="+91 98765 43210" inputMode="tel" autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={invalid(errors.mobile)} {...register('mobile')} />
+                <Label>{t('Mobile Number')}</Label>
+                <MobileInput autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={invalid(errors.mobile)} {...register('mobile')} />
                 {errors.mobile && <p className="text-sm text-destructive">{errors.mobile.message}</p>}
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Password</Label>
+                <Label>{t('Password')}</Label>
                 <div className="relative">
                   <Input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Create password"
+                    placeholder={t('Create password')}
                     autoComplete="new-password"
                     autoCapitalize="none"
                     autoCorrect="off"
@@ -222,7 +226,7 @@ export function RegisterForm() {
                     type="button"
                     className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
                     onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('Hide password') : t('Show password')}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
                   </button>
@@ -231,18 +235,18 @@ export function RegisterForm() {
                   <div className="space-y-1">
                     <Progress value={strength.percent} className="h-1.5" indicatorClassName={strength.color} />
                     <p className="text-xs text-muted-foreground">
-                      Strength: <span className={`font-medium ${strength.textColor}`}>{strength.label}</span>
+                      {tn('Strength: {label}', { label: <span className={`font-medium ${strength.textColor}`}>{strength.label}</span> })}
                     </p>
                   </div>
                 )}
                 {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Confirm Password</Label>
+                <Label>{t('Confirm Password')}</Label>
                 <div className="relative">
                   <Input
                     type={showConfirmPassword ? 'text' : 'password'}
-                    placeholder="Confirm password"
+                    placeholder={t('Confirm password')}
                     autoComplete="new-password"
                     autoCapitalize="none"
                     autoCorrect="off"
@@ -255,7 +259,7 @@ export function RegisterForm() {
                     type="button"
                     className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    aria-label={showConfirmPassword ? t('Hide confirm password') : t('Show confirm password')}
                   >
                     {showConfirmPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
                   </button>
@@ -265,11 +269,13 @@ export function RegisterForm() {
             </div>
 
             <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-              {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting…</> : 'Create Account'}
+              {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Submitting…')}</> : t('Create Account')}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
-              Already have an account? <Link to="/login" className="text-primary font-medium hover:underline">Sign In</Link>
+              {tn('Already have an account? {link}', {
+                link: <Link to="/login" className="text-primary font-medium hover:underline">{t('Sign In')}</Link>,
+              })}
             </p>
           </form>
         </CardContent>

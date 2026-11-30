@@ -70,7 +70,7 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   EMAIL_FROM: z.string().min(1).default('noreply@edealer.local'),
   /** Product name shown in emails (header, footer, subjects). */
-  APP_NAME: z.string().trim().min(1).default('E-Dealer'),
+  APP_NAME: z.string().trim().min(1).default('E Dealer Book'),
   /** Public origin for absolute URLs (upload URLs, static file links). No trailing slash. */
   BASE_URL: z.string().url().default('http://localhost:4002'),
   /**

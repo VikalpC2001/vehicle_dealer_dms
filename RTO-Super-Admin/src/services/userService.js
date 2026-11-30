@@ -1,4 +1,5 @@
 import { mockUsers } from '@/data/mockData'
+import { t } from '@/i18n'
 
 const delay = (ms = 500) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -26,7 +27,7 @@ export const userService = {
   async getById(id) {
     await delay()
     const user = users.find((u) => u.id === id)
-    if (!user) throw new Error('User not found')
+    if (!user) throw new Error(t('User not found'))
     return user
   },
 

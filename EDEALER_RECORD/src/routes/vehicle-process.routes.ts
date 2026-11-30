@@ -17,6 +17,7 @@ import {
   setVehicleProcessStatusHandler,
   setVehicleProcessSoldDateHandler,
   setVehicleProcessTagsHandler,
+  setVehicleProcessReferencesHandler,
   deleteVehicleProcessHandler,
   restoreVehicleProcessHandler,
   permanentlyDeleteVehicleProcessHandler,
@@ -40,6 +41,7 @@ import {
   setVehicleProcessStatusSchema,
   setVehicleProcessSoldDateSchema,
   setVehicleProcessTagsSchema,
+  setVehicleProcessReferencesSchema,
 } from '../validations/vehicle-process.validation';
 import { exportProcessesHandler } from '../controllers/process-export.controller';
 import { exportProcessesSchema } from '../validations/process-export.validation';
@@ -76,7 +78,11 @@ router.get('/export', validate(exportProcessesSchema), asyncHandler(exportProces
 // Recycle bin: soft-deleted processes (auto-purged 7 days after deletion).
 router.get('/bin', validate(listBinProcessesSchema), asyncHandler(listBinProcessesHandler));
 // Agent-global recycle bin: the caller agent's binned processes across all placeholder dealers they own.
-router.get('/agent-bin', validate(listBinProcessesSchema), asyncHandler(listAgentBinProcessesHandler));
+router.get(
+  '/agent-bin',
+  validate(listBinProcessesSchema),
+  asyncHandler(listAgentBinProcessesHandler),
+);
 // Bulk (multi-select) bin actions — literal `/bin/*` paths, kept before `/:id` so they aren't captured.
 router.post(
   '/bin/restore',
@@ -93,7 +99,11 @@ router.get(
   validate(getVehicleProcessDetailsSchema),
   asyncHandler(getVehicleProcessDetailsHandler),
 );
-router.get('/:id', validate(getVehicleProcessByIdSchema), asyncHandler(getVehicleProcessByIdHandler));
+router.get(
+  '/:id',
+  validate(getVehicleProcessByIdSchema),
+  asyncHandler(getVehicleProcessByIdHandler),
+);
 router.patch(
   '/:id/agent-status',
   validate(updateVehicleProcessAgentStatusSchema),
@@ -133,9 +143,23 @@ router.put(
   validate(setVehicleProcessTagsSchema),
   asyncHandler(setVehicleProcessTagsHandler),
 );
-router.patch('/:id', validate(updateVehicleProcessSchema), asyncHandler(updateVehicleProcessHandler));
+// Set or remove who referred the seller / the buyer (after creation).
+router.put(
+  '/:id/references',
+  validate(setVehicleProcessReferencesSchema),
+  asyncHandler(setVehicleProcessReferencesHandler),
+);
+router.patch(
+  '/:id',
+  validate(updateVehicleProcessSchema),
+  asyncHandler(updateVehicleProcessHandler),
+);
 // Soft delete → recycle bin (kept 7 days). Restore, or permanently hard-delete, a binned process.
-router.delete('/:id', validate(getVehicleProcessByIdSchema), asyncHandler(deleteVehicleProcessHandler));
+router.delete(
+  '/:id',
+  validate(getVehicleProcessByIdSchema),
+  asyncHandler(deleteVehicleProcessHandler),
+);
 router.post(
   '/:id/restore',
   validate(getVehicleProcessByIdSchema),
@@ -170,4 +194,3 @@ router.delete(
 );
 
 export default router;
-

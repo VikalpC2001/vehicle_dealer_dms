@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { processAssignmentService } from '@/services/processAssignmentService'
+import { localDigits, t, tc } from '@/i18n'
 
 function StatTile({ icon: Icon, label, value, index }) {
   return (
@@ -22,7 +23,7 @@ function StatTile({ icon: Icon, label, value, index }) {
             <Icon className="h-6 w-6 text-white" />
           </div>
           <div>
-            <p className="text-2xl font-bold">{value}</p>
+            <p className="text-2xl font-bold">{localDigits(value)}</p>
             <p className="text-sm text-muted-foreground">{label}</p>
           </div>
         </CardContent>
@@ -32,11 +33,11 @@ function StatTile({ icon: Icon, label, value, index }) {
 }
 
 function dealerNameOf(row) {
-  return row?.process?.dealer?.firmName ?? 'Unknown'
+  return row?.process?.dealer?.firmName ?? t('Unknown')
 }
 
 function statusNameOf(row) {
-  return row?.agentStatus?.statusName ?? 'Unassigned'
+  return row?.agentStatus?.statusName ?? tc('agent status', 'Unassigned')
 }
 
 export default function AgentDashboard() {
@@ -73,9 +74,9 @@ export default function AgentDashboard() {
   }, [assignments])
 
   const stats = [
-    { icon: ClipboardList, label: 'Total Assignments', value: total },
-    { icon: ListChecks, label: 'Status Buckets', value: byStatus.length },
-    { icon: Building2, label: 'Source Dealers', value: byDealer.length },
+    { icon: ClipboardList, label: t('Total Assignments'), value: total },
+    { icon: ListChecks, label: t('Status Buckets'), value: byStatus.length },
+    { icon: Building2, label: t('Source Dealers'), value: byDealer.length },
   ]
 
   return (
@@ -86,11 +87,11 @@ export default function AgentDashboard() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Overview of the RTO work assigned to you</p>
+          <h1 className="text-3xl font-bold">{t('Dashboard')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Overview of the RTO work assigned to you')}</p>
         </div>
         <Button onClick={() => navigate('/agent/assignments')}>
-          View assignments <ArrowRight className="ml-2 h-4 w-4" />
+          {t('View assignments')} <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       </motion.div>
 
@@ -111,7 +112,7 @@ export default function AgentDashboard() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">By Status</CardTitle>
+            <CardTitle className="text-base">{t('By Status')}</CardTitle>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -122,7 +123,7 @@ export default function AgentDashboard() {
               </div>
             ) : byStatus.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                No assignments yet. Work assigned to you will appear here.
+                {t('No assignments yet. Work assigned to you will appear here.')}
               </p>
             ) : (
               <div className="divide-y divide-border">
@@ -137,7 +138,7 @@ export default function AgentDashboard() {
                       )}
                       {bucket.name}
                     </span>
-                    <Badge variant="secondary">{bucket.count}</Badge>
+                    <Badge variant="secondary">{localDigits(bucket.count)}</Badge>
                   </div>
                 ))}
               </div>
@@ -147,7 +148,7 @@ export default function AgentDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">By Source Dealer</CardTitle>
+            <CardTitle className="text-base">{t('By Source Dealer')}</CardTitle>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -158,14 +159,14 @@ export default function AgentDashboard() {
               </div>
             ) : byDealer.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                No source dealers yet.
+                {t('No source dealers yet.')}
               </p>
             ) : (
               <div className="divide-y divide-border">
                 {byDealer.map((dealer) => (
                   <div key={dealer.name} className="flex items-center justify-between py-3">
                     <span className="truncate text-sm font-medium">{dealer.name}</span>
-                    <Badge variant="secondary">{dealer.count}</Badge>
+                    <Badge variant="secondary">{localDigits(dealer.count)}</Badge>
                   </div>
                 ))}
               </div>

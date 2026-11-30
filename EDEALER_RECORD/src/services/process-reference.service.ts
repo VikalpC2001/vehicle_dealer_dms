@@ -1,6 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import type { ReferenceType } from '@prisma/client';
 import * as dealerReferenceRepository from '../repositories/dealer-reference.repository';
+import * as processReferenceRepository from '../repositories/process-reference.repository';
 import { AppError } from '../utils/app-error';
 
 /** Input for linking a dealer reference to a process at start time. */
@@ -47,3 +48,66 @@ export const assertDealerReferencesForProcessStart = async (
     }
   }
 };
+
+/** One reference on a process, as the API returns it. */
+export interface ProcessReferenceDto {
+  processReferenceId: string;
+  referenceId: string;
+  referenceName: string;
+  referenceNumber: string;
+  referenceType: ReferenceType;
+}
+
+/** Who referred the seller (`SELL`) and the buyer (`BUY`). */
+export interface ProcessReferencesDto {
+  seller: ProcessReferenceDto | null;
+  buyer: ProcessReferenceDto | null;
+}
+
+const toReferenceDto = (
+  row: processReferenceRepository.ProcessReferenceWithReference | undefined,
+): ProcessReferenceDto | null =>
+  row && row.referenceId && row.referenceType && row.reference
+    ? {
+        processReferenceId: row.processReferenceId,
+        referenceId: row.referenceId,
+        referenceName: row.reference.referenceName,
+        referenceNumber: row.reference.referenceNumber,
+        referenceType: row.referenceType,
+      }
+    : null;
+
+/**
+ * Sets or removes who referred the seller and the buyer of a process (`undefined` = keep, `null` =
+ * remove). Each reference must be one of the dealer's own.
+ *
+ * @param processId - Vehicle process UUID (already authorized by the caller).
+ * @param dealerId - The process's dealer.
+ * @param input - New seller / buyer reference ids.
+ * @throws AppError 4057 reference not found; 4035 another dealer's reference.
+ */
+export async function setProcessReferences(
+  processId: string,
+  dealerId: string,
+  input: { sellerReferenceId?: string | null; buyerReferenceId?: string | null },
+): Promise<ProcessReferencesDto> {
+  const toCheck: StartProcessReferenceInput[] = [];
+  if (input.sellerReferenceId)
+    toCheck.push({ referenceId: input.sellerReferenceId, referenceType: 'SELL' });
+  if (input.buyerReferenceId)
+    toCheck.push({ referenceId: input.buyerReferenceId, referenceType: 'BUY' });
+  await assertDealerReferencesForProcessStart(dealerId, toCheck);
+
+  const changes: Partial<Record<ReferenceType, string | null>> = {};
+  if (input.sellerReferenceId !== undefined) changes.SELL = input.sellerReferenceId;
+  if (input.buyerReferenceId !== undefined) changes.BUY = input.buyerReferenceId;
+  const rows = await processReferenceRepository.replaceProcessReferences(
+    processId,
+    dealerId,
+    changes,
+  );
+  return {
+    seller: toReferenceDto(rows.find((r) => r.referenceType === 'SELL')),
+    buyer: toReferenceDto(rows.find((r) => r.referenceType === 'BUY')),
+  };
+}

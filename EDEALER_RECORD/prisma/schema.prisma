@@ -26,6 +26,12 @@ enum PersonStatus {
   CANCELLED
 }
 
+/// Why a buyer stopped being the buyer: replaced by another buyer, or revoked (the vehicle reopened).
+enum PersonCancelKind {
+  CHANGED
+  REVOKED
+}
+
 enum ReferenceType {
   BUY
   SELL
@@ -100,6 +106,31 @@ enum VehicleProcessStatus {
   SOLD
   COMPLETE
   SCRAP
+}
+
+/// How a sale is paid: FULL = the buyer pays everything; PARTIAL = part now, the rest by a due date;
+/// FINANCE = the buyer pays a down payment and a bank/finance company pays the loan amount.
+enum SalePaymentMode {
+  FULL
+  PARTIAL
+  FINANCE
+}
+
+/// Who a process payment is with. SELLER = money the dealer pays out (the purchase); BUYER and BANK =
+/// money the dealer receives (the sale; BANK = the loan of a financed sale).
+enum PaymentParty {
+  SELLER
+  BUYER
+  BANK
+}
+
+/// How a payment was made (optional, informational).
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+  OTHER
 }
 
 // ---------------------------------------------------------------------------
@@ -200,36 +231,36 @@ model Passkey {
 // ---------------------------------------------------------------------------
 
 model Dealer {
-  dealerId          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  firmName          String   @map("firm_name") @db.VarChar(255)
-  dealerName        String   @map("dealer_name") @db.VarChar(255)
+  dealerId          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  firmName          String         @map("firm_name") @db.VarChar(255)
+  dealerName        String         @map("dealer_name") @db.VarChar(255)
   // Contact/address are nullable so name-only PLACEHOLDER dealers (agent-created) can exist.
   // @unique is kept: Postgres permits multiple NULLs, so real dealers stay DB-unique.
-  address           String?  @db.Text
-  city              String?  @db.VarChar(100)
-  state             String?  @db.VarChar(100)
-  pincode           String?  @db.VarChar(10)
-  mobileNo          String?  @unique @map("mobile_no") @db.VarChar(20)
-  emailId           String?  @unique @map("email_id") @db.VarChar(255)
-  displayName       String   @map("display_name") @db.VarChar(255)
-  whatsappNo        String?  @unique @map("whatsapp_no") @db.VarChar(20)
-  isSubscribe       Boolean  @default(false) @map("is_subscribe")
+  address           String?        @db.Text
+  city              String?        @db.VarChar(100)
+  state             String?        @db.VarChar(100)
+  pincode           String?        @db.VarChar(10)
+  mobileNo          String?        @unique @map("mobile_no") @db.VarChar(20)
+  emailId           String?        @unique @map("email_id") @db.VarChar(255)
+  displayName       String         @map("display_name") @db.VarChar(255)
+  whatsappNo        String?        @unique @map("whatsapp_no") @db.VarChar(20)
+  isSubscribe       Boolean        @default(false) @map("is_subscribe")
   // Super-admin access switch. Defaults true so every existing dealer stays open; false = PAUSED:
   // the dealer's login users cannot sign in and live sessions are rejected (403/4022).
-  isActive          Boolean  @default(true) @map("is_active")
+  isActive          Boolean        @default(true) @map("is_active")
   // Self-registration approval gate. Defaults APPROVED so admin-created dealers stay open; a public
   // self-registration sets PENDING and is blocked from the app until a super-admin approves.
   approvalStatus    ApprovalStatus @default(APPROVED) @map("approval_status")
-  approvalReason    String?  @map("approval_reason") @db.Text
+  approvalReason    String?        @map("approval_reason") @db.Text
   // How many agents this dealer may grant via DEALER_GRANT (super-admin-configurable later).
-  maxAgents         Int      @default(2) @map("max_agents")
+  maxAgents         Int            @default(2) @map("max_agents")
   // Placeholder dealer = name-only container owned by an agent (no dealer site/login).
-  isPlaceholder     Boolean  @default(false) @map("is_placeholder")
-  ownerAgentId      String?  @map("owner_agent_id") @db.Uuid
+  isPlaceholder     Boolean        @default(false) @map("is_placeholder")
+  ownerAgentId      String?        @map("owner_agent_id") @db.Uuid
   // A placeholder may be connected to a real subscribed dealer.
-  connectedDealerId String?  @map("connected_dealer_id") @db.Uuid
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+  connectedDealerId String?        @map("connected_dealer_id") @db.Uuid
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamp(6)
 
   dealerReferences           DealerReference[]
   dealerTaskStatuses         DealerTaskStatus[]
@@ -247,6 +278,8 @@ model Dealer {
   connectedDealer            Dealer?                    @relation("PlaceholderConnect", fields: [connectedDealerId], references: [dealerId], onDelete: SetNull)
   placeholderProxies         Dealer[]                   @relation("PlaceholderConnect")
   khataAccounts              KhataAccount[]
+  dealerBanks                DealerBank[]
+  bankSettlements            BankSettlement[]
   ledgerEntries              LedgerEntry[]
 
   @@index([ownerAgentId])
@@ -258,25 +291,25 @@ model Dealer {
 // ---------------------------------------------------------------------------
 
 model Agent {
-  agentId     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  firmName    String   @map("firm_name") @db.VarChar(255)
-  agentName   String   @map("agent_name") @db.VarChar(255)
-  address     String?  @db.Text
-  city        String?  @db.VarChar(100)
-  state       String?  @db.VarChar(100)
-  pincode     String?  @db.VarChar(10)
-  mobileNo    String?  @unique @map("mobile_no") @db.VarChar(20)
-  emailId     String?  @unique @map("email_id") @db.VarChar(255)
-  displayName String   @map("display_name") @db.VarChar(255)
-  whatsappNo  String?  @unique @map("whatsapp_no") @db.VarChar(20)
-  isSubscribe Boolean  @default(false) @map("is_subscribe")
+  agentId        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  firmName       String         @map("firm_name") @db.VarChar(255)
+  agentName      String         @map("agent_name") @db.VarChar(255)
+  address        String?        @db.Text
+  city           String?        @db.VarChar(100)
+  state          String?        @db.VarChar(100)
+  pincode        String?        @db.VarChar(10)
+  mobileNo       String?        @unique @map("mobile_no") @db.VarChar(20)
+  emailId        String?        @unique @map("email_id") @db.VarChar(255)
+  displayName    String         @map("display_name") @db.VarChar(255)
+  whatsappNo     String?        @unique @map("whatsapp_no") @db.VarChar(20)
+  isSubscribe    Boolean        @default(false) @map("is_subscribe")
   // Super-admin access switch (see Dealer.isActive). Defaults true; false = PAUSED (403/4022).
-  isActive    Boolean  @default(true) @map("is_active")
+  isActive       Boolean        @default(true) @map("is_active")
   // Self-registration approval gate (see Dealer.approvalStatus). Defaults APPROVED.
   approvalStatus ApprovalStatus @default(APPROVED) @map("approval_status")
-  approvalReason String?  @map("approval_reason") @db.Text
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+  approvalReason String?        @map("approval_reason") @db.Text
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamp(6)
 
   agentWiseUsers            AgentWiseUser[]
   dealerAgents              DealerAgent[]
@@ -680,40 +713,54 @@ model DealerReference {
 // ---------------------------------------------------------------------------
 
 model VehicleProcess {
-  processId         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  vehicleId         String?   @map("vehicle_id") @db.Uuid
-  dealerId          String?   @map("dealer_id") @db.Uuid
+  processId           String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  vehicleId           String?               @map("vehicle_id") @db.Uuid
+  dealerId            String?               @map("dealer_id") @db.Uuid
   // Agent-kanban column for agent-created (placeholder-dealer) processes shown on the agent board.
   // Mirrors ProcessAssignment.agentStatusId.
-  agentStatusId     String?   @map("agent_status_id") @db.Uuid
-  processDate       DateTime? @map("process_date") @db.Timestamp(6)
+  agentStatusId       String?               @map("agent_status_id") @db.Uuid
+  processDate         DateTime?             @map("process_date") @db.Timestamp(6)
   // Buy/sell prices for the per-vehicle history (dealer-scoped → private per dealer; never on Vehicle).
   // purchasePrice pairs with the SELLER person (what the dealer paid); salePrice with the BUYER.
-  purchasePrice     Decimal?  @map("purchase_price") @db.Decimal(14, 2)
-  salePrice         Decimal?  @map("sale_price") @db.Decimal(14, 2)
-  priceCurrency     String?   @default("INR") @map("price_currency") @db.VarChar(3)
+  purchasePrice       Decimal?              @map("purchase_price") @db.Decimal(14, 2)
+  salePrice           Decimal?              @map("sale_price") @db.Decimal(14, 2)
+  priceCurrency       String?               @default("INR") @map("price_currency") @db.VarChar(3)
+  // Calendar day the dealer bought the vehicle (set in the create wizard / Edit deal; null = not
+  // recorded). Separate from processDate/createdAt, which is when the record was made. The sale day
+  // is `soldDate` (set while the process is Sold/Complete).
+  purchaseDate        DateTime?             @map("purchase_date") @db.Date
+  // Payment terms. purchasePrice / salePrice stay the FULL agreed amounts (profit uses them); what was
+  // actually paid or received lives in ProcessPayment, and pending = agreed − paid.
+  // Why money is still held back from the seller (e.g. "RC book not handed over yet").
+  purchasePendingNote String?               @map("purchase_pending_note") @db.VarChar(255)
+  salePaymentMode     SalePaymentMode?      @map("sale_payment_mode")
+  // When the buyer's remaining amount is due (any mode); overdue once past with money still pending.
+  saleDueDate         DateTime?             @map("sale_due_date") @db.Date
+  // FINANCE only: the bank paying the loan and the loan amount (buyer's share = salePrice − loan).
+  financeBankId       String?               @map("finance_bank_id") @db.Uuid
+  financeLoanAmount   Decimal?              @map("finance_loan_amount") @db.Decimal(14, 2)
   // RTO receipt (PDF or image) uploaded by the agent working the process; the dealer can download it.
   // Storage key (folder-scoped, like document photos); resolved to a URL for viewing/download.
-  receiptImageName  String?   @map("receipt_image_name") @db.VarChar(512)
-  receiptUploadedAt DateTime? @map("receipt_uploaded_at") @db.Timestamp(6)
+  receiptImageName    String?               @map("receipt_image_name") @db.VarChar(512)
+  receiptUploadedAt   DateTime?             @map("receipt_uploaded_at") @db.Timestamp(6)
   // Post/courier tracking number the agent enters after dispatching the new RC book (optional); the
   // dealer uses it to track the RC book.
-  trackingNumber    String?   @map("tracking_number") @db.VarChar(255)
+  trackingNumber      String?               @map("tracking_number") @db.VarChar(255)
   // Fixed lifecycle status (Sold/Complete/Scrap); null = open (unset). At most one open process per
   // vehicle per dealer — enforced in the create service, not by a DB constraint (null-scoped uniqueness).
-  status            VehicleProcessStatus? @map("status")
+  status              VehicleProcessStatus? @map("status")
   // Optional human-facing deal/reference number captured at creation (free-text, ≤100 chars).
-  dealNumber        String?   @map("deal_number") @db.VarChar(100)
+  dealNumber          String?               @map("deal_number") @db.VarChar(100)
   // Timestamp the process was first marked SOLD (preserved through a later COMPLETE); null until sold.
-  soldDate          DateTime? @map("sold_date") @db.Timestamp(6)
+  soldDate            DateTime?             @map("sold_date") @db.Timestamp(6)
   // Timestamp the active buyer was last REPLACED (change-buyer); null until a buyer is changed.
-  buyerChangedAt    DateTime? @map("buyer_changed_at") @db.Timestamp(6)
+  buyerChangedAt      DateTime?             @map("buyer_changed_at") @db.Timestamp(6)
   // Soft-delete: set when the process is moved to the Bin; null = active. Children (persons, docs,
   // photos, tasks, expenses, tags, …) ride along hidden and return intact on restore. Purged (hard
   // cascade delete) 7 days after deletion. All active-process queries must filter `deletedAt: null`.
-  deletedAt         DateTime? @map("deleted_at") @db.Timestamp(6)
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
+  deletedAt           DateTime?             @map("deleted_at") @db.Timestamp(6)
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamp(6)
 
   vehicle             Vehicle?             @relation(fields: [vehicleId], references: [vehicleId])
   dealer              Dealer?              @relation(fields: [dealerId], references: [dealerId])
@@ -727,8 +774,11 @@ model VehicleProcess {
   processExpenses     ProcessExpense[]
   processComments     ProcessComment[]
   processTags         ProcessTag[]
+  processPayments     ProcessPayment[]
+  financeBank         DealerBank?          @relation(fields: [financeBankId], references: [bankId], onDelete: Restrict)
 
   @@index([vehicleId])
+  @@index([financeBankId])
   @@index([agentStatusId])
   @@index([dealerId, deletedAt])
   @@map("vehicle_process")
@@ -750,6 +800,84 @@ model ProcessExpense {
 
   @@index([processId])
   @@map("process_expenses")
+}
+
+/// A bank or finance company a dealer works with for financed sales (dealer-scoped). Deactivate
+/// instead of delete once it has loans or payments.
+model DealerBank {
+  bankId        String   @id @default(dbgenerated("gen_random_uuid()")) @map("bank_id") @db.Uuid
+  dealerId      String   @map("dealer_id") @db.Uuid
+  name          String   @db.VarChar(150)
+  branch        String?  @db.VarChar(150)
+  contactName   String?  @map("contact_name") @db.VarChar(150)
+  contactNumber String?  @map("contact_number") @db.VarChar(20)
+  note          String?  @db.VarChar(500)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  dealer            Dealer           @relation(fields: [dealerId], references: [dealerId], onDelete: Cascade)
+  financedProcesses VehicleProcess[]
+  settlements       BankSettlement[]
+
+  @@unique([dealerId, name])
+  @@map("dealer_bank")
+}
+
+/// One payment received from a bank, covering one or more financed vehicles (all or part of each
+/// loan); its lines are the BANK ProcessPayments. Never edited or deleted: a mistake is VOIDED, which
+/// voids every line with it.
+model BankSettlement {
+  settlementId    String         @id @default(dbgenerated("gen_random_uuid()")) @map("settlement_id") @db.Uuid
+  dealerId        String         @map("dealer_id") @db.Uuid
+  bankId          String         @map("bank_id") @db.Uuid
+  paidOn          DateTime       @map("paid_on") @db.Date
+  method          PaymentMethod?
+  // Bank reference (UTR / cheque number).
+  reference       String?        @db.VarChar(100)
+  note            String?        @db.VarChar(500)
+  createdByUserId String?        @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  voidedAt        DateTime?      @map("voided_at") @db.Timestamp(6)
+  voidedByUserId  String?        @map("voided_by_user_id") @db.Uuid
+  voidReason      String?        @map("void_reason") @db.VarChar(255)
+
+  dealer   Dealer           @relation(fields: [dealerId], references: [dealerId], onDelete: Cascade)
+  bank     DealerBank       @relation(fields: [bankId], references: [bankId], onDelete: Restrict)
+  payments ProcessPayment[]
+
+  @@index([bankId, paidOn])
+  @@index([dealerId])
+  @@map("bank_settlement")
+}
+
+/// A payment made (SELLER) or received (BUYER, BANK) for one vehicle process. Never edited or deleted:
+/// a mistake is VOIDED (voidedAt set) — it drops out of every total but stays in the history. BANK
+/// payments always belong to a BankSettlement. `dealerId` copies the process's dealer for
+/// dealer-wide queries.
+model ProcessPayment {
+  paymentId       String         @id @default(dbgenerated("gen_random_uuid()")) @map("payment_id") @db.Uuid
+  processId       String         @map("process_id") @db.Uuid
+  dealerId        String         @map("dealer_id") @db.Uuid
+  party           PaymentParty
+  amount          Decimal        @db.Decimal(14, 2)
+  paidOn          DateTime       @map("paid_on") @db.Date
+  method          PaymentMethod?
+  note            String?        @db.VarChar(500)
+  settlementId    String?        @map("settlement_id") @db.Uuid
+  createdByUserId String?        @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  voidedAt        DateTime?      @map("voided_at") @db.Timestamp(6)
+  voidedByUserId  String?        @map("voided_by_user_id") @db.Uuid
+  voidReason      String?        @map("void_reason") @db.VarChar(255)
+
+  process    VehicleProcess  @relation(fields: [processId], references: [processId], onDelete: Cascade)
+  settlement BankSettlement? @relation(fields: [settlementId], references: [settlementId], onDelete: Restrict)
+
+  @@index([processId])
+  @@index([dealerId, party])
+  @@index([settlementId])
+  @@map("process_payment")
 }
 
 /// Join between a VehicleProcess and a DealerTag (many-to-many). Composite PK; cascade-deleted when
@@ -795,19 +923,19 @@ enum ProcessPhotoKind {
 }
 
 model ProcessUploadPhoto {
-  processUploadPhotoId String   @id @default(dbgenerated("gen_random_uuid()")) @map("process_upload_photo_id") @db.Uuid
-  processId            String   @map("process_id") @db.Uuid
-  category             String   @map("category") @db.VarChar(255)
-  imageName            String   @map("image_name") @db.VarChar(255)
+  processUploadPhotoId String           @id @default(dbgenerated("gen_random_uuid()")) @map("process_upload_photo_id") @db.Uuid
+  processId            String           @map("process_id") @db.Uuid
+  category             String           @map("category") @db.VarChar(255)
+  imageName            String           @map("image_name") @db.VarChar(255)
   kind                 ProcessPhotoKind @default(DOCUMENT) @map("kind")
   // At most one starred VEHICLE-kind photo per process (the primary/profile photo). The first vehicle
   // photo is auto-starred; deleting the starred one promotes the oldest remaining vehicle photo.
-  isStarred            Boolean  @default(false) @map("is_starred")
+  isStarred            Boolean          @default(false) @map("is_starred")
   // Optional owner person — set for a buyer's ID-proof photo so it travels with that buyer (a
   // cancelled buyer's ID stays viewable under them). Nulled if the person is removed.
-  personId             String?  @map("person_id") @db.Uuid
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+  personId             String?          @map("person_id") @db.Uuid
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamp(6)
 
   process VehicleProcess @relation(fields: [processId], references: [processId], onDelete: Cascade)
   person  Person?        @relation(fields: [personId], references: [personId], onDelete: SetNull)
@@ -819,17 +947,17 @@ model ProcessUploadPhoto {
 
 /// Task row for a vehicle process; optional assignee (`User`).
 model ProcessTask {
-  processTaskId String   @id @default(dbgenerated("gen_random_uuid()")) @map("process_task_id") @db.Uuid
-  processId     String   @map("process_id") @db.Uuid
-  taskName      String   @map("task_name") @db.VarChar(512)
-  taskDate      DateTime @map("task_date") @db.Timestamp(6)
-  assignUserId  String?  @map("assign_user_id") @db.Uuid
-  status        String   @default("To-Do") @map("status") @db.VarChar(50)
+  processTaskId String    @id @default(dbgenerated("gen_random_uuid()")) @map("process_task_id") @db.Uuid
+  processId     String    @map("process_id") @db.Uuid
+  taskName      String    @map("task_name") @db.VarChar(512)
+  taskDate      DateTime  @map("task_date") @db.Timestamp(6)
+  assignUserId  String?   @map("assign_user_id") @db.Uuid
+  status        String    @default("To-Do") @map("status") @db.VarChar(50)
   // Set when the task moves into a "done" task status (DealerTaskStatus.isDone); cleared if it moves
   // back. Drives the board's "Recently completed (15 days)" column.
   completedAt   DateTime? @map("completed_at") @db.Timestamp(6)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
 
   process    VehicleProcess @relation(fields: [processId], references: [processId], onDelete: Cascade)
   assignUser User?          @relation("ProcessTaskAssignee", fields: [assignUserId], references: [userId], onDelete: SetNull)
@@ -883,15 +1011,23 @@ model TaskComment {
 // ---------------------------------------------------------------------------
 
 model Person {
-  personId     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  personName   String       @map("person_name") @db.VarChar(255)
-  address      String?      @db.Text
-  mobileNumber String       @map("mobile_number") @db.VarChar(20)
-  personType   PersonType   @map("person_type")
-  status       PersonStatus @default(ACTIVE)
-  processId    String       @map("process_id") @db.Uuid
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamp(6)
+  personId           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  personName         String            @map("person_name") @db.VarChar(255)
+  address            String?           @db.Text
+  mobileNumber       String            @map("mobile_number") @db.VarChar(20)
+  // Optional second phone number (10 digits from the web app).
+  alternateMobile    String?           @map("alternate_mobile") @db.VarChar(20)
+  personType         PersonType        @map("person_type")
+  status             PersonStatus      @default(ACTIVE)
+  // History of a CANCELLED buyer: when it stopped being the buyer (changed or revoked), why (revoke
+  // reason), and the sale price it was revoked with (the sale is cleared on revoke). Null on active rows.
+  cancelledAt        DateTime?         @map("cancelled_at") @db.Timestamp(6)
+  cancelKind         PersonCancelKind? @map("cancel_kind")
+  cancelReason       String?           @map("cancel_reason") @db.VarChar(255)
+  cancelledSalePrice Decimal?          @map("cancelled_sale_price") @db.Decimal(14, 2)
+  processId          String            @map("process_id") @db.Uuid
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamp(6)
 
   process      VehicleProcess       @relation(fields: [processId], references: [processId], onDelete: Cascade)
   uploadPhotos ProcessUploadPhoto[]

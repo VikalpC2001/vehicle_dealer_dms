@@ -11,14 +11,15 @@ import { getErrorMessage } from '@/lib/authErrors'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { formatDate } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { t, tc } from '@/i18n'
 
 const BIN_PAGE_SIZE = PAGE_SIZE.crud
 
 /** Human "time left" label from `daysLeft` (whole days until purge, clamped at 0 by the backend). */
 function timeLeftLabel(daysLeft) {
   if (daysLeft == null) return '—'
-  if (daysLeft <= 0) return 'Purges today'
-  return `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`
+  if (daysLeft <= 0) return t('Purges today')
+  return daysLeft === 1 ? t('{count} day left', { count: daysLeft }) : t('{count} days left', { count: daysLeft })
 }
 
 /**
@@ -78,21 +79,21 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
     mutationFn: (id) => vehicleProcessService.restore(id),
     onSuccess: () => {
       invalidateBin()
-      toast({ title: 'Process restored', description: 'The process is back in your active list.', variant: 'success' })
+      toast({ title: t('Process restored'), description: t('The process is back in your active list.'), variant: 'success' })
       goBackIfLastRow()
     },
-    onError: (err) => toast({ title: 'Could not restore', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not restore'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const permanentMutation = useMutation({
     mutationFn: (id) => vehicleProcessService.permanentDelete(id),
     onSuccess: () => {
       invalidateBin()
-      toast({ title: 'Process permanently deleted', variant: 'success' })
+      toast({ title: t('Process permanently deleted'), variant: 'success' })
       setDeleteTarget(null)
       goBackIfLastRow()
     },
-    onError: (err) => toast({ title: 'Could not delete', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not delete'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   // Bulk mutations mirror the single-row ones. DataTable auto-clears its selection only when the
@@ -108,13 +109,16 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
       setTableKey((k) => k + 1)
       const count = result?.count ?? processIds.length
       toast({
-        title: 'Processes restored',
-        description: `Restored ${count} ${count === 1 ? 'process' : 'processes'} to your active list.`,
+        title: t('Processes restored'),
+        description:
+          count === 1
+            ? t('Restored {count} process to your active list.', { count })
+            : t('Restored {count} processes to your active list.', { count }),
         variant: 'success',
       })
       goBackIfPageCleared(count)
     },
-    onError: (err) => toast({ title: 'Could not restore', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not restore'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const bulkPermanentMutation = useMutation({
@@ -124,15 +128,18 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
       setTableKey((k) => k + 1)
       const count = result?.count ?? processIds.length
       toast({
-        title: 'Processes permanently deleted',
-        description: `Permanently deleted ${count} ${count === 1 ? 'process' : 'processes'}.`,
+        title: t('Processes permanently deleted'),
+        description:
+          count === 1
+            ? t('Permanently deleted {count} process.', { count })
+            : t('Permanently deleted {count} processes.', { count }),
         variant: 'success',
       })
       setBulkDeleteOpen(false)
       setBulkDeleteIds([])
       goBackIfPageCleared(count)
     },
-    onError: (err) => toast({ title: 'Could not delete', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not delete'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   // Cross-guard: neither bulk op may fire while the other is in flight on the same selection.
@@ -142,22 +149,22 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
     () => [
       {
         key: 'registrationNumber',
-        label: 'Vehicle',
+        label: t('Vehicle'),
         render: (row) => <span className="font-semibold">{row.registrationNumber || '—'}</span>,
       },
       {
         key: 'ownerName',
-        label: 'Owner',
+        label: t('Owner'),
         render: (row) => row.ownerName || <span className="text-muted-foreground">—</span>,
       },
       {
         key: 'deletedAt',
-        label: 'Deleted',
+        label: tc('date column', 'Deleted'),
         render: (row) => (row.deletedAt ? formatDate(row.deletedAt) : '—'),
       },
       {
         key: 'daysLeft',
-        label: 'Time left',
+        label: t('Time left'),
         render: (row) => {
           const d = row.daysLeft
           const variant = d == null ? 'secondary' : d <= 0 ? 'destructive' : d <= 2 ? 'warning' : 'secondary'
@@ -165,7 +172,7 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
         },
       },
       {
-        label: 'Actions',
+        label: t('Actions'),
         render: (row) => (
           <div className="flex items-center gap-1">
             <Button
@@ -174,14 +181,14 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
               onClick={() => restoreMutation.mutate(getProcessId(row))}
               disabled={restoreMutation.isPending}
             >
-              <RotateCcw className="mr-1.5 h-4 w-4" /> Restore
+              <RotateCcw className="mr-1.5 h-4 w-4" /> {t('Restore')}
             </Button>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setDeleteTarget(row)}
-              aria-label="Delete forever"
-              title="Delete forever"
+              aria-label={t('Delete forever')}
+              title={t('Delete forever')}
             >
               <Trash2 className="h-4 w-4 text-destructive" />
             </Button>
@@ -213,8 +220,8 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
         isLoading={isLoading}
         isFetching={isFetching}
         itemLabel="processes"
-        emptyTitle="Bin is empty"
-        emptyDescription="Deleted processes appear here for 7 days."
+        emptyTitle={t('Bin is empty')}
+        emptyDescription={t('Deleted processes appear here for {days} days.', { days: 7 })}
         showExport={false}
         selectable
         getRowId={getProcessId}
@@ -226,7 +233,7 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
               onClick={() => bulkRestoreMutation.mutate(selectedIds)}
               disabled={bulkBusy}
             >
-              <RotateCcw className="mr-1.5 h-4 w-4" /> Restore selected
+              <RotateCcw className="mr-1.5 h-4 w-4" /> {t('Restore selected')}
             </Button>
             <Button
               variant="ghost"
@@ -238,7 +245,7 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
               }}
               disabled={bulkBusy}
             >
-              <Trash2 className="mr-1.5 h-4 w-4" /> Delete forever
+              <Trash2 className="mr-1.5 h-4 w-4" /> {t('Delete forever')}
             </Button>
           </>
         )}
@@ -247,10 +254,16 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
       <TypeConfirmModal
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete forever"
-        description={`This permanently deletes ${deleteTarget?.registrationNumber || 'this process'} and all its data. This cannot be undone.`}
+        title={t('Delete forever')}
+        description={
+          deleteTarget?.registrationNumber
+            ? t('This permanently deletes {name} and all its data. This cannot be undone.', {
+                name: deleteTarget.registrationNumber,
+              })
+            : t('This permanently deletes this process and all its data. This cannot be undone.')
+        }
         confirmWord="DELETE"
-        confirmLabel="Delete forever"
+        confirmLabel={t('Delete forever')}
         variant="destructive"
         onConfirm={() => permanentMutation.mutate(getProcessId(deleteTarget))}
         loading={permanentMutation.isPending}
@@ -259,10 +272,18 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
       <TypeConfirmModal
         open={bulkDeleteOpen}
         onOpenChange={(open) => !open && setBulkDeleteOpen(false)}
-        title="Delete forever"
-        description={`This permanently deletes ${bulkDeleteIds.length} ${bulkDeleteIds.length === 1 ? 'process' : 'processes'} and all their data. This cannot be undone.`}
+        title={t('Delete forever')}
+        description={
+          bulkDeleteIds.length === 1
+            ? t('This permanently deletes {count} process and all their data. This cannot be undone.', {
+                count: bulkDeleteIds.length,
+              })
+            : t('This permanently deletes {count} processes and all their data. This cannot be undone.', {
+                count: bulkDeleteIds.length,
+              })
+        }
         confirmWord="DELETE"
-        confirmLabel="Delete forever"
+        confirmLabel={t('Delete forever')}
         variant="destructive"
         onConfirm={() => bulkPermanentMutation.mutate(bulkDeleteIds)}
         loading={bulkBusy}

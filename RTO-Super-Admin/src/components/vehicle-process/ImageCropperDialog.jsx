@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { getCroppedFile } from '@/lib/image'
+import { t } from '@/i18n'
 
 /**
  * Crop a freshly-selected image before it's used/uploaded. The default crop is the whole
@@ -60,8 +61,8 @@ export function ImageCropperDialog({ open, file, fileName = 'image.webp', onCanc
     <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Crop photo</DialogTitle>
-          <DialogDescription>Drag to crop, or just use the whole photo.</DialogDescription>
+          <DialogTitle>{t('Crop photo')}</DialogTitle>
+          <DialogDescription>{t('Drag to crop, or just use the whole photo.')}</DialogDescription>
         </DialogHeader>
         <div className="flex justify-center rounded-lg bg-muted/30 p-2">
           {src && (
@@ -69,7 +70,7 @@ export function ImageCropperDialog({ open, file, fileName = 'image.webp', onCanc
               <img
                 ref={imgRef}
                 src={src}
-                alt="Crop"
+                alt={t('Crop')}
                 onLoad={onImageLoad}
                 className="max-h-[65vh] w-auto max-w-full object-contain"
               />
@@ -78,10 +79,10 @@ export function ImageCropperDialog({ open, file, fileName = 'image.webp', onCanc
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button onClick={handleConfirm} disabled={busy || !src}>
-            {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Processing…</> : 'Use Photo'}
+            {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Processing…')}</> : t('Use Photo')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -95,11 +95,30 @@ List endpoints accept `?page=&limit=` (query). `parsePagination` clamps to **pag
 | `4112` | 409 | Email/mobile already an existing agent — grant instead | agent-invitation service |
 | `4113` | 409 | An OPEN (status-less) vehicle process already exists for this vehicle under this dealer — at most one open process per vehicle per dealer (set/clear its status first) | vehicle-process service (create / start / reopen) |
 | `4114` | 409 | A vehicle can have at most 5 photos (`kind='VEHICLE'` cap on `POST /process-upload-photos`) | process-upload-photo service |
-| `4115` | 409 | Only vehicle photos can be starred (`PATCH /process-upload-photos/:id/star` on a `DOCUMENT` row) | process-upload-photo service |
+| `4115` | 409 | Only vehicle photos can be starred (`PATCH /process-upload-photos/:id/star` on a `DOCUMENT` row); also: the process is not marked Sold yet, so its sold/sale date cannot be set (`PATCH /vehicle-processes/:id/sold-date`, `saleDate` on `PUT /process-payments/deal`) | process-upload-photo service, vehicle-process service, process-payment service |
+| `4116` | 409 | Revoking the buyer is refused while money received from that buyer or their finance bank is recorded — void those payments first (`POST /persons/revoke-buyer`) | person service |
+| `4117` | 409 | A process with an active buyer cannot be set back to OPEN — revoke the buyer instead (`PATCH /vehicle-processes/:id/status` with `null`) | vehicle-process service |
+| `4118` | 409 | The process has no active buyer to revoke (`POST /persons/revoke-buyer`) | person service |
 | `4021` | 403 | Account pending approval / registration declined — self-registered dealer/agent whose firm is not `APPROVED` (blocked on all non-`/auth` routes) | auth middleware |
 | `4065` | 404 | Registration (dealer/agent) not found | registration service |
 | `4066` | 404 | Dealer task template not found | dealer-task-template service |
 | `4067` | 403 | Missing dealer capability — the caller's freshly-resolved capability set lacks the one this route requires | dealer-capabilities (`requireCapability`) |
+| `4300` | 404 | Payment not found | process-payment |
+| `4301` | 404 | Bank not found (or another dealer's) | dealer-bank, process-payment terms |
+| `4302` | 404 | Bank payment (settlement) not found | dealer-bank |
+| `4303` | 400 | Nothing agreed for this party yet (no purchase/sale price, or sale not financed) | process-payment |
+| `4304` | 400 | Payment is more than the pending amount | process-payment, bank settlement |
+| `4305` | 400 | Vehicle has no finance bank / is not financed by this bank | process-payment, bank settlement |
+| `4306` | 409 | Payment already voided | process-payment |
+| `4307` | 409 | Bank payment covers several vehicles — void it on the bank's page | process-payment |
+| `4308` | 409 | Change conflicts with money already recorded (price/loan below it, mode or bank change after bank payments) | process-payment terms, vehicle-process update |
+| `4309` | 400 | Invalid finance terms (no sale price, bank or loan; loan above sale price) | process-payment terms |
+| `4310` | 409 | A bank with this name already exists | dealer-bank |
+| `4311` | 409 | Bank has loans or payments — deactivate instead of delete | dealer-bank |
+| `4312` | 400 | Bank is deactivated | process-payment terms |
+| `4313` | 400 | A vehicle is listed twice in one bank payment | bank settlement |
+| `4314` | 409 | Bank payment already voided | dealer-bank |
+| `4315` | 400 | A purchase price needs an active seller, a sale price an active buyer | process-payment deal |
 | `4068` | 422 | Unknown capability key(s) in a role's `capabilities[]` (not in the fixed catalog) | dealer-role service |
 | `4069` | 404 | Dealer tag not found | dealer-tag service |
 | `4130` | 413 | Upload: file too large | upload |

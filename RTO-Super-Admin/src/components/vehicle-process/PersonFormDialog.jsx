@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { MobileInput } from '@/components/common/MobileInput'
 import {
   Select,
   SelectContent,
@@ -27,19 +28,37 @@ import { ImageCropperDialog } from './ImageCropperDialog'
 import { IdScanOverlay } from './IdScanOverlay'
 import { uploadService, validateImageFile } from '@/services/uploadService'
 import { aiService } from '@/services/aiService'
-import { DOCUMENT_MIME_TYPES, isPdfFile, mapIdProofToPerson } from '@/lib/vehicleProcess'
+import {
+  DOCUMENT_MIME_TYPES,
+  SAME_AS_MOBILE_MESSAGE,
+  isPdfFile,
+  isSameAsMobile,
+  mapIdProofToPerson,
+  toAlternateMobile,
+} from '@/lib/vehicleProcess'
 import { toast } from '@/hooks/use-toast'
+import { mobileField, normalizeMobile, optionalMobileField } from '@/lib/inputMasks'
+import { t } from '@/i18n'
 
-export const personSchema = z.object({
-  personName: z.string().min(1, 'Name is required').max(255),
-  mobileNumber: z.string().min(1, 'Mobile number is required').max(20),
-  address: z.string().optional().or(z.literal('')),
-  personType: z.enum(['SELLER', 'BUYER']),
-})
+export const personSchema = z
+  .object({
+    personName: z.string().min(1, t('Name is required')).max(255),
+    mobileNumber: mobileField,
+    // Optional second phone ("Other number"): empty or 10 digits, never the same as mobileNumber.
+    alternateMobile: optionalMobileField,
+    address: z.string().optional().or(z.literal('')),
+    personType: z.enum(['SELLER', 'BUYER']),
+  })
+  .superRefine((val, ctx) => {
+    if (isSameAsMobile(val.mobileNumber, val.alternateMobile)) {
+      ctx.addIssue({ code: 'custom', path: ['alternateMobile'], message: SAME_AS_MOBILE_MESSAGE })
+    }
+  })
 
 export const defaultPersonValues = {
   personName: '',
   mobileNumber: '',
+  alternateMobile: '',
   address: '',
   personType: 'BUYER',
 }
@@ -50,8 +69,11 @@ export const defaultPersonValues = {
  * person's ID; a PDF is stored as-is (no OCR). The stored key is submitted as `idImageName`, which the
  * server links to the person so it appears in the Documents grid (for the active person).
  *
- * Submits `{ personName, mobileNumber, address, personType, idImageName? }`. The parent remounts this
- * per open (a changing `key`, see PersonsPanel) so an upload never leaks between opens.
+ * Submits `{ personName, mobileNumber, alternateMobile, address, personType, idImageName? }` —
+ * `alternateMobile` (the optional "Other number") is the 10 digits or `null`, so clearing it in an edit
+ * removes it. A prefilled `defaultValues.alternateMobile` (null or an older format) is normalized to
+ * 10 digits. The parent remounts this per open (a changing `key`, see PersonsPanel) so an upload never
+ * leaks between opens.
  *
  * @param {object} props
  * @param {boolean} props.open
@@ -76,7 +98,7 @@ export function PersonFormDialog({
   lockType = false,
   onSubmit,
   loading,
-  submitLabel = 'Save',
+  submitLabel = t('Save'),
   successView = false,
   successTitle,
   successDescription,
@@ -94,11 +116,15 @@ export function PersonFormDialog({
     formState: { errors },
   } = useForm({
     resolver: zodResolver(personSchema),
-    defaultValues: { ...defaultPersonValues, ...defaultValues },
+    defaultValues: {
+      ...defaultPersonValues,
+      ...defaultValues,
+      alternateMobile: normalizeMobile(defaultValues?.alternateMobile),
+    },
   })
 
   const personType = watch('personType')
-  const idLabel = personType === 'SELLER' ? 'Seller' : 'Buyer'
+  const isSeller = personType === 'SELLER'
 
   // ID-proof upload (kept fresh per open via the parent's remount key).
   const [idImageName, setIdImageName] = useState('')
@@ -122,7 +148,7 @@ export function PersonFormDialog({
     if (!file) return
     const check = validateImageFile(file)
     if (!check.ok) {
-      toast({ title: 'Invalid file', description: check.error, variant: 'destructive' })
+      toast({ title: t('Invalid file'), description: check.error, variant: 'destructive' })
       return
     }
     if (isPdfFile(file)) {
@@ -140,7 +166,7 @@ export function PersonFormDialog({
       setIdImageName(fileKey)
       setIdFileName(name)
     } catch (err) {
-      toast({ title: 'ID upload failed', description: getErrorMessage(err) || err.message, variant: 'destructive' })
+      toast({ title: t('ID upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
     } finally {
       setBusy(false)
     }
@@ -162,7 +188,7 @@ export function PersonFormDialog({
           if (fields.name) setValue('personName', fields.name, { shouldDirty: true })
           if (fields.address) setValue('address', fields.address, { shouldDirty: true })
           setScanState(null) // got something → hide the animation and let the user review/continue
-          toast({ title: 'Details captured from ID', variant: 'success' })
+          toast({ title: t('Details captured from ID'), variant: 'success' })
         } else {
           // The backend returns 200 with all-null fields for an unreadable ID (not an error), so an
           // empty result means nothing was read → offer manual entry instead of a false "captured".
@@ -176,7 +202,7 @@ export function PersonFormDialog({
       setIdImageName(fileKey)
       setIdFileName('id-proof.webp')
     } catch (err) {
-      toast({ title: 'ID upload failed', description: getErrorMessage(err) || err.message, variant: 'destructive' })
+      toast({ title: t('ID upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
     } finally {
       setBusy(false)
     }
@@ -194,6 +220,7 @@ export function PersonFormDialog({
     try {
       await onSubmit({
         ...values,
+        alternateMobile: toAlternateMobile(values.alternateMobile),
         address: values.address?.trim() || null,
         idImageName: idImageName || undefined,
       })
@@ -209,13 +236,14 @@ export function PersonFormDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent>
+        {/* Capped + scrollable so the Save button stays reachable on short phone screens. */}
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{showSuccess ? successTitle || 'Success' : title}</DialogTitle>
+            <DialogTitle>{showSuccess ? successTitle || t('Success') : title}</DialogTitle>
             <DialogDescription>
               {showSuccess
-                ? successDescription || 'Done.'
-                : 'Buyer and seller details for this process.'}
+                ? successDescription || t('Done.')
+                : t('Buyer and seller details for this process.')}
             </DialogDescription>
           </DialogHeader>
           <div className="relative">
@@ -226,18 +254,22 @@ export function PersonFormDialog({
             style={showSuccess ? { pointerEvents: 'none' } : undefined}
           >
             <div className="space-y-2">
-              <Label>{idLabel} ID (optional — auto-fills from an image)</Label>
+              <Label>
+                {isSeller
+                  ? t('Seller ID (optional — auto-fills from an image)')
+                  : t('Buyer ID (optional — auto-fills from an image)')}
+              </Label>
               {idImageName ? (
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                   <span className="flex min-w-0 items-center gap-2">
                     <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{idFileName || 'ID uploaded'}</span>
+                    <span className="truncate">{idFileName || t('ID uploaded')}</span>
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
                     <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-                      Replace
+                      {t('Replace')}
                     </Button>
-                    <Button type="button" variant="ghost" size="icon" aria-label="Remove ID" disabled={busy} onClick={removeId}>
+                    <Button type="button" variant="ghost" size="icon" aria-label={t('Remove ID')} disabled={busy} onClick={removeId}>
                       <X className="h-4 w-4" />
                     </Button>
                   </div>
@@ -245,9 +277,9 @@ export function PersonFormDialog({
               ) : (
                 <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
                   {busy ? (
-                    <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Processing…</>
+                    <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Processing…')}</>
                   ) : (
-                    <><ScanLine className="mr-1.5 h-4 w-4" /> Upload {idLabel} ID (PDF/image)</>
+                    <><ScanLine className="mr-1.5 h-4 w-4" /> {isSeller ? t('Upload Seller ID (PDF/image)') : t('Upload Buyer ID (PDF/image)')}</>
                   )}
                 </Button>
               )}
@@ -259,42 +291,49 @@ export function PersonFormDialog({
                 onChange={handleIdFile}
               />
               <p className="text-xs text-muted-foreground">
-                Image IDs are auto-read to fill name &amp; address and stored as this person&apos;s ID; PDFs are stored as-is.
+                {t("Image IDs are auto-read to fill name & address and stored as this person's ID; PDFs are stored as-is.")}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="personType">Type</Label>
+              <Label htmlFor="personType">{t('Type')}</Label>
               <Select value={personType} onValueChange={(v) => setValue('personType', v)} disabled={lockType}>
                 <SelectTrigger id="personType">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="SELLER">Seller</SelectItem>
-                  <SelectItem value="BUYER">Buyer</SelectItem>
+                  <SelectItem value="SELLER">{t('Seller')}</SelectItem>
+                  <SelectItem value="BUYER">{t('Buyer')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="personName">Name</Label>
-              <Input id="personName" placeholder="Full name" {...register('personName')} />
+              <Label htmlFor="personName">{t('Name')}</Label>
+              <Input id="personName" placeholder={t('Full name')} {...register('personName')} />
               {errors.personName && <p className="text-sm text-destructive">{errors.personName.message}</p>}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="mobileNumber">Mobile Number</Label>
-              <Input id="mobileNumber" placeholder="9876543210" {...register('mobileNumber')} />
-              {errors.mobileNumber && <p className="text-sm text-destructive">{errors.mobileNumber.message}</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="mobileNumber">{t('Mobile Number')}</Label>
+                <MobileInput id="mobileNumber" {...register('mobileNumber')} />
+                {errors.mobileNumber && <p className="text-sm text-destructive">{errors.mobileNumber.message}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="alternateMobile">{t('Other number (optional)')}</Label>
+                <MobileInput id="alternateMobile" autoComplete="off" {...register('alternateMobile')} />
+                {errors.alternateMobile && <p className="text-sm text-destructive">{errors.alternateMobile.message}</p>}
+              </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
-              <Textarea id="address" placeholder="Address (optional)" {...register('address')} />
+              <Label htmlFor="address">{t('Address')}</Label>
+              <Textarea id="address" placeholder={t('Address (optional)')} {...register('address')} />
             </div>
 
             <Button type="submit" className="w-full" disabled={loading || busy}>
-              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : submitLabel}
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving...')}</> : submitLabel}
             </Button>
           </form>
 
@@ -334,7 +373,7 @@ export function PersonFormDialog({
                   </motion.div>
                 </div>
                 <Button className="w-full" onClick={() => (onDone ? onDone() : onOpenChange(false))}>
-                  Done
+                  {t('Done')}
                 </Button>
               </motion.div>
             )}

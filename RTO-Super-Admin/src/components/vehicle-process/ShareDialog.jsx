@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { t } from '@/i18n'
 
 /**
  * Custom share menu for a stored document — WhatsApp or email only. Shares a LINK to the file (the
@@ -21,7 +22,7 @@ import { Button } from '@/components/ui/button'
  */
 export function ShareDialog({ open, onOpenChange, photo }) {
   const url = photo?.photoUrl || ''
-  const title = photo?.category || 'Document'
+  const title = photo?.category || t('Document')
   const close = () => onOpenChange(false)
 
   const shareWhatsApp = () => {
@@ -41,7 +42,7 @@ export function ShareDialog({ open, onOpenChange, photo }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xs">
         <DialogHeader>
-          <DialogTitle>Share document</DialogTitle>
+          <DialogTitle>{t('Share document')}</DialogTitle>
           <DialogDescription className="truncate">{title}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
@@ -49,7 +50,7 @@ export function ShareDialog({ open, onOpenChange, photo }) {
             <MessageCircle className="mr-2 h-4 w-4 text-success" /> WhatsApp
           </Button>
           <Button variant="outline" className="justify-start" onClick={shareEmail}>
-            <Mail className="mr-2 h-4 w-4 text-primary" /> Email
+            <Mail className="mr-2 h-4 w-4 text-primary" /> {t('Email')}
           </Button>
         </div>
       </DialogContent>

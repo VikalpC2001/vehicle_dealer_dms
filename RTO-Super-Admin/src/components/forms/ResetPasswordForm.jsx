@@ -13,14 +13,15 @@ import { authService } from '@/services/authService'
 import { usePasswordReset } from '@/context/PasswordResetContext'
 import { getPasswordStrength } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { t, tn } from '@/i18n'
 
 const schema = z
   .object({
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    password: z.string().min(8, t('Password must be at least {count} characters', { count: 8 })),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
+    message: t('Passwords do not match'),
     path: ['confirmPassword'],
   })
 
@@ -46,13 +47,13 @@ export function ResetPasswordForm() {
       const result = await authService.resetPassword(newPassword, resetToken)
       clearResetFlow()
       setSuccess(true)
-      toast({ title: 'Password reset', description: result.message, variant: 'success' })
+      toast({ title: t('Password reset'), description: t(result.message), variant: 'success' })
       setTimeout(() => navigate('/login'), 2500)
     } catch (err) {
       const status = err?.response?.status
       const message = authService.getErrorMessage(err, 'Unable to reset password.')
 
-      toast({ title: 'Reset failed', description: message, variant: 'destructive' })
+      toast({ title: t('Reset failed'), description: message, variant: 'destructive' })
 
       if (status === 401) {
         clearResetFlow()
@@ -71,8 +72,8 @@ export function ResetPasswordForm() {
         className="w-full max-w-md text-center"
       >
         <CheckCircle2 className="mx-auto h-16 w-16 text-success mb-4" />
-        <h2 className="text-2xl font-bold">Password updated</h2>
-        <p className="mt-2 text-muted-foreground">Redirecting to login...</p>
+        <h2 className="text-2xl font-bold">{t('Password updated')}</h2>
+        <p className="mt-2 text-muted-foreground">{t('Redirecting to login...')}</p>
       </motion.div>
     )
   }
@@ -88,20 +89,20 @@ export function ResetPasswordForm() {
         <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl gradient-bg">
           <KeyRound className="h-6 w-6 text-white" />
         </div>
-        <h2 className="text-3xl font-bold">Set new password</h2>
+        <h2 className="text-3xl font-bold">{t('Set new password')}</h2>
         <p className="mt-2 text-muted-foreground">
-          Choose a strong password with at least 8 characters.
+          {t('Choose a strong password with at least {count} characters.', { count: 8 })}
         </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="space-y-2">
-          <Label htmlFor="password">New password</Label>
+          <Label htmlFor="password">{t('New password')}</Label>
           <div className="relative">
             <Input
               id="password"
               type={showPassword ? 'text' : 'password'}
-              placeholder="Enter new password"
+              placeholder={t('Enter new password')}
               {...register('password')}
             />
             <button
@@ -116,7 +117,7 @@ export function ResetPasswordForm() {
             <div className="space-y-1">
               <Progress value={strength.percent} className="h-1.5" indicatorClassName={strength.color} />
               <p className="text-xs text-muted-foreground">
-                Strength: <span className={`font-medium ${strength.textColor}`}>{strength.label}</span>
+                {tn('Strength: {label}', { label: <span className={`font-medium ${strength.textColor}`}>{strength.label}</span> })}
               </p>
             </div>
           )}
@@ -124,12 +125,12 @@ export function ResetPasswordForm() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="confirmPassword">Confirm password</Label>
+          <Label htmlFor="confirmPassword">{t('Confirm password')}</Label>
           <div className="relative">
             <Input
               id="confirmPassword"
               type={showConfirm ? 'text' : 'password'}
-              placeholder="Confirm new password"
+              placeholder={t('Confirm new password')}
               {...register('confirmPassword')}
             />
             <button
@@ -146,7 +147,7 @@ export function ResetPasswordForm() {
         </div>
 
         <Button type="submit" className="w-full" size="lg" disabled={loading}>
-          {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Resetting...</> : 'Reset Password'}
+          {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Resetting...')}</> : t('Reset Password')}
         </Button>
       </form>
     </motion.div>

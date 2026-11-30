@@ -6,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { t } from '@/i18n'
 
 /** Sentinel value for "no reference selected" (Radix Select can't use an empty-string value). */
 export const NO_REFERENCE = '__none__'
@@ -37,10 +38,10 @@ export function RefSelect({ id, label, value, onValueChange, references }) {
         onValueChange={(val) => onValueChange(val === NO_REFERENCE ? '' : val)}
       >
         <SelectTrigger id={id}>
-          <SelectValue placeholder="Select a reference" />
+          <SelectValue placeholder={t('Select a reference')} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NO_REFERENCE}>No reference</SelectItem>
+          <SelectItem value={NO_REFERENCE}>{t('No reference')}</SelectItem>
           {references.map((ref) => (
             <SelectItem key={ref.referenceId} value={ref.referenceId}>
               {ref.referenceName} ({ref.referenceNumber})

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getPaginationSummary } from '@/lib/pagination'
 import { cn } from '@/lib/utils'
+import { t, localDigits } from '@/i18n'
 
 /**
  * Standard pagination footer for all data tables.
@@ -37,7 +38,7 @@ export function TablePagination({
         'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between',
         className
       )}
-      aria-label="Table pagination"
+      aria-label={t('Table pagination')}
     >
       <p className="text-sm text-muted-foreground">{summary}</p>
       <div className="flex items-center gap-2 self-end sm:self-auto">
@@ -46,19 +47,19 @@ export function TablePagination({
           size="sm"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          aria-label="Previous page"
+          aria-label={t('Previous page')}
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
         <span className="min-w-[3.5rem] text-center text-sm font-medium" aria-live="polite">
-          {page} / {totalPages}
+          {localDigits(page)} / {localDigits(totalPages)}
         </span>
         <Button
           variant="outline"
           size="sm"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          aria-label="Next page"
+          aria-label={t('Next page')}
         >
           <ChevronRight className="h-4 w-4" />
         </Button>

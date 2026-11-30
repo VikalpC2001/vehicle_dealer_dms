@@ -1,20 +1,23 @@
 import { clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { getDateLocale, localDigits, t } from '@/i18n'
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs))
 }
 
+/** A date on screen, e.g. "30 Nov 2026" (Gujarati month + digits in Gujarati mode). */
 export function formatDate(date) {
-  return new Intl.DateTimeFormat('en-IN', {
+  return new Intl.DateTimeFormat(getDateLocale(), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   }).format(new Date(date))
 }
 
+/** A date and time on screen, e.g. "30 Nov 2026, 03:05 pm". */
 export function formatDateTime(date) {
-  return new Intl.DateTimeFormat('en-IN', {
+  return new Intl.DateTimeFormat(getDateLocale(), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -23,9 +26,10 @@ export function formatDateTime(date) {
   }).format(new Date(date))
 }
 
+/** Full month names in the current language (display only). */
 export const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  t('January'), t('February'), t('March'), t('April'), t('May'), t('June'),
+  t('July'), t('August'), t('September'), t('October'), t('November'), t('December'),
 ]
 
 /** Month number (1-12) → full month name, or '' when out of range/empty. */
@@ -36,15 +40,21 @@ export function monthName(month) {
 
 /** Human "manufacture" label from a 1-12 month + year, e.g. "June 2019" / "2019" / "June" / ''. */
 export function formatManufacture(month, year) {
-  return [monthName(month), year || ''].filter(Boolean).join(' ')
+  return [monthName(month), year ? localDigits(year) : ''].filter(Boolean).join(' ')
 }
 
+const wholeRupees = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+})
+
+/**
+ * Whole-rupee INR on screen, e.g. "₹45,000". Indian grouping always comes from en-IN (the Gujarati
+ * locale groups money the Western way); Gujarati mode only swaps the digits.
+ */
 export function formatCurrency(amount) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(amount)
+  return localDigits(wholeRupees.format(amount))
 }
 
 export function getInitials(name) {
@@ -76,10 +86,10 @@ export function downloadCSV(data, filename) {
 
 // One entry per strength level: its name, the bar fill and the matching text colour.
 const PASSWORD_STRENGTH_LEVELS = [
-  { label: 'Weak', color: 'bg-destructive', textColor: 'text-destructive' },
-  { label: 'Fair', color: 'bg-warning', textColor: 'text-warning' },
-  { label: 'Good', color: 'bg-accent', textColor: 'text-accent' },
-  { label: 'Strong', color: 'bg-success', textColor: 'text-success' },
+  { label: t('Weak'), color: 'bg-destructive', textColor: 'text-destructive' },
+  { label: t('Fair'), color: 'bg-warning', textColor: 'text-warning' },
+  { label: t('Good'), color: 'bg-accent', textColor: 'text-accent' },
+  { label: t('Strong'), color: 'bg-success', textColor: 'text-success' },
 ]
 
 export function getPasswordStrength(password) {

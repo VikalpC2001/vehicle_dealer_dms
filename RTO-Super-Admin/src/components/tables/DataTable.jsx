@@ -9,6 +9,7 @@ import { TablePagination } from '@/components/tables/TablePagination'
 import { TableLoadingSkeleton } from '@/components/tables/TableLoadingSkeleton'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { downloadCSV } from '@/lib/utils'
+import { t } from '@/i18n'
 
 /**
  * Unified data table for client-side and server-side paginated lists.
@@ -53,8 +54,8 @@ export function DataTable({
   onPageChange,
   isLoading = false,
   isFetching = false,
-  emptyTitle = 'No data found',
-  emptyDescription = 'Try adjusting your search or filters.',
+  emptyTitle = t('No data found'),
+  emptyDescription = t('Try adjusting your search or filters.'),
   exportFilename = 'export.csv',
   itemLabel = 'items',
   showExport = true,
@@ -158,7 +159,7 @@ export function DataTable({
         <div className="flex items-center justify-between gap-4">
           {bulkActions && selected.length > 0 ? (
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">{selected.length} selected</span>
+              <span className="text-sm text-muted-foreground">{t('{count} selected', { count: selected.length })}</span>
               {bulkActions(selected)}
             </div>
           ) : (
@@ -168,7 +169,7 @@ export function DataTable({
             <div className="ml-auto">
               <Button variant="outline" size="sm" onClick={handleExport}>
                 <Download className="mr-2 h-4 w-4" />
-                Export CSV
+                {t('Export CSV')}
               </Button>
             </div>
           )}
@@ -184,7 +185,7 @@ export function DataTable({
                   <Checkbox
                     checked={selected.length === visibleData.length && visibleData.length > 0}
                     onCheckedChange={toggleAll}
-                    aria-label="Select all rows"
+                    aria-label={t('Select all rows')}
                   />
                 </TableHead>
               )}
@@ -220,7 +221,7 @@ export function DataTable({
                       <Checkbox
                         checked={selected.includes(rowId)}
                         onCheckedChange={() => toggleRow(rowId)}
-                        aria-label={`Select row ${rowId}`}
+                        aria-label={t('Select row {id}', { id: String(rowId) })}
                       />
                     </TableCell>
                   )}

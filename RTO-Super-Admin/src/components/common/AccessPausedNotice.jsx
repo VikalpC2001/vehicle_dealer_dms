@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { AccessPausedDialog } from '@/components/modals/AccessPausedDialog'
 import { useAuth } from '@/context/AuthContext'
+import { t } from '@/i18n'
 
 /**
  * App-wide host for the "Access paused" popup. Mounted once inside the router (outside `<Routes>`)
@@ -16,5 +17,5 @@ export function AccessPausedNotice() {
     navigate('/login', { replace: true })
   }
 
-  return <AccessPausedDialog open={!!pausedNotice} message={pausedNotice?.message} onConfirm={handleConfirm} />
+  return <AccessPausedDialog open={!!pausedNotice} message={t(pausedNotice?.message)} onConfirm={handleConfirm} />
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { BadgeCheck, Sparkles, Plus, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { t } from '@/i18n'
 
 /** Stylized scooter (step-through two-wheeler) with continuously spinning wheel groups. */
 function ScooterGraphic() {
@@ -72,8 +73,8 @@ export function ProcessCreatedScreen({ vehicle = {}, onAddNew, onViewDetails }) 
 
   useEffect(() => {
     if (reduce) return
-    const t = setTimeout(() => setPhase('success'), 1600)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setPhase('success'), 1600)
+    return () => clearTimeout(timer)
   }, [reduce])
 
   return (
@@ -144,7 +145,7 @@ export function ProcessCreatedScreen({ vehicle = {}, onAddNew, onViewDetails }) 
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: reduce ? 0 : 0.2 }}
       >
-        Process Created Successfully!
+        {t('Process Created Successfully!')}
       </motion.h1>
 
       {/* Vehicle number rendered as a number plate; model below. */}
@@ -176,10 +177,10 @@ export function ProcessCreatedScreen({ vehicle = {}, onAddNew, onViewDetails }) 
         transition={{ delay: reduce ? 0 : 0.45 }}
       >
         <Button className="sm:min-w-44" onClick={onAddNew}>
-          <Plus className="mr-2 h-4 w-4" /> Add New Process
+          <Plus className="mr-2 h-4 w-4" /> {t('Add New Process')}
         </Button>
         <Button variant="outline" className="sm:min-w-44" onClick={onViewDetails}>
-          <FileText className="mr-2 h-4 w-4" /> View Process Details
+          <FileText className="mr-2 h-4 w-4" /> {t('View Process Details')}
         </Button>
       </motion.div>
     </div>

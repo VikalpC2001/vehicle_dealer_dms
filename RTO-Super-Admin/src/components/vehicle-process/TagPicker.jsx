@@ -15,9 +15,10 @@ import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { useAuth } from '@/context/AuthContext'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
-function tagId(t) {
-  return t?.tagId ?? t?.id
+function tagId(tag) {
+  return tag?.tagId ?? tag?.id
 }
 
 /**
@@ -75,45 +76,45 @@ export function TagPicker({ processId, value = [], dealerId }) {
       // Agent surfaces that carry a denormalized copy of the process's tags.
       queryClient.invalidateQueries({ queryKey: ['agent-board-processes'] })
       queryClient.invalidateQueries({ queryKey: ['agent-assignments'] })
-      toast({ title: 'Tags updated', variant: 'success' })
+      toast({ title: t('Tags updated'), variant: 'success' })
       setOpen(false)
     },
-    onError: (err) => toast({ title: 'Could not update tags', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not update tags'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {value.length > 0 ? (
-        value.map((t) => <TagChip key={tagId(t)} name={t.tagName} colour={t.colour} />)
+        value.map((tag) => <TagChip key={tagId(tag)} name={tag.tagName} colour={tag.colour} />)
       ) : (
-        <span className="text-sm text-muted-foreground">No tags</span>
+        <span className="text-sm text-muted-foreground">{t('No tags')}</span>
       )}
 
       <DropdownMenu open={open} onOpenChange={handleOpenChange}>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" className="h-7">
-            <Tags className="mr-1.5 h-3.5 w-3.5" /> Edit tags
+            <Tags className="mr-1.5 h-3.5 w-3.5" /> {t('Edit tags')}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64 p-0">
           {isLoading ? (
-            <p className="px-3 py-4 text-sm text-muted-foreground">Loading…</p>
+            <p className="px-3 py-4 text-sm text-muted-foreground">{t('Loading…')}</p>
           ) : tags.length === 0 ? (
             <div className="px-3 py-4 text-sm text-muted-foreground">
-              <p>No tags defined yet.</p>
+              <p>{t('No tags defined yet.')}</p>
               <Link
                 to={manageTagsTo}
                 onClick={() => setOpen(false)}
                 className="mt-1 inline-flex items-center text-primary hover:underline"
               >
-                <Plus className="mr-1 h-3.5 w-3.5" /> {isAgent ? 'Manage tags for this dealer' : 'Create tags in Settings'}
+                <Plus className="mr-1 h-3.5 w-3.5" /> {isAgent ? t('Manage tags for this dealer') : t('Create tags in Settings')}
               </Link>
             </div>
           ) : (
             <>
               <div className="max-h-64 overflow-y-auto p-1">
-                {tags.map((t) => {
-                  const id = tagId(t)
+                {tags.map((tag) => {
+                  const id = tagId(tag)
                   return (
                     <DropdownMenuCheckboxItem
                       key={id}
@@ -121,7 +122,7 @@ export function TagPicker({ processId, value = [], dealerId }) {
                       onCheckedChange={() => toggle(id)}
                       onSelect={(e) => e.preventDefault()}
                     >
-                      <TagChip name={t.tagName} colour={t.colour} />
+                      <TagChip name={tag.tagName} colour={tag.colour} />
                     </DropdownMenuCheckboxItem>
                   )
                 })}
@@ -129,9 +130,9 @@ export function TagPicker({ processId, value = [], dealerId }) {
               <div className="flex justify-end border-t border-border p-2">
                 <Button size="sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
                   {saveMutation.isPending ? (
-                    <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving…</>
+                    <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> {t('Saving…')}</>
                   ) : (
-                    <><Check className="mr-1.5 h-3.5 w-3.5" /> Save</>
+                    <><Check className="mr-1.5 h-3.5 w-3.5" /> {t('Save')}</>
                   )}
                 </Button>
               </div>

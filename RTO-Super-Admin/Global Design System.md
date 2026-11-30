@@ -1,10 +1,10 @@
-# RTO Super Admin — Global Design System
+# E Dealer Book — Global Design System
 
 **Version:** 1.0  
 **Last Updated:** June 2025  
 **Status:** Single source of truth for all UI decisions
 
-This document defines the visual language, component standards, layout rules, and interaction patterns for the RTO Super Admin application. Every new screen, component, and feature must conform to these guidelines.
+This document defines the visual language, component standards, layout rules, and interaction patterns for the E Dealer Book application. Every new screen, component, and feature must conform to these guidelines.
 
 ---
 
@@ -33,7 +33,7 @@ This document defines the visual language, component standards, layout rules, an
 
 ### Brand Personality
 
-The RTO Super Admin interface is an **enterprise SaaS admin panel**. It must feel:
+The E Dealer Book interface is an **enterprise SaaS admin panel**. It must feel:
 
 | Attribute | Description |
 |-----------|-------------|

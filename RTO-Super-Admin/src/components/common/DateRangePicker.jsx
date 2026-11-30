@@ -8,22 +8,25 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
-import { DATE_PRESETS, computePreset, startOfDay, endOfDay, parseLocalDate } from '@/lib/dateRanges'
+import { DATE_PRESETS, presetRange, startOfDay, endOfDay, parseLocalDate } from '@/lib/dateRanges'
+import { t } from '@/i18n'
 
 /**
  * Analytics date-range filter with quick presets (Today/Yesterday/Tomorrow, This/Last week,
- * This/Last month) + Custom (two date inputs) + All time (default). Calls `onChange(range)` where
+ * This/Last month, This/Last year) + Custom (two date inputs) + All time. Calls `onChange(range)` where
  * `range` is `null` (All time) or `{ from: Date, to: Date, label: string }` (inclusive).
+ *
+ * It starts on `defaultPreset` (All time unless set) and does not report that first value: start the
+ * page's own state from `presetRange(defaultPreset)` so both agree.
  *
  * @param {object} props
  * @param {(range: {from: Date, to: Date, label: string} | null) => void} props.onChange
+ * @param {string} [props.defaultPreset] - Preset key shown first, e.g. `'thisYear'`.
  */
-export function DateRangePicker({ onChange }) {
-  const [preset, setPreset] = useState('all')
+export function DateRangePicker({ onChange, defaultPreset = 'all' }) {
+  const [preset, setPreset] = useState(defaultPreset)
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
-
-  const labelOf = (key) => DATE_PRESETS.find((p) => p.key === key)?.label ?? 'All time'
 
   const emitCustom = (fromStr, toStr) => {
     let from = parseLocalDate(fromStr)
@@ -33,7 +36,7 @@ export function DateRangePicker({ onChange }) {
       return
     }
     if (from > to) [from, to] = [to, from] // tolerate reversed inputs
-    onChange({ from: startOfDay(from), to: endOfDay(to), label: 'Custom' })
+    onChange({ from: startOfDay(from), to: endOfDay(to), label: t('Custom') })
   }
 
   const handlePreset = (key) => {
@@ -42,15 +45,14 @@ export function DateRangePicker({ onChange }) {
       emitCustom(customFrom, customTo)
       return
     }
-    const range = computePreset(key)
-    onChange(range ? { ...range, label: labelOf(key) } : null)
+    onChange(presetRange(key))
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <CalendarRange className="h-4 w-4 shrink-0 text-muted-foreground" />
       <Select value={preset} onValueChange={handlePreset}>
-        <SelectTrigger className="w-40" aria-label="Date range">
+        <SelectTrigger className="w-40" aria-label={t('Date range')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -73,9 +75,9 @@ export function DateRangePicker({ onChange }) {
               emitCustom(e.target.value, customTo)
             }}
             className="w-40"
-            aria-label="From date"
+            aria-label={t('From date')}
           />
-          <span className="text-sm text-muted-foreground">to</span>
+          <span className="text-sm text-muted-foreground">{t('to')}</span>
           <Input
             type="date"
             value={customTo}
@@ -85,7 +87,7 @@ export function DateRangePicker({ onChange }) {
               emitCustom(customFrom, e.target.value)
             }}
             className="w-40"
-            aria-label="To date"
+            aria-label={t('To date')}
           />
         </div>
       )}

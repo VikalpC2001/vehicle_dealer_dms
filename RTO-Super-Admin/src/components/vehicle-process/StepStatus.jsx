@@ -5,9 +5,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { PROCESS_STATUSES } from '@/lib/processStatus'
+import { t, tn } from '@/i18n'
 
 // Open (default, status-less) plus the fixed terminal statuses, each with its own colour.
-const STATUS_OPTIONS = [{ value: null, label: 'Open', colour: '#f59e0b' }, ...PROCESS_STATUSES]
+const STATUS_OPTIONS = [{ value: null, label: t('Open'), colour: '#f59e0b' }, ...PROCESS_STATUSES]
 
 /**
  * Step 5 — pick the process lifecycle status as an inline coloured card selector plus an optional,
@@ -41,8 +42,10 @@ export function StepStatus({ allowStatus = true }) {
   useEffect(() => {
     if (!allowStatus) return
     if (getValues('statusTouched')) {
-      // Respect the user's choice; only correct an impossible SOLD-without-buyer (buyer later removed).
+      // Respect the user's choice; only correct the impossible ones: SOLD without a buyer (buyer later
+      // removed), or Open with a buyer (a vehicle with a buyer can't be Open).
       if (status === 'SOLD' && !hasBuyer) onStatusChange(null)
+      else if (status === null && hasBuyer) onStatusChange('SOLD')
       return
     }
     const desired = hasBuyer ? 'SOLD' : null
@@ -64,16 +67,18 @@ export function StepStatus({ allowStatus = true }) {
       {allowStatus ? (
         <>
           <div className="text-center sm:text-left">
-            <h3 className="text-sm font-semibold text-muted-foreground">Status</h3>
+            <h3 className="text-sm font-semibold text-muted-foreground">{t('Status')}</h3>
             <p className="text-xs text-muted-foreground">
-              Leave it <span className="font-medium text-foreground">Open</span> to keep working on it, or set a final status.
+              {tn('Leave it {open} to keep working on it, or set a final status.', {
+                open: <span className="font-medium text-foreground">{t('Open')}</span>,
+              })}
             </p>
           </div>
 
           <div className="flex flex-wrap justify-center gap-3">
             {STATUS_OPTIONS.map((opt) => {
               const selected = status === opt.value
-              const disabled = opt.value === 'SOLD' && !hasBuyer
+              const disabled = (opt.value === 'SOLD' && !hasBuyer) || (opt.value === null && hasBuyer)
               return (
                 <button
                   key={opt.value ?? 'OPEN'}
@@ -81,7 +86,13 @@ export function StepStatus({ allowStatus = true }) {
                   onClick={() => !disabled && pickStatus(opt.value)}
                   disabled={disabled}
                   aria-pressed={selected}
-                  title={disabled ? 'Add a buyer in the Seller & Buyer step to mark this as Sold.' : undefined}
+                  title={
+                    disabled
+                      ? opt.value === null
+                        ? t('A vehicle with a buyer cannot be Open.')
+                        : t('Add a buyer in the Seller & Buyer step to mark this as Sold.')
+                      : undefined
+                  }
                   style={selected ? { borderColor: opt.colour, boxShadow: `0 0 0 1px ${opt.colour}` } : undefined}
                   className={cn(
                     'relative flex min-w-[7.5rem] flex-1 basis-32 flex-col items-center gap-2 rounded-xl border bg-card p-4 text-center transition-colors sm:max-w-[10rem]',
@@ -97,23 +108,32 @@ export function StepStatus({ allowStatus = true }) {
             })}
           </div>
 
+          {hasBuyer && (
+            <p className="text-center text-xs text-muted-foreground">
+              {tn('A vehicle with a buyer can’t be {open}. To reopen it later, revoke the buyer on the vehicle page.', {
+                open: <span className="font-medium text-foreground">{t('Open')}</span>,
+              })}
+            </p>
+          )}
           {!hasBuyer && (
             <p className="text-center text-xs text-muted-foreground">
-              Add a buyer in the <span className="font-medium text-foreground">Seller &amp; Buyer</span> step to
-              mark this process as <span className="font-medium text-foreground">Sold</span>.
+              {tn('Add a buyer in the {step} step to mark this process as {sold}.', {
+                step: <span className="font-medium text-foreground">{t('Seller & Buyer')}</span>,
+                sold: <span className="font-medium text-foreground">{t('Sold')}</span>,
+              })}
             </p>
           )}
         </>
       ) : (
         <p className="text-center text-xs text-muted-foreground sm:text-left">
-          Lifecycle status is set by the dealer.
+          {t('Lifecycle status is set by the dealer.')}
         </p>
       )}
 
       <div className="mx-auto w-full max-w-xs space-y-2 text-center">
-        <Label htmlFor="dealNumber">Deal Number</Label>
-        <Input id="dealNumber" placeholder="e.g. DL-2026-014" className="text-center" {...register('dealNumber')} />
-        <p className="text-xs text-muted-foreground">Optional</p>
+        <Label htmlFor="dealNumber">{t('Deal Number')}</Label>
+        <Input id="dealNumber" placeholder={t('e.g. {example}', { example: 'DL-2026-014' })} className="text-center" {...register('dealNumber')} />
+        <p className="text-xs text-muted-foreground">{t('Optional')}</p>
       </div>
     </div>
   )

@@ -1,5 +1,6 @@
 import { ProcessBinList } from '@/components/vehicle-process/ProcessBinList'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
+import { t } from '@/i18n'
 
 /**
  * Dealer recycle bin — soft-deleted vehicle processes for the caller's dealer (token-scoped).
@@ -8,8 +9,8 @@ import { vehicleProcessService } from '@/services/vehicleProcessService'
 export default function DealerBin() {
   return (
     <ProcessBinList
-      title="Bin"
-      description="Deleted processes are kept here for 7 days. Restore them or delete them permanently."
+      title={t('Bin')}
+      description={t('Deleted processes are kept here for {days} days. Restore them or delete them permanently.', { days: 7 })}
       binQueryKey={['vehicle-processes', 'bin']}
       loadBin={({ page, limit }) => vehicleProcessService.getBin({ page, limit })}
     />

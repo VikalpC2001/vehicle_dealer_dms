@@ -15,6 +15,8 @@ import { getErrorMessage } from '@/lib/authErrors'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { toast } from '@/hooks/use-toast'
 import { defaultDealerValues } from '@/components/forms/DealerForm'
+import { normalizeMobile } from '@/lib/inputMasks'
+import { t, localDigits } from '@/i18n'
 
 const DEALER_PAGE_SIZE = PAGE_SIZE.crud
 
@@ -27,10 +29,10 @@ function mapDealerToForm(dealer) {
     city: dealer.city ?? '',
     state: dealer.state ?? '',
     pincode: dealer.pincode ?? '',
-    mobileNo: dealer.mobileNo ?? '',
+    mobileNo: normalizeMobile(dealer.mobileNo),
     emailId: dealer.emailId ?? '',
     displayName: dealer.displayName ?? '',
-    whatsappNo: dealer.whatsappNo ?? '',
+    whatsappNo: normalizeMobile(dealer.whatsappNo),
     isSubscribe: Boolean(dealer.isSubscribe),
   }
 }
@@ -57,11 +59,11 @@ export default function Dealers() {
     mutationFn: dealerService.create,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealers'] })
-      toast({ title: 'Dealer added', description: 'New dealer has been created successfully.', variant: 'success' })
+      toast({ title: t('Dealer added'), description: t('New dealer has been created successfully.'), variant: 'success' })
       setFormOpen(false)
     },
     onError: (err) => {
-      toast({ title: 'Failed to add dealer', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Failed to add dealer'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -69,11 +71,11 @@ export default function Dealers() {
     mutationFn: ({ id, payload }) => dealerService.update(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealers'] })
-      toast({ title: 'Dealer updated', description: 'Dealer details saved successfully.', variant: 'success' })
+      toast({ title: t('Dealer updated'), description: t('Dealer details saved successfully.'), variant: 'success' })
       setEditDealer(null)
     },
     onError: (err) => {
-      toast({ title: 'Failed to update dealer', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Failed to update dealer'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -81,12 +83,12 @@ export default function Dealers() {
     mutationFn: (id) => dealerService.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealers'] })
-      toast({ title: 'Dealer deleted', description: 'The dealer has been removed.', variant: 'success' })
+      toast({ title: t('Dealer deleted'), description: t('The dealer has been removed.'), variant: 'success' })
       setDeleteTarget(null)
       if (dealers.length === 1 && page > 1) setPage((current) => current - 1)
     },
     onError: (err) => {
-      toast({ title: 'Failed to delete dealer', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Failed to delete dealer'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -96,10 +98,10 @@ export default function Dealers() {
     mutationFn: ({ id, isActive }) => dealerService.setAccess(id, isActive),
     onSuccess: (_res, vars) => {
       toast({
-        title: vars.isActive ? 'Access resumed' : 'Access paused',
+        title: vars.isActive ? t('Access resumed') : t('Access paused'),
         description: vars.isActive
-          ? 'The dealer and its users can sign in again.'
-          : 'The dealer and its users are signed out until access is resumed.',
+          ? t('The dealer and its users can sign in again.')
+          : t('The dealer and its users are signed out until access is resumed.'),
         variant: 'success',
       })
       setPauseTarget(null)
@@ -107,7 +109,7 @@ export default function Dealers() {
       return queryClient.invalidateQueries({ queryKey: ['dealers'] })
     },
     onError: (err) => {
-      toast({ title: 'Failed to update access', description: getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Failed to update access'), description: getErrorMessage(err), variant: 'destructive' })
     },
   })
 
@@ -134,25 +136,25 @@ export default function Dealers() {
     () => [
       {
         key: 'firmName',
-        label: 'Firm Name',
+        label: t('Firm Name'),
         render: (row) => <span className="font-semibold">{row.firmName}</span>,
       },
-      { key: 'dealerName', label: 'Dealer Name' },
-      { key: 'city', label: 'City' },
-      { key: 'mobileNo', label: 'Mobile' },
-      { key: 'emailId', label: 'Email' },
+      { key: 'dealerName', label: t('Dealer Name') },
+      { key: 'city', label: t('City') },
+      { key: 'mobileNo', label: t('Mobile') },
+      { key: 'emailId', label: t('Email') },
       {
         key: 'isSubscribe',
-        label: 'Subscribed',
+        label: t('Subscribed'),
         render: (row) => (
           <Badge variant={row.isSubscribe ? 'success' : 'secondary'}>
-            {row.isSubscribe ? 'Yes' : 'No'}
+            {row.isSubscribe ? t('Yes') : t('No')}
           </Badge>
         ),
       },
       {
         key: 'isActive',
-        label: 'Access',
+        label: t('Access'),
         render: (row) => {
           // Placeholder dealers have no login, so there is no access to pause.
           if (row.isPlaceholder) return <span className="text-muted-foreground">—</span>
@@ -165,26 +167,26 @@ export default function Dealers() {
                 onCheckedChange={(checked) =>
                   checked ? setAccess({ id: getDealerId(row), isActive: true }) : setPauseTarget(row)
                 }
-                aria-label={`Access for ${row.firmName ?? 'dealer'}`}
+                aria-label={t('Access for {name}', { name: row.firmName ?? t('dealer') })}
               />
-              <Badge variant={active ? 'success' : 'warning'}>{active ? 'Active' : 'Paused'}</Badge>
+              <Badge variant={active ? 'success' : 'warning'}>{active ? t('Active') : t('Paused')}</Badge>
             </div>
           )
         },
       },
       {
-        label: 'Actions',
+        label: t('Actions'),
         render: (row) => (
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={() => openEdit(row)} aria-label="Edit dealer">
+            <Button variant="ghost" size="icon" onClick={() => openEdit(row)} aria-label={t('Edit dealer')}>
               <Edit className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setSlotsDealer(row)}
-              aria-label="Set agent slots"
-              title="Agent slots"
+              aria-label={t('Set agent slots')}
+              title={t('Agent slots')}
             >
               <UserCog className="h-4 w-4" />
             </Button>
@@ -192,7 +194,7 @@ export default function Dealers() {
               variant="ghost"
               size="icon"
               onClick={() => setDeleteTarget(row)}
-              aria-label="Delete dealer"
+              aria-label={t('Delete dealer')}
             >
               <Trash2 className="h-4 w-4 text-destructive" />
             </Button>
@@ -212,11 +214,11 @@ export default function Dealers() {
         className="flex flex-col md:flex-row md:items-center md:justify-between gap-4"
       >
         <div>
-          <h1 className="text-3xl font-bold">Dealer Management</h1>
-          <p className="text-muted-foreground mt-1">Add, view, update, and remove registered dealers</p>
+          <h1 className="text-3xl font-bold">{t('Dealer Management')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Add, view, update, and remove registered dealers')}</p>
         </div>
         <Button onClick={() => setFormOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> Add Dealer
+          <Plus className="mr-2 h-4 w-4" /> {t('Add Dealer')}
         </Button>
       </motion.div>
 
@@ -227,8 +229,8 @@ export default function Dealers() {
               <Store className="h-6 w-6 text-white" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{total}</p>
-              <p className="text-sm text-muted-foreground">Total Dealers</p>
+              <p className="text-2xl font-bold">{localDigits(total)}</p>
+              <p className="text-sm text-muted-foreground">{t('Total Dealers')}</p>
             </div>
           </CardContent>
         </Card>
@@ -245,9 +247,9 @@ export default function Dealers() {
         onPageChange={setPage}
         isLoading={isLoading}
         isFetching={isFetching}
-        itemLabel="dealers"
-        emptyTitle="No dealers found"
-        emptyDescription="Add your first dealer to get started."
+        itemLabel={t('dealers')}
+        emptyTitle={t('No dealers found')}
+        emptyDescription={t('Add your first dealer to get started.')}
         showExport={false}
         selectable={false}
         getRowId={getDealerId}
@@ -256,22 +258,22 @@ export default function Dealers() {
       <DealerFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
-        title="Add New Dealer"
-        description="Fill in the dealer details below. All fields marked in validation are required."
+        title={t('Add New Dealer')}
+        description={t('Fill in the dealer details below. All fields marked in validation are required.')}
         onSubmit={handleCreate}
         loading={createMutation.isPending}
-        submitLabel="Add Dealer"
+        submitLabel={t('Add Dealer')}
       />
 
       <DealerFormDialog
         open={!!editDealer}
         onOpenChange={(open) => !open && setEditDealer(null)}
-        title="Edit Dealer"
-        description={`Update details for ${editDealer?.firmName ?? 'dealer'}.`}
+        title={t('Edit Dealer')}
+        description={t('Update details for {name}.', { name: editDealer?.firmName ?? t('dealer') })}
         defaultValues={mapDealerToForm(editDealer)}
         onSubmit={handleUpdate}
         loading={updateMutation.isPending}
-        submitLabel="Save Changes"
+        submitLabel={t('Save Changes')}
       />
 
       <AgentSlotsDialog
@@ -283,9 +285,9 @@ export default function Dealers() {
       <ConfirmModal
         open={!!deleteTarget}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Delete Dealer"
-        description={`Are you sure you want to delete ${deleteTarget?.firmName ?? 'this dealer'}? This action cannot be undone.`}
-        confirmLabel="Delete"
+        title={t('Delete Dealer')}
+        description={t('Are you sure you want to delete {name}? This action cannot be undone.', { name: deleteTarget?.firmName ?? t('this dealer') })}
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(getDealerId(deleteTarget))}
         loading={deleteMutation.isPending}
@@ -294,9 +296,9 @@ export default function Dealers() {
       <ConfirmModal
         open={!!pauseTarget}
         onOpenChange={() => setPauseTarget(null)}
-        title="Pause Dealer Access"
-        description={`Pause access for ${pauseTarget?.firmName ?? 'this dealer'}? All users of this firm will be signed out immediately and cannot sign in until access is resumed.`}
-        confirmLabel="Pause Access"
+        title={t('Pause Dealer Access')}
+        description={t('Pause access for {name}? All users of this firm will be signed out immediately and cannot sign in until access is resumed.', { name: pauseTarget?.firmName ?? t('this dealer') })}
+        confirmLabel={t('Pause Access')}
         variant="destructive"
         onConfirm={() => setAccess({ id: getDealerId(pauseTarget), isActive: false })}
         loading={accessPending}

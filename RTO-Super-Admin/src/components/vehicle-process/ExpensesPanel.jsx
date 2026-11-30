@@ -9,6 +9,7 @@ import { ExpenseFormDialog } from './ExpenseFormDialog'
 import { processExpenseService } from '@/services/processExpenseService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t, localDigits } from '@/i18n'
 
 /** 2-decimal INR formatter (the shared `formatCurrency` is whole-rupee). */
 const inr = new Intl.NumberFormat('en-IN', {
@@ -17,7 +18,7 @@ const inr = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
-const formatMoney = (n) => inr.format(Number(n ?? 0))
+const formatMoney = (n) => localDigits(inr.format(Number(n ?? 0)))
 const getExpenseId = (e) => e?.expenseId ?? e?.id
 
 /** Maps a fetched expense row to the form's field shape. */
@@ -66,30 +67,30 @@ export function ExpensesPanel({ processId, dealerId }) {
     mutationFn: (values) => processExpenseService.create({ processId, ...toPayload(values) }, dealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Expense added', variant: 'success' })
+      toast({ title: t('Expense added'), variant: 'success' })
       setAddOpen(false)
     },
-    onError: (err) => toast({ title: 'Failed to add expense', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to add expense'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, values }) => processExpenseService.update(id, toPayload(values), dealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Expense updated', variant: 'success' })
+      toast({ title: t('Expense updated'), variant: 'success' })
       setEditExpense(null)
     },
-    onError: (err) => toast({ title: 'Failed to update expense', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to update expense'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (id) => processExpenseService.remove(id, dealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Expense deleted', variant: 'success' })
+      toast({ title: t('Expense deleted'), variant: 'success' })
       setDeleteTarget(null)
     },
-    onError: (err) => toast({ title: 'Failed to delete expense', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to delete expense'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   // Stable identity across unrelated re-renders (e.g. the shared-query refetch after a sibling
@@ -103,18 +104,18 @@ export function ExpensesPanel({ processId, dealerId }) {
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Receipt className="h-4 w-4 text-muted-foreground" /> Expenses
+          <Receipt className="h-4 w-4 text-muted-foreground" /> {t('Expenses')}
         </CardTitle>
         <Button size="sm" onClick={() => setAddOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add Expense
+          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Expense')}
         </Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : expenses.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No expenses recorded. Add costs like RTO fees, repairs, or commission to track net profit.
+            {t('No expenses recorded. Add costs like RTO fees, repairs, or commission to track net profit.')}
           </p>
         ) : (
           <>
@@ -131,10 +132,10 @@ export function ExpensesPanel({ processId, dealerId }) {
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="whitespace-nowrap text-sm font-medium">{formatMoney(e.amount)}</span>
-                    <Button variant="ghost" size="icon" onClick={() => setEditExpense(e)} aria-label="Edit expense">
+                    <Button variant="ghost" size="icon" onClick={() => setEditExpense(e)} aria-label={t('Edit expense')}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(e)} aria-label="Delete expense">
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(e)} aria-label={t('Delete expense')}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
@@ -142,7 +143,7 @@ export function ExpensesPanel({ processId, dealerId }) {
               ))}
             </div>
             <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-sm">
-              <span className="text-muted-foreground">Total expenses</span>
+              <span className="text-muted-foreground">{t('Total expenses')}</span>
               <span className="font-semibold">{formatMoney(total)}</span>
             </div>
           </>
@@ -152,28 +153,32 @@ export function ExpensesPanel({ processId, dealerId }) {
       <ExpenseFormDialog
         open={addOpen}
         onOpenChange={setAddOpen}
-        title="Add Expense"
+        title={t('Add Expense')}
         onSubmit={(v) => createMutation.mutateAsync(v)}
         loading={createMutation.isPending}
-        submitLabel="Add"
+        submitLabel={t('Add')}
       />
 
       <ExpenseFormDialog
         open={Boolean(editExpense)}
         onOpenChange={(open) => !open && setEditExpense(null)}
-        title="Edit Expense"
+        title={t('Edit Expense')}
         defaultValues={editDefaults}
         onSubmit={(v) => updateMutation.mutateAsync({ id: getExpenseId(editExpense), values: v })}
         loading={updateMutation.isPending}
-        submitLabel="Save Changes"
+        submitLabel={t('Save Changes')}
       />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Delete expense"
-        description={`Delete "${deleteTarget?.label ?? 'this expense'}"?`}
-        confirmLabel="Delete"
+        title={t('Delete expense')}
+        description={
+          deleteTarget?.label
+            ? t('Delete "{name}"?', { name: deleteTarget.label })
+            : t('Delete "this expense"?')
+        }
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(getExpenseId(deleteTarget))}
         loading={deleteMutation.isPending}

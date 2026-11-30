@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { todayIso } from '@/lib/payments'
 import { Stepper } from '@/components/ui/stepper'
 import { toast } from '@/hooks/use-toast'
 import { dealerWiseUploadCategoryService } from '@/services/dealerWiseUploadCategoryService'
@@ -27,16 +28,25 @@ import { StepPersons } from './StepPersons'
 import { StepReferencesPrices } from './StepReferencesPrices'
 import { StepStatus } from './StepStatus'
 import { StepReviewSubmit } from './StepReviewSubmit'
+import {
+  buildDealBody,
+  dealBodyHasPayments,
+  defaultPurchasePlan,
+  defaultSalePlan,
+  parsePrice,
+  validateDealPlan,
+} from '@/components/payments/dealPlan'
 import { ImageCropperDialog } from './ImageCropperDialog'
 import { ScanDocumentDialog } from './ScanDocumentDialog'
+import { t } from '@/i18n'
 
 const STEPS = [
-  { label: 'Documents' },
-  { label: 'Vehicle' },
-  { label: 'Seller & Buyer' },
-  { label: 'References & Price' },
-  { label: 'Status' },
-  { label: 'Review' },
+  { label: t('Documents') },
+  { label: t('Vehicle') },
+  { label: t('Seller & Buyer') },
+  { label: t('References & Price') },
+  { label: t('Status') },
+  { label: t('Review') },
 ]
 
 // 0-based step indices.
@@ -60,9 +70,9 @@ const VEHICLE_FIELDS = [
   'manufactureMonth',
   'manufactureYear',
 ]
-const SELLER_FIELDS = ['sellerName', 'sellerMobile', 'sellerAddress']
-const BUYER_FIELDS = ['buyerName', 'buyerMobile', 'buyerAddress']
-const REFS_PRICE_FIELDS = ['purchasePrice', 'salePrice', 'sellerReferenceId', 'buyerReferenceId']
+const SELLER_FIELDS = ['sellerName', 'sellerMobile', 'sellerAlternateMobile', 'sellerAddress']
+const BUYER_FIELDS = ['buyerName', 'buyerMobile', 'buyerAlternateMobile', 'buyerAddress']
+const REFS_PRICE_FIELDS = ['purchasePrice', 'salePrice', 'purchaseDate', 'saleDate', 'sellerReferenceId', 'buyerReferenceId']
 const STATUS_FIELDS = ['status', 'dealNumber']
 
 /** Keeps only non-empty values from an OCR mapping. */
@@ -81,7 +91,7 @@ function nonEmpty(obj) {
  * @param {'dealer'|'agent'} [props.categorySource] Which upload-category config feeds the document
  *   checklist — the dealer's own (default) or the calling agent's (agent-managed processes).
  */
-export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categorySource = 'dealer' }) {
+export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categorySource = 'dealer', paymentOptions = false }) {
   const [step, setStep] = useState(0)
   const [slots, setSlots] = useState({}) // keyed by categoryId
   const [modes, setModes] = useState({}) // categoryId -> 'single' | 'both' (bothSide categories only)
@@ -91,10 +101,32 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
   const [scanGateOpen, setScanGateOpen] = useState(false) // "scanning…" popup when Next is hit mid-OCR
 
   // ONE react-hook-form spanning steps 2–5 (Vehicle → Seller & Buyer → References & Price → Status).
+  // Starting values; the purchase and sale day start at today (the dealer edits them on step 4). Kept
+  // in state so the OCR prefill below resets to the same values instead of wiping the dates.
+  const [initialValues] = useState(() => ({
+    ...defaultVehicleProcessValues,
+    purchaseDate: todayIso(),
+    saleDate: todayIso(),
+  }))
   const methods = useForm({
     resolver: zodResolver(vehicleProcessSchema),
-    defaultValues: defaultVehicleProcessValues,
+    defaultValues: initialValues,
   })
+
+  // How each price is paid (dealer with payments.manage). "Paid now" starts at the full amount, today.
+  const [paymentPlan, setPaymentPlan] = useState(() => ({ purchase: defaultPurchasePlan(), sale: defaultSalePlan() }))
+  const [paymentErrors, setPaymentErrors] = useState({})
+  const updatePaymentPlan = (side, patch) => setPaymentPlan((p) => ({ ...p, [side]: { ...p[side], ...patch } }))
+  /** The plan as `PUT /process-payments/deal` fields (prices are already in the create payload). */
+  const planArgs = () => {
+    const v = methods.getValues()
+    return {
+      purchasePrice: parsePrice(v.purchasePrice),
+      salePrice: v.addBuyer ? parsePrice(v.salePrice) : null,
+      purchase: paymentPlan.purchase,
+      sale: paymentPlan.sale,
+    }
+  }
   const { reset: resetForm } = methods
 
   const slotsRef = useRef(slots)
@@ -137,8 +169,8 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
   // Seed the form from OCR without clobbering user edits — RC autofill fills empty vehicle/seller/
   // buyer fields before the user reaches step 2; fields the user already touched are kept.
   useEffect(() => {
-    resetForm({ ...defaultVehicleProcessValues, ...ocrPrefill }, { keepDirtyValues: true })
-  }, [ocrPrefill, resetForm])
+    resetForm({ ...initialValues, ...ocrPrefill }, { keepDirtyValues: true })
+  }, [ocrPrefill, resetForm, initialValues])
 
   // Fields validated when leaving each step. The buyer block is always shown now (a buyer can be
   // added in step 3 even without a step-1 ID), so buyer fields are always validated — they're optional
@@ -193,7 +225,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
         })
         .catch((err) => {
           setOcrStatus('failed')
-          toast({ title: 'Auto-fill unavailable', description: getAiErrorMessage(err) })
+          toast({ title: t('Auto-fill unavailable'), description: getAiErrorMessage(err) })
         })
     } else if (isBuyerIdCategory(category)) {
       // Buyer ID captured in Step 1: enable the buyer, and extract via the category's
@@ -215,7 +247,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
           })
           .catch((err) => {
             setOcrStatus('failed')
-            toast({ title: 'Auto-fill unavailable', description: getAiErrorMessage(err) })
+            toast({ title: t('Auto-fill unavailable'), description: getAiErrorMessage(err) })
           })
       }
     }
@@ -228,7 +260,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
     uploadService
       .uploadImage(file)
       .then(({ fileKey, publicUrl }) => updateSlot(categoryId, { status: 'uploaded', fileKey, publicUrl, previewUrl, error: null }))
-      .catch((err) => updateSlot(categoryId, { status: 'error', error: err?.message || 'Upload failed' }))
+      .catch((err) => updateSlot(categoryId, { status: 'error', error: err?.message || t('Upload failed') }))
   }
 
   const uploadCombined = (category, frontFile, backFile) => {
@@ -236,7 +268,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
     updateSlot(categoryId, { status: 'uploading', error: null })
     collageVertical(frontFile, backFile, `${category.categoryName}.webp`)
       .then((collageFile) => {
-        if (!collageFile) throw new Error('Could not process the document image.')
+        if (!collageFile) throw new Error(t('Could not process the document image.'))
         const previewUrl = URL.createObjectURL(collageFile)
         const prevPreview = slotsRef.current[categoryId]?.previewUrl
         if (prevPreview) URL.revokeObjectURL(prevPreview)
@@ -248,7 +280,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
             updateSlot(categoryId, { status: 'uploaded', fileKey, publicUrl, previewUrl, error: null })
           )
       })
-      .catch((err) => updateSlot(categoryId, { status: 'error', error: err?.message || 'Upload failed' }))
+      .catch((err) => updateSlot(categoryId, { status: 'error', error: err?.message || t('Upload failed') }))
   }
 
   // A PDF document can't be cropped, collaged, or OCR'd — store it as the single document for the
@@ -278,7 +310,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
       .then(({ fileKey, publicUrl }) =>
         updateSlot(categoryId, { status: 'uploaded', fileKey, publicUrl, error: null })
       )
-      .catch((err) => updateSlot(categoryId, { status: 'error', error: err?.message || 'Upload failed' }))
+      .catch((err) => updateSlot(categoryId, { status: 'error', error: err?.message || t('Upload failed') }))
   }
 
   const handleSelectRaw = (categoryId, side, rawFile) => {
@@ -286,7 +318,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
     if (!category) return
     const check = validateImageFile(rawFile)
     if (!check.ok) {
-      toast({ title: 'Invalid file', description: check.error, variant: 'destructive' })
+      toast({ title: t('Invalid file'), description: check.error, variant: 'destructive' })
       return
     }
     if (isPdfFile(rawFile)) {
@@ -419,13 +451,26 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
       const ok = await methods.trigger(fields)
       if (!ok) return
     }
+    if (step === STEP_REFS_PRICE && paymentOptions) {
+      const errs = validateDealPlan(planArgs())
+      setPaymentErrors(errs)
+      if (Object.keys(errs).length > 0) return
+    }
     setStep((s) => s + 1)
   }
 
   const handleConfirm = async () => {
     const payload = assembleStartPayload(methods.getValues(), Object.values(slots))
+    let deal = null
+    if (paymentOptions) {
+      const body = buildDealBody({ processId: null, ...planArgs(), includePrices: false })
+      if (dealBodyHasPayments(body)) {
+        delete body.processId
+        deal = body
+      }
+    }
     try {
-      await onSubmit(payload)
+      await onSubmit(payload, { deal })
     } catch {
       // The caller's mutation surfaces the error (e.g. the 4113 "open process exists" toast); swallow
       // here so a rejected create doesn't become an unhandled promise rejection.
@@ -454,23 +499,36 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
           <FormProvider {...methods}>
             {step === STEP_VEHICLE && <StepVerifyVehicle />}
             {step === STEP_PERSONS && <StepPersons buyerIdUploaded={buyerIdUploaded} />}
-            {step === STEP_REFS_PRICE && <StepReferencesPrices references={references} />}
+            {step === STEP_REFS_PRICE && (
+              <StepReferencesPrices
+                references={references}
+                showPayments={paymentOptions}
+                paymentPlan={paymentPlan}
+                onPaymentPlanChange={updatePaymentPlan}
+                paymentErrors={paymentErrors}
+              />
+            )}
             {step === STEP_STATUS && <StepStatus allowStatus={categorySource !== 'agent'} />}
           </FormProvider>
         )}
         {step === STEP_REVIEW && (
-          <StepReviewSubmit values={methods.getValues()} slots={slots} references={references} />
+          <StepReviewSubmit
+            values={methods.getValues()}
+            slots={slots}
+            references={references}
+            paymentPlan={paymentOptions ? paymentPlan : null}
+          />
         )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
         {step === STEP_DOCUMENTS ? (
           <Button variant="ghost" onClick={onCancel} disabled={submitting}>
-            Cancel
+            {t('Cancel')}
           </Button>
         ) : (
           <Button variant="outline" onClick={() => setStep((s) => s - 1)} disabled={submitting}>
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back
+            <ArrowLeft className="mr-2 h-4 w-4" /> {t('Back')}
           </Button>
         )}
 
@@ -479,22 +537,22 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
             <Button
               onClick={handleDocumentsNext}
               disabled={anyUploading || !requiredComplete}
-              title={!requiredComplete ? 'Upload all required documents to continue' : undefined}
+              title={!requiredComplete ? t('Upload all required documents to continue') : undefined}
             >
-              Next <ArrowRight className="ml-2 h-4 w-4" />
+              {t('Next')} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           )}
           {step >= STEP_VEHICLE && step <= STEP_STATUS && (
             <Button onClick={handleNext}>
-              Next <ArrowRight className="ml-2 h-4 w-4" />
+              {t('Next')} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           )}
           {step === STEP_REVIEW && (
             <Button onClick={handleConfirm} disabled={submitting}>
               {submitting ? (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating…</>
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Creating…')}</>
               ) : (
-                <><Check className="mr-2 h-4 w-4" /> Create Process</>
+                <><Check className="mr-2 h-4 w-4" /> {t('Create Process')}</>
               )}
             </Button>
           )}

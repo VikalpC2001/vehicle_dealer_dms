@@ -12,14 +12,15 @@ import { getErrorMessage } from '@/lib/authErrors'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { t, localDigits } from '@/i18n'
 
 const REQ_PAGE_SIZE = PAGE_SIZE.crud
 const STATUS_VARIANT = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'destructive' }
 const STATUS_FILTERS = [
-  { label: 'Open', value: undefined }, // PENDING + REJECTED (backend default)
-  { label: 'Pending', value: 'PENDING' },
-  { label: 'Approved', value: 'APPROVED' },
-  { label: 'Rejected', value: 'REJECTED' },
+  { label: t('Open'), value: undefined }, // PENDING + REJECTED (backend default)
+  { label: t('Pending'), value: 'PENDING' },
+  { label: t('Approved'), value: 'APPROVED' },
+  { label: t('Rejected'), value: 'REJECTED' },
 ]
 
 /** Stable row id for the merged dealer/agent list. */
@@ -53,30 +54,30 @@ export default function RegistrationRequests() {
     mutationFn: ({ kind, id }) => registrationService.approve(kind, id),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Registration approved', description: 'The applicant can now access their panel.', variant: 'success' })
+      toast({ title: t('Registration approved'), description: t('The applicant can now access their panel.'), variant: 'success' })
       setApproveTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not approve', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not approve'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const rejectMutation = useMutation({
     mutationFn: ({ kind, id, reason }) => registrationService.reject(kind, id, reason),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Registration rejected', variant: 'success' })
+      toast({ title: t('Registration rejected'), variant: 'success' })
       setRejectTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not reject', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not reject'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const columns = useMemo(
     () => [
-      { key: 'firmName', label: 'Firm', render: (r) => <span className="font-semibold">{r.firmName}</span> },
-      { key: 'applicantName', label: 'Applicant' },
-      { key: 'kind', label: 'Type', render: (r) => <Badge variant="outline">{r.kind === 'agent' ? 'Agent' : 'Dealer'}</Badge> },
+      { key: 'firmName', label: t('Firm'), render: (r) => <span className="font-semibold">{r.firmName}</span> },
+      { key: 'applicantName', label: t('Applicant') },
+      { key: 'kind', label: t('Type'), render: (r) => <Badge variant="outline">{r.kind === 'agent' ? t('Agent') : t('Dealer')}</Badge> },
       {
         key: 'emailId',
-        label: 'Contact',
+        label: t('Contact'),
         render: (r) => (
           <div className="text-sm">
             <div>{r.emailId}</div>
@@ -84,19 +85,19 @@ export default function RegistrationRequests() {
           </div>
         ),
       },
-      { key: 'approvalStatus', label: 'Status', render: (r) => <Badge variant={STATUS_VARIANT[r.approvalStatus] ?? 'secondary'}>{r.approvalStatus}</Badge> },
-      { key: 'createdAt', label: 'Requested', render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '—') },
+      { key: 'approvalStatus', label: t('Status'), render: (r) => <Badge variant={STATUS_VARIANT[r.approvalStatus] ?? 'secondary'}>{t(r.approvalStatus)}</Badge> },
+      { key: 'createdAt', label: t('Requested'), render: (r) => (r.createdAt ? localDigits(new Date(r.createdAt).toLocaleDateString()) : '—') },
       {
-        label: 'Actions',
+        label: t('Actions'),
         render: (r) => (
           <div className="flex items-center gap-1">
             {r.approvalStatus !== 'APPROVED' && (
-              <Button variant="ghost" size="icon" onClick={() => setApproveTarget(r)} aria-label="Approve" title="Approve">
+              <Button variant="ghost" size="icon" onClick={() => setApproveTarget(r)} aria-label={t('Approve')} title={t('Approve')}>
                 <Check className="h-4 w-4 text-success" />
               </Button>
             )}
             {r.approvalStatus === 'PENDING' && (
-              <Button variant="ghost" size="icon" onClick={() => setRejectTarget(r)} aria-label="Reject" title="Reject">
+              <Button variant="ghost" size="icon" onClick={() => setRejectTarget(r)} aria-label={t('Reject')} title={t('Reject')}>
                 <X className="h-4 w-4 text-destructive" />
               </Button>
             )}
@@ -110,8 +111,8 @@ export default function RegistrationRequests() {
   return (
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-3xl font-bold">Registration Requests</h1>
-        <p className="mt-1 text-muted-foreground">Review self-registered dealers &amp; agents and grant access</p>
+        <h1 className="text-3xl font-bold">{t('Registration Requests')}</h1>
+        <p className="mt-1 text-muted-foreground">{t('Review self-registered dealers & agents and grant access')}</p>
       </motion.div>
 
       <div className="flex flex-wrap gap-2">
@@ -142,9 +143,9 @@ export default function RegistrationRequests() {
         onPageChange={setPage}
         isLoading={isLoading}
         isFetching={isFetching}
-        itemLabel="requests"
-        emptyTitle="No registration requests"
-        emptyDescription="Self-registrations from the public Register page appear here."
+        itemLabel={t('requests')}
+        emptyTitle={t('No registration requests')}
+        emptyDescription={t('Self-registrations from the public Register page appear here.')}
         showExport={false}
         selectable={false}
         getRowId={rowId}
@@ -153,9 +154,13 @@ export default function RegistrationRequests() {
       <ConfirmModal
         open={!!approveTarget}
         onOpenChange={(o) => !o && setApproveTarget(null)}
-        title="Approve registration"
-        description={`Grant ${approveTarget?.firmName ?? 'this applicant'} access to their ${approveTarget?.kind === 'agent' ? 'agent' : 'dealer'} panel? They'll be emailed and can sign in immediately.`}
-        confirmLabel="Approve"
+        title={t('Approve registration')}
+        description={
+          approveTarget?.kind === 'agent'
+            ? t("Grant {name} access to their agent panel? They'll be emailed and can sign in immediately.", { name: approveTarget?.firmName ?? t('this applicant') })
+            : t("Grant {name} access to their dealer panel? They'll be emailed and can sign in immediately.", { name: approveTarget?.firmName ?? t('this applicant') })
+        }
+        confirmLabel={t('Approve')}
         onConfirm={() => approveTarget && approveMutation.mutate({ kind: approveTarget.kind, id: approveTarget.id })}
         loading={approveMutation.isPending}
       />

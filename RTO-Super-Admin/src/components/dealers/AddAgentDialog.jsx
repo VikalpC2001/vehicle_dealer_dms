@@ -14,6 +14,7 @@ import { dealerAgentService } from '@/services/dealerAgentService'
 import { useDebounce } from '@/hooks/useDebounce'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t, tn } from '@/i18n'
 
 /**
  * Dealer: find an existing agent by email / phone / name and grant them access. When the search
@@ -46,11 +47,11 @@ export function AddAgentDialog({ open, onOpenChange, hasFreeSlot, onInvite }) {
     mutationFn: (agentId) => dealerAgentService.grant(agentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealer-agents'] })
-      toast({ title: 'Agent added', description: 'You can now assign processes to this agent.', variant: 'success' })
+      toast({ title: t('Agent added'), description: t('You can now assign processes to this agent.'), variant: 'success' })
       close(false)
     },
     onError: (err) =>
-      toast({ title: 'Could not add agent', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not add agent'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const grantingId = grantMutation.isPending ? grantMutation.variables : null
@@ -59,10 +60,9 @@ export function AddAgentDialog({ open, onOpenChange, hasFreeSlot, onInvite }) {
     <Dialog open={open} onOpenChange={close}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add Agent</DialogTitle>
+          <DialogTitle>{t('Add Agent')}</DialogTitle>
           <DialogDescription>
-            Search for an agent by email, phone, or name — then grant them access so you can assign
-            vehicle processes.
+            {t('Search for an agent by email, phone, or name — then grant them access so you can assign vehicle processes.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -70,8 +70,7 @@ export function AddAgentDialog({ open, onOpenChange, hasFreeSlot, onInvite }) {
           <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
             <span>
-              Agent limit reached. Ask an admin to raise your agent slots before adding another
-              active agent.
+              {t('Agent limit reached. Ask an admin to raise your agent slots before adding another active agent.')}
             </span>
           </div>
         )}
@@ -79,24 +78,24 @@ export function AddAgentDialog({ open, onOpenChange, hasFreeSlot, onInvite }) {
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder="Search email, phone, or name…"
+          placeholder={t('Search email, phone, or name…')}
         />
 
         <div className="min-h-[6rem] space-y-1">
           {!canSearch ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              Type at least 2 characters to search.
+              {t('Type at least {count} characters to search.', { count: 2 })}
             </p>
           ) : isFetching ? (
             <p className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Searching…
+              <Loader2 className="h-4 w-4 animate-spin" /> {t('Searching…')}
             </p>
           ) : results.length === 0 ? (
             <div className="space-y-3 py-4 text-center">
-              <p className="text-sm text-muted-foreground">No agent found for “{debounced}”.</p>
+              <p className="text-sm text-muted-foreground">{t('No agent found for “{term}”.', { term: debounced })}</p>
               {onInvite && (
                 <Button variant="outline" onClick={() => onInvite({ q: debounced })}>
-                  <UserPlus className="mr-2 h-4 w-4" /> Invite a new agent
+                  <UserPlus className="mr-2 h-4 w-4" /> {t('Invite a new agent')}
                 </Button>
               )}
             </div>
@@ -133,10 +132,10 @@ export function AddAgentDialog({ open, onOpenChange, hasFreeSlot, onInvite }) {
                   >
                     {grantingId === agent.agentId ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Adding…
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Adding…')}
                       </>
                     ) : (
-                      'Grant'
+                      t('Grant')
                     )}
                   </Button>
                 </div>
@@ -147,14 +146,17 @@ export function AddAgentDialog({ open, onOpenChange, hasFreeSlot, onInvite }) {
 
         {onInvite && results.length > 0 && (
           <div className="border-t border-border pt-3 text-center text-sm text-muted-foreground">
-            Can’t find them?{' '}
-            <button
-              type="button"
-              className="font-medium text-primary hover:underline"
-              onClick={() => onInvite({ q: debounced })}
-            >
-              Invite a new agent
-            </button>
+            {tn('Can’t find them? {invite}', {
+              invite: (
+                <button
+                  type="button"
+                  className="font-medium text-primary hover:underline"
+                  onClick={() => onInvite({ q: debounced })}
+                >
+                  {t('Invite a new agent')}
+                </button>
+              ),
+            })}
           </div>
         )}
       </DialogContent>

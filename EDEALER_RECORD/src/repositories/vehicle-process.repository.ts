@@ -32,7 +32,9 @@ export type VehicleProcessWithPersonsAndExpenses = VehicleProcessWithPersons & {
 };
 
 /** A tag join row selected on a process read, carrying only the flat tag summary. */
-export type ProcessTagSelection = { tag: { tagId: string; tagName: string; colour: string | null } };
+export type ProcessTagSelection = {
+  tag: { tagId: string; tagName: string; colour: string | null };
+};
 
 /** Prisma select for a process's tags (flat `{ tagId, tagName, colour }` via the ProcessTag join). */
 const processTagsSelect = {
@@ -83,6 +85,8 @@ export interface PersonInputData {
   personName: string;
   address?: string | null;
   mobileNumber: string;
+  /** Optional second phone number. */
+  alternateMobile?: string | null;
   personType: PersonType;
 }
 
@@ -113,6 +117,10 @@ export interface CreateVehicleProcessData {
   purchasePrice?: number | null;
   salePrice?: number | null;
   priceCurrency?: string | null;
+  /** Day the dealer bought the vehicle (`DATE`). */
+  purchaseDate?: Date | null;
+  /** Chosen sale day; becomes the sold date when the process is born SOLD or COMPLETE. */
+  saleDate?: Date | null;
   uploadPhotos?: StartUploadPhotoInputData[];
   processReferences?: StartProcessReferenceInputData[];
 }
@@ -152,9 +160,16 @@ export async function createVehicleProcess(
       dealerId: data.dealerId,
       agentStatusId: data.agentStatusId ?? null,
       status: data.status ?? null,
-      // Stamp the sold date when a process is born SOLD (the wizard can pick SOLD at creation) — use the
-      // chosen process date (the deal date) so it matches the buyer's recorded date; else null.
-      soldDate: data.status === 'SOLD' ? data.processDate ?? new Date() : null,
+      // Stamp the sold date when a process is born SOLD (the wizard can pick SOLD at creation): the
+      // chosen sale day, else the process date (the deal date). A process born COMPLETE keeps a chosen
+      // sale day too (sold, then completed); otherwise null.
+      soldDate:
+        data.status === 'SOLD'
+          ? (data.saleDate ?? data.processDate ?? new Date())
+          : data.status === 'COMPLETE'
+            ? (data.saleDate ?? null)
+            : null,
+      purchaseDate: data.purchaseDate ?? null,
       dealNumber: data.dealNumber ?? null,
       processDate: data.processDate,
       purchasePrice: data.purchasePrice ?? null,
@@ -165,6 +180,7 @@ export async function createVehicleProcess(
           personName: p.personName,
           address: p.address ?? null,
           mobileNumber: p.mobileNumber,
+          alternateMobile: p.alternateMobile ?? null,
           personType: p.personType,
         })),
       },
@@ -229,7 +245,9 @@ export async function listVehicleProcesses(
       { persons: { some: { personName: { contains: term, mode: 'insensitive' } } } },
     ];
     if (regTerm) {
-      or.push({ vehicle: { is: { registrationNumber: { contains: regTerm, mode: 'insensitive' } } } });
+      or.push({
+        vehicle: { is: { registrationNumber: { contains: regTerm, mode: 'insensitive' } } },
+      });
     }
     where.OR = or;
   }
@@ -329,7 +347,11 @@ export async function listProcessesForVehicleByDealer(
   return prisma.vehicleProcess.findMany({
     // `deletedAt: null` keeps binned processes out of the per-vehicle history + profit aggregation.
     where: { vehicleId, dealerId: { equals: dealerId }, deletedAt: null },
-    include: { persons: true, processExpenses: true, processReferences: { include: { reference: true } } },
+    include: {
+      persons: true,
+      processExpenses: true,
+      processReferences: { include: { reference: true } },
+    },
     orderBy: [{ processDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
   });
 }
@@ -425,9 +447,7 @@ export async function findOpenProcessForVehicle(
  *
  * @param processId - Vehicle process UUID.
  */
-export async function findVehicleRegistrationForProcess(
-  processId: string,
-): Promise<string | null> {
+export async function findVehicleRegistrationForProcess(processId: string): Promise<string | null> {
   const row = await prisma.vehicleProcess.findUnique({
     where: { processId },
     select: { vehicle: { select: { registrationNumber: true } } },
@@ -497,6 +517,7 @@ export async function updateVehicleProcess(
                   personName: p.personName,
                   address: p.address ?? null,
                   mobileNumber: p.mobileNumber,
+                  alternateMobile: p.alternateMobile ?? null,
                   personType: p.personType,
                 })),
               },
@@ -733,9 +754,7 @@ export async function updateProcessTrackingNumber(
  *
  * @param agentId - The owning agent (from the caller's token).
  */
-export async function listProcessesForAgentBoard(
-  agentId: string,
-): Promise<AgentBoardProcessRow[]> {
+export async function listProcessesForAgentBoard(agentId: string): Promise<AgentBoardProcessRow[]> {
   return prisma.vehicleProcess.findMany({
     // `deletedAt: null` keeps binned processes off the agent board.
     where: { deletedAt: null, dealer: { isPlaceholder: true, ownerAgentId: agentId } },
@@ -777,8 +796,31 @@ export async function findAllReceiptImageNames(): Promise<string[]> {
     where: { receiptImageName: { not: null } },
     select: { receiptImageName: true },
   });
-  return rows
-    .map((row) => row.receiptImageName)
-    .filter((name): name is string => name !== null);
+  return rows.map((row) => row.receiptImageName).filter((name): name is string => name !== null);
 }
 
+/**
+ * Reopens a process after its buyer was revoked (on the caller's transaction): status OPEN, no sold
+ * date, and the sale cleared — price, payment mode, due date and finance bank/loan. The purchase side
+ * is untouched.
+ *
+ * @param tx - Transaction client (the caller holds the process row lock).
+ * @param processId - Vehicle process UUID.
+ */
+export async function reopenAfterBuyerRevokeOnTx(
+  tx: Prisma.TransactionClient,
+  processId: string,
+): Promise<void> {
+  await tx.vehicleProcess.update({
+    where: { processId },
+    data: {
+      status: null,
+      soldDate: null,
+      salePrice: null,
+      salePaymentMode: null,
+      saleDueDate: null,
+      financeBankId: null,
+      financeLoanAmount: null,
+    },
+  });
+}

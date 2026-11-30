@@ -5,6 +5,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { t, tn } from '@/i18n'
 
 /**
  * A confirmation modal that requires the user to type an exact word (default `"DELETE"`,
@@ -29,7 +30,7 @@ export function TypeConfirmModal({
   title,
   description,
   confirmWord = 'DELETE',
-  confirmLabel = 'Delete',
+  confirmLabel = t('Delete'),
   variant = 'destructive',
   onConfirm,
   loading,
@@ -65,7 +66,7 @@ function TypeConfirmBody({ confirmWord, confirmLabel, variant, onCancel, onConfi
     <>
       <div className="space-y-2">
         <Label htmlFor={inputId}>
-          Type <span className="font-semibold text-foreground">{confirmWord}</span> to confirm
+          {tn('Type {word} to confirm', { word: <span className="font-semibold text-foreground">{confirmWord}</span> })}
         </Label>
         <Input
           id={inputId}
@@ -78,14 +79,14 @@ function TypeConfirmBody({ confirmWord, confirmLabel, variant, onCancel, onConfi
       </div>
       <DialogFooter className="gap-2">
         <Button variant="outline" onClick={onCancel} disabled={loading}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button
           variant={variant === 'destructive' ? 'destructive' : 'default'}
           onClick={onConfirm}
           disabled={loading || !confirmed}
         >
-          {loading ? 'Processing...' : confirmLabel}
+          {loading ? t('Processing...') : confirmLabel}
         </Button>
       </DialogFooter>
     </>

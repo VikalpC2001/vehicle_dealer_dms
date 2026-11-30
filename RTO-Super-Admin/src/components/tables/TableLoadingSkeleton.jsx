@@ -1,5 +1,6 @@
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { t } from '@/i18n'
 
 /**
  * Standard loading placeholder for table list pages.
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils'
  */
 export function TableLoadingSkeleton({ rows = 5, rowClassName = 'h-12', className }) {
   return (
-    <div className={cn('space-y-3', className)} role="status" aria-label="Loading table data">
+    <div className={cn('space-y-3', className)} role="status" aria-label={t('Loading table data')}>
       {Array.from({ length: rows }).map((_, index) => (
         <Skeleton key={index} className={cn('w-full rounded-xl', rowClassName)} />
       ))}

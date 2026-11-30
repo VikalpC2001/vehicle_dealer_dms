@@ -18,6 +18,7 @@ import { dealerUserService } from '@/services/dealerUserService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { formatDate } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 function getTaskId(task) {
   return task?.processTaskId ?? task?.id
@@ -89,10 +90,10 @@ export function TasksPanel({ processId, dealerId }) {
     mutationFn: (values) => processTaskService.create({ ...values, processId }, dealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Task added', variant: 'success' })
+      toast({ title: t('Task added'), variant: 'success' })
       setAddOpen(false)
     },
-    onError: (err) => toast({ title: 'Failed to add task', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to add task'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const updateMutation = useMutation({
@@ -101,17 +102,17 @@ export function TasksPanel({ processId, dealerId }) {
       invalidate()
       setEditTask(null)
     },
-    onError: (err) => toast({ title: 'Failed to update task', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to update task'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (id) => processTaskService.remove(id, dealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Task deleted', variant: 'success' })
+      toast({ title: t('Task deleted'), variant: 'success' })
       setDeleteTarget(null)
     },
-    onError: (err) => toast({ title: 'Failed to delete task', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to delete task'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const changeStatus = (task, status) =>
@@ -120,16 +121,16 @@ export function TasksPanel({ processId, dealerId }) {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base">Tasks</CardTitle>
+        <CardTitle className="text-base">{t('Tasks')}</CardTitle>
         <Button size="sm" onClick={() => setAddOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add Task
+          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Task')}
         </Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : tasks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No tasks yet. Add one like "Make insurance".</p>
+          <p className="text-sm text-muted-foreground">{t('No tasks yet. Add one like "Make insurance".')}</p>
         ) : (
           <div className="divide-y divide-border">
             {tasks.map((task) => (
@@ -144,7 +145,7 @@ export function TasksPanel({ processId, dealerId }) {
                     )}
                     <span className="flex items-center gap-1">
                       <UserIcon className="h-3.5 w-3.5" />
-                      {task.assignUserId ? userNameById[task.assignUserId] ?? 'Assigned' : 'Unassigned'}
+                      {task.assignUserId ? userNameById[task.assignUserId] ?? t('Assigned') : t('Unassigned')}
                     </span>
                   </div>
                 </div>
@@ -162,10 +163,10 @@ export function TasksPanel({ processId, dealerId }) {
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button variant="ghost" size="icon" onClick={() => setEditTask(task)} aria-label="Edit task">
+                  <Button variant="ghost" size="icon" onClick={() => setEditTask(task)} aria-label={t('Edit task')}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(task)} aria-label="Delete task">
+                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(task)} aria-label={t('Delete task')}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
@@ -178,18 +179,18 @@ export function TasksPanel({ processId, dealerId }) {
       <TaskFormDialog
         open={addOpen}
         onOpenChange={setAddOpen}
-        title="Add Task"
+        title={t('Add Task')}
         users={users}
         dealerId={dealerId}
         onSubmit={(values) => createMutation.mutateAsync(values)}
         loading={createMutation.isPending}
-        submitLabel="Add Task"
+        submitLabel={t('Add Task')}
       />
 
       <TaskFormDialog
         open={Boolean(editTask)}
         onOpenChange={(open) => !open && setEditTask(null)}
-        title="Edit Task"
+        title={t('Edit Task')}
         users={users}
         dealerId={dealerId}
         defaultValues={
@@ -204,15 +205,19 @@ export function TasksPanel({ processId, dealerId }) {
         }
         onSubmit={(values) => updateMutation.mutateAsync({ id: getTaskId(editTask), values })}
         loading={updateMutation.isPending}
-        submitLabel="Save Changes"
+        submitLabel={t('Save Changes')}
       />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Delete task"
-        description={`Delete "${deleteTarget?.taskName ?? 'this task'}"?`}
-        confirmLabel="Delete"
+        title={t('Delete task')}
+        description={
+          deleteTarget?.taskName
+            ? t('Delete "{name}"?', { name: deleteTarget.taskName })
+            : t('Delete "this task"?')
+        }
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(getTaskId(deleteTarget))}
         loading={deleteMutation.isPending}

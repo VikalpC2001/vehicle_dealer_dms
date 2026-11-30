@@ -24,6 +24,7 @@ import { dealerWiseUploadCategoryService } from '@/services/dealerWiseUploadCate
 import { uploadCategoryService } from '@/services/uploadCategoryService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /** Body for create/update — the link's full flag set (PATCH is a full replace). */
 function linkBody(item, overrides = {}) {
@@ -71,32 +72,32 @@ export function UploadConfigPanel() {
       }),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Document added', variant: 'success' })
+      toast({ title: t('Document added'), variant: 'success' })
       setOpen(false)
     },
-    onError: (err) => toast({ title: 'Could not add', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not add'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ dwucId, body }) => dealerWiseUploadCategoryService.update(dwucId, body),
     onSuccess: () => invalidate(),
-    onError: (err) => toast({ title: 'Could not update', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not update'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (dwucId) => dealerWiseUploadCategoryService.remove(dwucId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Document removed', variant: 'success' })
+      toast({ title: t('Document removed'), variant: 'success' })
       setDeleteTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not remove', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not remove'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const reorderMutation = useMutation({
     mutationFn: (items) => dealerWiseUploadCategoryService.updateOrder(items),
     onSuccess: () => invalidate(),
-    onError: (err) => toast({ title: 'Could not reorder', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not reorder'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const toggle = (item, field, value) =>
@@ -114,20 +115,20 @@ export function UploadConfigPanel() {
     <Card>
       <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
-          <CardTitle className="text-base">Wizard Documents</CardTitle>
+          <CardTitle className="text-base">{t('Wizard Documents')}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            Which documents appear when creating a process, whether they&apos;re required, and their order.
+            {t('Which documents appear when creating a process, whether they\'re required, and their order.')}
           </p>
         </div>
         <Button size="sm" onClick={() => { setPick({ uploadCategoryId: '', isRequired: false, isViewInStep: true }); setOpen(true) }} disabled={available.length === 0}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add Document
+          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Document')}
         </Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : configured.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No documents configured. Add one so it shows in the wizard.</p>
+          <p className="text-sm text-muted-foreground">{t('No documents configured. Add one so it shows in the wizard.')}</p>
         ) : (
           <div className="divide-y divide-border">
             {configured.map((item, i) => (
@@ -138,20 +139,20 @@ export function UploadConfigPanel() {
                 <div className="flex flex-wrap items-center gap-4">
                   <label className="flex items-center gap-2 text-sm">
                     <Switch checked={Boolean(item.isRequired)} onCheckedChange={(v) => toggle(item, 'isRequired', v)} />
-                    Required
+                    {t('Required')}
                   </label>
                   <label className="flex items-center gap-2 text-sm">
                     <Switch checked={Boolean(item.isViewInStep)} onCheckedChange={(v) => toggle(item, 'isViewInStep', v)} />
-                    Show in wizard
+                    {t('Show in wizard')}
                   </label>
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => move(i, -1)} disabled={i === 0 || reorderMutation.isPending} aria-label="Move up">
+                    <Button variant="ghost" size="icon" onClick={() => move(i, -1)} disabled={i === 0 || reorderMutation.isPending} aria-label={t('Move up')}>
                       <ArrowUp className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => move(i, 1)} disabled={i === configured.length - 1 || reorderMutation.isPending} aria-label="Move down">
+                    <Button variant="ghost" size="icon" onClick={() => move(i, 1)} disabled={i === configured.length - 1 || reorderMutation.isPending} aria-label={t('Move down')}>
                       <ArrowDown className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(item)} aria-label="Remove document">
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(item)} aria-label={t('Remove document')}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
@@ -165,8 +166,8 @@ export function UploadConfigPanel() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Document</DialogTitle>
-            <DialogDescription>Pick a document type to include in the create-process wizard.</DialogDescription>
+            <DialogTitle>{t('Add Document')}</DialogTitle>
+            <DialogDescription>{t('Pick a document type to include in the create-process wizard.')}</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -176,10 +177,10 @@ export function UploadConfigPanel() {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <Label htmlFor="uploadCategoryId">Document type</Label>
+              <Label htmlFor="uploadCategoryId">{t('Document type')}</Label>
               <Select value={pick.uploadCategoryId ?? ''} onValueChange={(v) => setPick((p) => ({ ...p, uploadCategoryId: v }))}>
                 <SelectTrigger id="uploadCategoryId">
-                  <SelectValue placeholder={available.length ? 'Select a category' : 'All categories already added'} />
+                  <SelectValue placeholder={available.length ? t('Select a category') : t('All categories already added')} />
                 </SelectTrigger>
                 <SelectContent>
                   {available.map((g) => (
@@ -189,15 +190,15 @@ export function UploadConfigPanel() {
               </Select>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-sm">Required</span>
+              <span className="text-sm">{t('Required')}</span>
               <Switch checked={pick.isRequired} onCheckedChange={(v) => setPick((p) => ({ ...p, isRequired: v }))} />
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-sm">Show in wizard</span>
+              <span className="text-sm">{t('Show in wizard')}</span>
               <Switch checked={pick.isViewInStep} onCheckedChange={(v) => setPick((p) => ({ ...p, isViewInStep: v }))} />
             </div>
             <Button type="submit" className="w-full" disabled={!pick.uploadCategoryId || createMutation.isPending}>
-              {createMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Adding…</> : 'Add'}
+              {createMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Adding…')}</> : t('Add')}
             </Button>
           </form>
         </DialogContent>
@@ -206,9 +207,11 @@ export function UploadConfigPanel() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Remove document"
-        description={`Remove "${deleteTarget?.categoryName ?? 'this document'}" from the wizard?`}
-        confirmLabel="Remove"
+        title={t('Remove document')}
+        description={deleteTarget?.categoryName != null
+          ? t('Remove "{name}" from the wizard?', { name: deleteTarget.categoryName })
+          : t('Remove "this document" from the wizard?')}
+        confirmLabel={t('Remove')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(deleteTarget?.dwucId)}
         loading={deleteMutation.isPending}

@@ -22,6 +22,7 @@ import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { printDocument, shareDocument } from '@/lib/printShare'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /**
  * The document grid + full-screen lightbox for a vehicle process's `DOCUMENT` photos. Read-only by
@@ -81,7 +82,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
     try {
       await printDocument({ photoUrl: photo.photoUrl, imageName: photo.imageName })
     } catch (err) {
-      toast({ title: 'Could not print document', description: err.message, variant: 'destructive' })
+      toast({ title: t('Could not print document'), description: err.message, variant: 'destructive' })
     } finally {
       setPrintingKey(null)
     }
@@ -115,10 +116,10 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
       invalidate()
       setAddOpen(false)
       setAddMissingOpen(false)
-      toast({ title: 'Document added', variant: 'success' })
+      toast({ title: t('Document added'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not add document', description: getErrorMessage(err) || err.message, variant: 'destructive' }),
+      toast({ title: t('Could not add document'), description: getErrorMessage(err) || err.message, variant: 'destructive' }),
   })
 
   const updateMutation = useMutation({
@@ -129,10 +130,10 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
     onSuccess: () => {
       invalidate()
       setEditTarget(null)
-      toast({ title: 'Document replaced', variant: 'success' })
+      toast({ title: t('Document replaced'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not replace document', description: getErrorMessage(err) || err.message, variant: 'destructive' }),
+      toast({ title: t('Could not replace document'), description: getErrorMessage(err) || err.message, variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
@@ -140,10 +141,10 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
     onSuccess: () => {
       invalidate()
       setDeleteTarget(null)
-      toast({ title: 'Document removed', variant: 'success' })
+      toast({ title: t('Document removed'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not remove document', description: getErrorMessage(err) || err.message, variant: 'destructive' }),
+      toast({ title: t('Could not remove document'), description: getErrorMessage(err) || err.message, variant: 'destructive' }),
   })
 
   const openGallery = (i) => {
@@ -156,13 +157,13 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
           <FileText className="h-4 w-4 text-muted-foreground" />
-          Documents ({photos.length})
+          {t('Documents ({count})', { count: photos.length })}
         </CardTitle>
         {(editable || onExport) && (
           <div className="flex flex-wrap justify-end gap-2">
             {editable && (
               <Button variant="outline" size="sm" onClick={() => setAddOpen(true)}>
-                <Plus className="mr-1.5 h-4 w-4" /> Add document
+                <Plus className="mr-1.5 h-4 w-4" /> {t('Add document')}
               </Button>
             )}
             {editable && remainingCategories.length > 0 && (
@@ -171,17 +172,21 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                 size="sm"
                 onClick={() => setAddMissingOpen(true)}
                 className="border-warning text-warning hover:bg-warning/10 hover:text-warning"
-                title={`${remainingCategories.length} document ${remainingCategories.length === 1 ? 'category is' : 'categories are'} still missing`}
+                title={
+                  remainingCategories.length === 1
+                    ? t('{count} document category is still missing', { count: remainingCategories.length })
+                    : t('{count} document categories are still missing', { count: remainingCategories.length })
+                }
               >
-                <AlertTriangle className="mr-1.5 h-4 w-4" /> Add missing document ({remainingCategories.length})
+                <AlertTriangle className="mr-1.5 h-4 w-4" /> {t('Add missing document ({count})', { count: remainingCategories.length })}
               </Button>
             )}
             {onExport && (
               <Button variant="outline" size="sm" onClick={onExport} disabled={!photos.length || exporting}>
                 {exporting ? (
-                  <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Exporting…</>
+                  <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Exporting…')}</>
                 ) : (
-                  <><Download className="mr-1.5 h-4 w-4" /> Export ZIP</>
+                  <><Download className="mr-1.5 h-4 w-4" /> {t('Export ZIP')}</>
                 )}
               </Button>
             )}
@@ -190,7 +195,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
       </CardHeader>
       <CardContent>
         {photos.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No documents uploaded.</p>
+          <p className="text-sm text-muted-foreground">{t('No documents uploaded.')}</p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {photos.map((photo, i) => {
@@ -207,7 +212,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                   <object
                     data={`${toAppImageUrl(photo.photoUrl)}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
                     type="application/pdf"
-                    aria-label={photo.category || 'PDF document'}
+                    aria-label={photo.category || t('PDF document')}
                     className="pointer-events-none h-full w-full bg-white"
                   >
                     {/* Fallback when a browser refuses to render PDFs inline. */}
@@ -228,7 +233,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                   type="button"
                   onClick={() => openGallery(i)}
                   className="absolute inset-0 z-[1] cursor-pointer"
-                  aria-label={`View ${photo.category || 'document'}`}
+                  aria-label={t('View {name}', { name: photo.category || t('document') })}
                 />
                 <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] truncate bg-gradient-to-t from-black/70 to-transparent px-2 py-1.5 text-left text-xs font-medium text-white">
                   {photo.category}
@@ -242,7 +247,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                         type="button"
                         onClick={() => handlePrint(photo)}
                         disabled={printingKey === docKey}
-                        aria-label={`Print ${photo.category || 'document'}`}
+                        aria-label={t('Print {name}', { name: photo.category || t('document') })}
                         className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 text-foreground shadow-sm transition hover:bg-card cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {printingKey === docKey ? (
@@ -255,7 +260,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                         type="button"
                         onClick={() => handleShare(photo)}
                         disabled={sharingKey === docKey}
-                        aria-label={`Share ${photo.category || 'document'}`}
+                        aria-label={t('Share {name}', { name: photo.category || t('document') })}
                         className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 text-foreground shadow-sm transition hover:bg-card cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {sharingKey === docKey ? (
@@ -269,7 +274,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                           <button
                             type="button"
                             onClick={() => setEditTarget(photo)}
-                            aria-label={`Replace ${photo.category || 'document'}`}
+                            aria-label={t('Replace {name}', { name: photo.category || t('document') })}
                             className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 text-foreground shadow-sm transition hover:bg-card cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -277,7 +282,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(photo)}
-                            aria-label={`Delete ${photo.category || 'document'}`}
+                            aria-label={t('Delete {name}', { name: photo.category || t('document') })}
                             className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 shadow-sm transition hover:bg-card cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -292,7 +297,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                         <DropdownMenuTrigger asChild>
                           <button
                             type="button"
-                            aria-label={`Actions for ${photo.category || 'document'}`}
+                            aria-label={t('Actions for {name}', { name: photo.category || t('document') })}
                             className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 text-foreground shadow-sm transition hover:bg-card cursor-pointer"
                           >
                             <MoreVertical className="h-4 w-4" />
@@ -300,22 +305,22 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onSelect={() => handlePrint(photo)} disabled={printingKey === docKey}>
-                            <Printer className="mr-2 h-4 w-4" /> Print
+                            <Printer className="mr-2 h-4 w-4" /> {t('Print')}
                           </DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => handleShare(photo)}>
-                            <Share2 className="mr-2 h-4 w-4" /> Share
+                            <Share2 className="mr-2 h-4 w-4" /> {t('Share')}
                           </DropdownMenuItem>
                           {canManage && (
                             <>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem onSelect={() => setEditTarget(photo)}>
-                                <Pencil className="mr-2 h-4 w-4" /> Replace
+                                <Pencil className="mr-2 h-4 w-4" /> {t('Replace')}
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 onSelect={() => setDeleteTarget(photo)}
                                 className="text-destructive focus:text-destructive"
                               >
-                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                <Trash2 className="mr-2 h-4 w-4" /> {t('Delete')}
                               </DropdownMenuItem>
                             </>
                           )}
@@ -351,12 +356,12 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
           <UploadFileDialog
             open={addOpen}
             onOpenChange={setAddOpen}
-            title="Add document"
-            description="Give the document a name, then upload an image or PDF."
+            title={t('Add document')}
+            description={t('Give the document a name, then upload an image or PDF.')}
             withName
-            nameLabel="Document name"
-            namePlaceholder="e.g. Vechan Karar"
-            submitLabel="Add document"
+            nameLabel={t('Document name')}
+            namePlaceholder={t('e.g. Vechan Karar')}
+            submitLabel={t('Add document')}
             submitting={createMutation.isPending}
             onSubmit={(file, name) => createMutation.mutate({ file, name })}
           />
@@ -364,11 +369,11 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
           <UploadFileDialog
             open={addMissingOpen}
             onOpenChange={setAddMissingOpen}
-            title="Add missing document"
-            description="Pick a document category from your checklist, then upload an image or PDF."
+            title={t('Add missing document')}
+            description={t('Pick a document category from your checklist, then upload an image or PDF.')}
             nameOptions={missingOptions}
-            nameLabel="Document category"
-            submitLabel="Add document"
+            nameLabel={t('Document category')}
+            submitLabel={t('Add document')}
             submitting={createMutation.isPending}
             onSubmit={(file, name) => createMutation.mutate({ file, name })}
           />
@@ -376,9 +381,9 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
           <UploadFileDialog
             open={Boolean(editTarget)}
             onOpenChange={(next) => !next && setEditTarget(null)}
-            title="Replace document"
-            description={editTarget ? `Upload a new file for “${editTarget.category}”.` : undefined}
-            submitLabel="Replace"
+            title={t('Replace document')}
+            description={editTarget ? t('Upload a new file for “{name}”.', { name: editTarget.category }) : undefined}
+            submitLabel={t('Replace')}
             submitting={updateMutation.isPending}
             onSubmit={(file) =>
               updateMutation.mutate({ id: editTarget.processUploadPhotoId, category: editTarget.category, file })
@@ -388,9 +393,9 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
           <ConfirmModal
             open={Boolean(deleteTarget)}
             onOpenChange={(next) => !next && setDeleteTarget(null)}
-            title="Delete document"
-            description="This permanently removes the document and its file. This cannot be undone."
-            confirmLabel="Delete"
+            title={t('Delete document')}
+            description={t('This permanently removes the document and its file. This cannot be undone.')}
+            confirmLabel={t('Delete')}
             variant="destructive"
             onConfirm={() => deleteMutation.mutate(deleteTarget.processUploadPhotoId)}
             loading={deleteMutation.isPending}

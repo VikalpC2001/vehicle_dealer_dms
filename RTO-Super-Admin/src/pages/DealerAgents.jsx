@@ -14,6 +14,7 @@ import { dealerAgentService } from '@/services/dealerAgentService'
 import { agentInvitationService } from '@/services/agentInvitationService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 export default function DealerAgents() {
   const queryClient = useQueryClient()
@@ -48,28 +49,28 @@ export default function DealerAgents() {
     mutationFn: (dealerAgentId) => dealerAgentService.revoke(dealerAgentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealer-agents'] })
-      toast({ title: 'Agent removed', variant: 'success' })
+      toast({ title: t('Agent removed'), variant: 'success' })
       setRevokeTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not remove agent', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not remove agent'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const resendMutation = useMutation({
     mutationFn: (id) => agentInvitationService.resend(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agent-invitations'] })
-      toast({ title: 'Invitation re-sent', variant: 'success' })
+      toast({ title: t('Invitation re-sent'), variant: 'success' })
     },
-    onError: (err) => toast({ title: 'Could not resend', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not resend'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const cancelMutation = useMutation({
     mutationFn: (id) => agentInvitationService.cancel(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agent-invitations'] })
-      toast({ title: 'Invitation cancelled', variant: 'success' })
+      toast({ title: t('Invitation cancelled'), variant: 'success' })
     },
-    onError: (err) => toast({ title: 'Could not cancel', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not cancel'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   return (
@@ -80,18 +81,18 @@ export default function DealerAgents() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">My Agents</h1>
-          <p className="text-muted-foreground mt-1">Grant RTO agents access so you can assign vehicle processes to them.</p>
+          <h1 className="text-3xl font-bold">{t('My Agents')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Grant RTO agents access so you can assign vehicle processes to them.')}</p>
         </div>
         <div className="flex items-center gap-2">
           {capInfo && (
             <>
-              <Badge variant={hasFreeSlot ? 'secondary' : 'warning'}>{capInfo.used} / {capInfo.maxAgents} agents</Badge>
-              {capInfo.overCap && <Badge variant="destructive">Over cap</Badge>}
+              <Badge variant={hasFreeSlot ? 'secondary' : 'warning'}>{t('{used} / {max} agents', { used: capInfo.used, max: capInfo.maxAgents })}</Badge>
+              {capInfo.overCap && <Badge variant="destructive">{t('Over cap')}</Badge>}
             </>
           )}
           <Button onClick={() => setAddOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> Add Agent
+            <Plus className="mr-2 h-4 w-4" /> {t('Add Agent')}
           </Button>
         </div>
       </motion.div>
@@ -99,13 +100,13 @@ export default function DealerAgents() {
       <Card>
         <CardHeader className="flex-row items-center gap-2 space-y-0">
           <Users className="h-4 w-4 text-muted-foreground" />
-          <CardTitle className="text-base">Granted Agents</CardTitle>
+          <CardTitle className="text-base">{t('Granted Agents')}</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
           ) : items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No agents yet. Add an agent to start assigning processes.</p>
+            <p className="text-sm text-muted-foreground">{t('No agents yet. Add an agent to start assigning processes.')}</p>
           ) : (
             <div className="divide-y divide-border">
               {items.map((item) => (
@@ -113,7 +114,7 @@ export default function DealerAgents() {
                   {/* The row (everything but the two buttons) opens the work assigned to this agent. */}
                   <Link
                     to={`/dealer/agents/${item.agentId ?? item.agent?.agentId}`}
-                    title="View assigned work"
+                    title={t('View assigned work')}
                     className="group -mx-2 flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div className="min-w-0">
@@ -122,8 +123,8 @@ export default function DealerAgents() {
                         {item.agent?.agentName && (
                           <span className="text-sm text-muted-foreground">{item.agent.agentName}</span>
                         )}
-                        {item.status && <Badge variant="success">{item.status}</Badge>}
-                        {item.source && <Badge variant="outline">{item.source}</Badge>}
+                        {item.status && <Badge variant="success">{t(item.status)}</Badge>}
+                        {item.source && <Badge variant="outline">{t(item.source)}</Badge>}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         {item.agent?.emailId && (
@@ -135,7 +136,7 @@ export default function DealerAgents() {
                       </div>
                     </div>
                     <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-foreground">
-                      <span className="hidden sm:inline">View work</span>
+                      <span className="hidden sm:inline">{t('View work')}</span>
                       <ChevronRight className="h-4 w-4" />
                     </span>
                   </Link>
@@ -144,12 +145,12 @@ export default function DealerAgents() {
                       variant="ghost"
                       size="icon"
                       onClick={() => setSwitchTarget(item)}
-                      aria-label="Switch or deactivate agent"
-                      title="Switch / deactivate"
+                      aria-label={t('Switch or deactivate agent')}
+                      title={t('Switch / deactivate')}
                     >
                       <ArrowRightLeft className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => setRevokeTarget(item)} aria-label="Revoke agent">
+                    <Button variant="ghost" size="icon" onClick={() => setRevokeTarget(item)} aria-label={t('Revoke agent')}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
@@ -164,7 +165,7 @@ export default function DealerAgents() {
         <Card>
           <CardHeader className="flex-row items-center gap-2 space-y-0">
             <Clock className="h-4 w-4 text-muted-foreground" />
-            <CardTitle className="text-base">Pending Invitations</CardTitle>
+            <CardTitle className="text-base">{t('Pending Invitations')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="divide-y divide-border">
@@ -173,7 +174,7 @@ export default function DealerAgents() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium">{inv.agentName}</p>
-                      <Badge variant="warning">Pending</Badge>
+                      <Badge variant="warning">{t('Pending')}</Badge>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1"><Mail className="h-3.5 w-3.5" /> {inv.emailId}</span>
@@ -188,8 +189,8 @@ export default function DealerAgents() {
                       size="icon"
                       onClick={() => resendMutation.mutate(inv.invitationId)}
                       disabled={resendMutation.isPending}
-                      aria-label="Resend invitation"
-                      title="Resend"
+                      aria-label={t('Resend invitation')}
+                      title={t('Resend')}
                     >
                       <Send className="h-4 w-4" />
                     </Button>
@@ -198,8 +199,8 @@ export default function DealerAgents() {
                       size="icon"
                       onClick={() => cancelMutation.mutate(inv.invitationId)}
                       disabled={cancelMutation.isPending}
-                      aria-label="Cancel invitation"
-                      title="Cancel"
+                      aria-label={t('Cancel invitation')}
+                      title={t('Cancel')}
                     >
                       <X className="h-4 w-4 text-destructive" />
                     </Button>
@@ -229,9 +230,15 @@ export default function DealerAgents() {
       <ConfirmModal
         open={Boolean(revokeTarget)}
         onOpenChange={() => setRevokeTarget(null)}
-        title="Remove agent"
-        description={`Remove ${revokeTarget?.agent?.displayName || revokeTarget?.agent?.firmName || 'this agent'}? You will no longer be able to assign them new processes.`}
-        confirmLabel="Remove"
+        title={t('Remove agent')}
+        description={
+          revokeTarget?.agent?.displayName || revokeTarget?.agent?.firmName
+            ? t('Remove {name}? You will no longer be able to assign them new processes.', {
+                name: revokeTarget.agent.displayName || revokeTarget.agent.firmName,
+              })
+            : t('Remove this agent? You will no longer be able to assign them new processes.')
+        }
+        confirmLabel={t('Remove')}
         variant="destructive"
         onConfirm={() => revokeMutation.mutate(revokeTarget?.dealerAgentId)}
         loading={revokeMutation.isPending}

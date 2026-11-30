@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { Loader2, PenLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { t } from '@/i18n'
 
 /**
  * Absolute overlay shown inside a person dialog while an uploaded ID is being OCR-read. `status`:
@@ -41,15 +42,15 @@ export function IdScanOverlay({ status, onManual }) {
 
           {failed ? (
             <div className="space-y-2 px-6">
-              <p className="text-sm text-muted-foreground">Couldn’t read the ID automatically.</p>
+              <p className="text-sm text-muted-foreground">{t('Couldn’t read the ID automatically.')}</p>
               <Button size="sm" onClick={onManual}>
-                <PenLine className="mr-1.5 h-4 w-4" /> Enter details manually
+                <PenLine className="mr-1.5 h-4 w-4" /> {t('Enter details manually')}
               </Button>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Scanning ID…
+                <Loader2 className="h-4 w-4 animate-spin" /> {t('Scanning ID…')}
               </p>
               {/* Escape hatch so a slow/stuck scan never blocks the form — bail straight to typing. */}
               <button
@@ -57,7 +58,7 @@ export function IdScanOverlay({ status, onManual }) {
                 onClick={onManual}
                 className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
               >
-                Enter details manually
+                {t('Enter details manually')}
               </button>
             </div>
           )}

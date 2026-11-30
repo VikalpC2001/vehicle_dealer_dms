@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { t, tn } from '@/i18n'
 
 /**
  * Confirms rejecting a registration with an optional reason (emailed + shown on the applicant's
@@ -30,28 +31,29 @@ export function RejectRegistrationDialog({ open, onOpenChange, request, onConfir
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Reject registration</DialogTitle>
+          <DialogTitle>{t('Reject registration')}</DialogTitle>
           <DialogDescription>
-            <span className="font-medium">{request?.firmName}</span> will be blocked from the app and emailed a
-            decline. The reason is shown on their pending screen.
+            {tn('{firm} will be blocked from the app and emailed a decline. The reason is shown on their pending screen.', {
+              firm: <span className="font-medium">{request?.firmName}</span>,
+            })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">
-          <Label>Reason (optional)</Label>
+          <Label>{t('Reason (optional)')}</Label>
           <Textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Could not verify your business details"
+            placeholder={t('e.g. Could not verify your business details')}
           />
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant="destructive" onClick={() => onConfirm(reason.trim() || undefined)} disabled={loading}>
-            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Rejecting…</> : 'Reject'}
+            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Rejecting…')}</> : t('Reject')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,6 +7,7 @@ import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { printDocument } from '@/lib/printShare'
 import { downloadFileFromUrl, extOf } from '@/lib/zip'
 import { toast } from '@/hooks/use-toast'
+import { localDigits, t } from '@/i18n'
 
 /** Horizontal slide+fade keyed on nav direction (next → new enters from the right, and vice-versa). */
 const slideVariants = {
@@ -111,7 +112,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
   const current = photos[safeIndex]
   const src = current ? toAppImageUrl(current.photoUrl) : null
   const pdf = current ? isPdfUrl(current.photoUrl) : false
-  const label = current?.category || 'Document'
+  const label = current?.category || t('Document')
 
   const handlePrint = async () => {
     if (!current) return
@@ -119,7 +120,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
     try {
       await printDocument({ photoUrl: current.photoUrl, imageName: current.imageName })
     } catch (err) {
-      toast({ title: 'Could not print', description: err.message, variant: 'destructive' })
+      toast({ title: t('Could not print'), description: err.message, variant: 'destructive' })
     } finally {
       setPrinting(false)
     }
@@ -135,7 +136,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
           .replace(/[\\/:*?"<>|]+/g, '-') || 'document'
       await downloadFileFromUrl(current.photoUrl, `${base}.${extOf(current.imageName, pdf ? 'pdf' : 'jpg')}`)
     } catch (err) {
-      toast({ title: 'Could not download', description: err.message, variant: 'destructive' })
+      toast({ title: t('Could not download'), description: err.message, variant: 'destructive' })
     } finally {
       setDownloading(false)
     }
@@ -149,7 +150,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
           tabIndex={-1}
           role="dialog"
           aria-modal="true"
-          aria-label="Document viewer"
+          aria-label={t('Document viewer')}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -160,7 +161,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
           <div className="flex items-center justify-between gap-2 px-4 py-3 text-white">
             <div className="min-w-0 truncate text-sm font-medium">
               {label}
-              {count > 1 && <span className="ml-2 text-white/60">{safeIndex + 1} / {count}</span>}
+              {count > 1 && <span className="ml-2 text-white/60">{localDigits(safeIndex + 1)} / {localDigits(count)}</span>}
             </div>
             <div className="flex items-center gap-1">
               {src && (
@@ -169,7 +170,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
                   onClick={handlePrint}
                   disabled={printing}
                   className="rounded-md p-2 text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
-                  aria-label="Print document"
+                  aria-label={t('Print document')}
                 >
                   {printing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Printer className="h-5 w-5" />}
                 </button>
@@ -180,7 +181,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
                   onClick={handleDownload}
                   disabled={downloading}
                   className="rounded-md p-2 text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
-                  aria-label="Download document"
+                  aria-label={t('Download document')}
                 >
                   {downloading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
                 </button>
@@ -191,7 +192,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
                   target="_blank"
                   rel="noreferrer"
                   className="rounded-md p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
-                  aria-label="Open in new tab"
+                  aria-label={t('Open in new tab')}
                 >
                   <ExternalLink className="h-5 w-5" />
                 </a>
@@ -200,7 +201,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
                 type="button"
                 onClick={() => onOpenChange(false)}
                 className="rounded-md p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
-                aria-label="Close viewer"
+                aria-label={t('Close viewer')}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -213,7 +214,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
               <button
                 type="button"
                 onClick={() => go(-1)}
-                aria-label="Previous document"
+                aria-label={t('Previous document')}
                 className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/10 p-2.5 text-white backdrop-blur transition hover:bg-white/20"
               >
                 <ChevronLeft className="h-6 w-6" />
@@ -239,7 +240,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
                 }}
               >
                 {!src ? (
-                  <p className="text-sm text-white/70">No document to preview.</p>
+                  <p className="text-sm text-white/70">{t('No document to preview.')}</p>
                 ) : pdf ? (
                   <iframe src={src} title={label} className="h-full w-full max-w-4xl rounded-md border-0 bg-white" />
                 ) : (
@@ -257,7 +258,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
               <button
                 type="button"
                 onClick={() => go(1)}
-                aria-label="Next document"
+                aria-label={t('Next document')}
                 className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/10 p-2.5 text-white backdrop-blur transition hover:bg-white/20"
               >
                 <ChevronRight className="h-6 w-6" />
@@ -276,7 +277,11 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
                     ref={isActive ? activeThumbRef : null}
                     type="button"
                     onClick={() => jump(i)}
-                    aria-label={`Go to ${photo.category || `document ${i + 1}`}`}
+                    aria-label={
+                      photo.category
+                        ? t('Go to {name}', { name: photo.category })
+                        : t('Go to document {number}', { number: i + 1 })
+                    }
                     aria-current={isActive}
                     className={cn(
                       'relative flex aspect-square h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 bg-white/5 transition',
@@ -288,7 +293,7 @@ export function PhotoGalleryDialog({ open, onOpenChange, photos = [], index = 0,
                     ) : (
                       <img
                         src={toAppImageUrl(photo.photoUrl)}
-                        alt={photo.category || `Document ${i + 1}`}
+                        alt={photo.category || t('Document {number}', { number: i + 1 })}
                         className="h-full w-full object-cover"
                         loading="lazy"
                       />

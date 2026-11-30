@@ -17,6 +17,7 @@ import { TagChip } from '@/components/vehicle-process/TagChip'
 import { dealerTagService } from '@/services/dealerTagService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /** Common CSS colour names → hex, so legacy/seed named colours (e.g. 'blue', 'Yellow') display in the picker. */
 const NAMED_HEX = {
@@ -50,8 +51,8 @@ function toHexColour(colour) {
   return '#3b82f6'
 }
 
-function tagId(t) {
-  return t?.tagId ?? t?.id
+function tagId(tag) {
+  return tag?.tagId ?? tag?.id
 }
 
 /**
@@ -91,9 +92,9 @@ export function TagsPanel({ dealerId } = {}) {
     setForm({ tagName: '', colour: '#3b82f6' })
     setOpen(true)
   }
-  const openEdit = (t) => {
-    setEditing(t)
-    setForm({ tagName: t.tagName, colour: toHexColour(t.colour) })
+  const openEdit = (tag) => {
+    setEditing(tag)
+    setForm({ tagName: tag.tagName, colour: toHexColour(tag.colour) })
     setOpen(true)
   }
 
@@ -106,20 +107,20 @@ export function TagsPanel({ dealerId } = {}) {
     },
     onSuccess: () => {
       invalidate()
-      toast({ title: editing ? 'Tag updated' : 'Tag added', variant: 'success' })
+      toast({ title: editing ? t('Tag updated') : t('Tag added'), variant: 'success' })
       setOpen(false)
     },
-    onError: (err) => toast({ title: 'Could not save', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not save'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (id) => dealerTagService.remove(id, dealerId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Tag removed', variant: 'success' })
+      toast({ title: t('Tag removed'), variant: 'success' })
       setDeleteTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not remove', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not remove'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const canSave = Boolean(form.tagName.trim() && form.colour)
@@ -128,33 +129,33 @@ export function TagsPanel({ dealerId } = {}) {
     <Card>
       <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
-          <CardTitle className="text-base">Tags</CardTitle>
+          <CardTitle className="text-base">{t('Tags')}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            Colored labels you can apply (multiple) to a vehicle process — shown in the vehicle list and used to filter it.
+            {t('Colored labels you can apply (multiple) to a vehicle process — shown in the vehicle list and used to filter it.')}
           </p>
         </div>
         <Button size="sm" onClick={openAdd}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add Tag
+          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Tag')}
         </Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : tags.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No tags yet. Add one (e.g. "Urgent", "Paid", "RC Pending").</p>
+          <p className="text-sm text-muted-foreground">{t('No tags yet. Add one (e.g. "Urgent", "Paid", "RC Pending").')}</p>
         ) : (
           <div className="divide-y divide-border">
-            {tags.map((t) => (
-              <div key={tagId(t)} className="flex items-center justify-between py-3">
+            {tags.map((tag) => (
+              <div key={tagId(tag)} className="flex items-center justify-between py-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <TagChip name={t.tagName} colour={t.colour} />
-                  <span className="truncate font-medium">{t.tagName}</span>
+                  <TagChip name={tag.tagName} colour={tag.colour} />
+                  <span className="truncate font-medium">{tag.tagName}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button variant="ghost" size="icon" onClick={() => openEdit(t)} aria-label="Edit tag">
+                  <Button variant="ghost" size="icon" onClick={() => openEdit(tag)} aria-label={t('Edit tag')}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(t)} aria-label="Delete tag">
+                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(tag)} aria-label={t('Delete tag')}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
@@ -167,8 +168,8 @@ export function TagsPanel({ dealerId } = {}) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing ? 'Edit Tag' : 'Add Tag'}</DialogTitle>
-            <DialogDescription>A tag name and colour, unique within your account.</DialogDescription>
+            <DialogTitle>{editing ? t('Edit Tag') : t('Add Tag')}</DialogTitle>
+            <DialogDescription>{t('A tag name and colour, unique within your account.')}</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -178,30 +179,30 @@ export function TagsPanel({ dealerId } = {}) {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <Label htmlFor="tagName">Tag name</Label>
+              <Label htmlFor="tagName">{t('Tag name')}</Label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
                   value={toHexColour(form.colour)}
                   onChange={(e) => setForm((f) => ({ ...f, colour: e.target.value }))}
                   className="h-9 w-10 shrink-0 cursor-pointer rounded border border-border bg-card"
-                  aria-label="Tag colour"
+                  aria-label={t('Tag colour')}
                 />
                 <Input
                   id="tagName"
                   value={form.tagName}
                   onChange={(e) => setForm((f) => ({ ...f, tagName: e.target.value }))}
-                  placeholder="e.g. Urgent"
+                  placeholder={t('e.g. Urgent')}
                   className="flex-1"
                 />
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Preview:</span>
-              <TagChip name={form.tagName || 'Tag name'} colour={form.colour} />
+              <span className="text-sm text-muted-foreground">{t('Preview:')}</span>
+              <TagChip name={form.tagName || t('Tag name')} colour={form.colour} />
             </div>
             <Button type="submit" className="w-full" disabled={!canSave || saveMutation.isPending}>
-              {saveMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : 'Save'}
+              {saveMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</> : t('Save')}
             </Button>
           </form>
         </DialogContent>
@@ -210,9 +211,13 @@ export function TagsPanel({ dealerId } = {}) {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Remove tag"
-        description={`Remove ${deleteTarget?.tagName ?? 'this tag'}? It will be removed from any processes it's applied to.`}
-        confirmLabel="Remove"
+        title={t('Remove tag')}
+        description={
+          deleteTarget?.tagName
+            ? t("Remove {name}? It will be removed from any processes it's applied to.", { name: deleteTarget.tagName })
+            : t("Remove this tag? It will be removed from any processes it's applied to.")
+        }
+        confirmLabel={t('Remove')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(tagId(deleteTarget))}
         loading={deleteMutation.isPending}

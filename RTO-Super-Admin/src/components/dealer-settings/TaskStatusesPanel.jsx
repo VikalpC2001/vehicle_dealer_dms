@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { dealerTaskStatusService } from '@/services/dealerTaskStatusService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 let tmpId = 0
 
@@ -57,10 +58,10 @@ export function TaskStatusesPanel() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Task Statuses</CardTitle>
+          <CardTitle className="text-base">{t('Task Statuses')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         </CardContent>
       </Card>
     )
@@ -105,9 +106,9 @@ function TaskStatusesEditor({ initial }) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealer-task-statuses'] })
-      toast({ title: 'Task statuses saved', variant: 'success' })
+      toast({ title: t('Task statuses saved'), variant: 'success' })
     },
-    onError: (err) => toast({ title: 'Could not save task statuses', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not save task statuses'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const update = (key, patch) => setRows((rs) => rs.map((r) => (r._key === key ? { ...r, ...patch } : r)))
@@ -130,19 +131,19 @@ function TaskStatusesEditor({ initial }) {
     <Card>
       <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
-          <CardTitle className="text-base">Task Statuses</CardTitle>
+          <CardTitle className="text-base">{t('Task Statuses')}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            These are the columns of your Task Board. Reorder them and pick the single "Done column" so tasks moved there count as completed.
+            {t('These are the columns of your Task Board. Reorder them and pick the single "Done column" so tasks moved there count as completed.')}
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={addRow}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add
+          <Plus className="mr-1.5 h-4 w-4" /> {t('Add')}
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No task-board columns yet. Add one (e.g. "To-Do", "In Progress", "Done") to build your board.
+            {t('No task-board columns yet. Add one (e.g. "To-Do", "In Progress", "Done") to build your board.')}
           </p>
         ) : (
           rows.map((r, i) => (
@@ -152,15 +153,15 @@ function TaskStatusesEditor({ initial }) {
                 value={toHexColour(r.colour)}
                 onChange={(e) => update(r._key, { colour: e.target.value })}
                 className="h-9 w-10 shrink-0 cursor-pointer rounded border border-border bg-card"
-                aria-label="Status colour"
+                aria-label={t('Status colour')}
               />
               <Input
                 value={r.statusName}
                 onChange={(e) => update(r._key, { statusName: e.target.value })}
-                placeholder="Column name"
+                placeholder={t('Column name')}
                 className="min-w-[160px] flex-1"
               />
-              <div className="flex shrink-0 items-center gap-2" title="The single column whose tasks count as completed">
+              <div className="flex shrink-0 items-center gap-2" title={t('The single column whose tasks count as completed')}>
                 <input
                   type="radio"
                   id={`done-${r._key}`}
@@ -175,17 +176,17 @@ function TaskStatusesEditor({ initial }) {
                   }}
                 />
                 <Label htmlFor={`done-${r._key}`} className="cursor-pointer text-sm font-normal text-muted-foreground">
-                  Done column
+                  {t('Done column')}
                 </Label>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <Button variant="ghost" size="icon" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
+                <Button variant="ghost" size="icon" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t('Move up')}>
                   <ArrowUp className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label="Move down">
+                <Button variant="ghost" size="icon" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label={t('Move down')}>
                   <ArrowDown className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={() => removeRow(r._key)} aria-label="Delete status">
+                <Button variant="ghost" size="icon" onClick={() => removeRow(r._key)} aria-label={t('Delete status')}>
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
               </div>
@@ -195,9 +196,9 @@ function TaskStatusesEditor({ initial }) {
         <div className="flex justify-end pt-2">
           <Button onClick={() => saveMutation.mutate()} disabled={!canSave || saveMutation.isPending}>
             {saveMutation.isPending ? (
-              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</>
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</>
             ) : (
-              <><Save className="mr-2 h-4 w-4" /> Save changes</>
+              <><Save className="mr-2 h-4 w-4" /> {t('Save changes')}</>
             )}
           </Button>
         </div>

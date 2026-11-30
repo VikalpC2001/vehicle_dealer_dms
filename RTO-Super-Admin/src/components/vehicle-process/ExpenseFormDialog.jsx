@@ -6,17 +6,19 @@ import { Loader2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/common/MoneyInput'
 import { Label } from '@/components/ui/label'
 import { parseValidationErrors } from '@/lib/authErrors'
+import { t } from '@/i18n'
 
 const amountPattern = /^\d+(\.\d{1,2})?$/
 
 export const expenseSchema = z.object({
-  label: z.string().min(1, 'Label is required').max(255),
+  label: z.string().min(1, t('Label is required')).max(255),
   amount: z
     .string()
-    .min(1, 'Amount is required')
-    .refine((v) => amountPattern.test(v.trim()) && Number(v) > 0, 'Enter a valid amount (up to 2 decimals)'),
+    .min(1, t('Amount is required'))
+    .refine((v) => amountPattern.test(v.trim()) && Number(v) > 0, t('Enter a valid amount (up to 2 decimals)')),
   category: z.string().max(50).optional().or(z.literal('')),
 })
 
@@ -34,7 +36,7 @@ export const defaultExpenseValues = { label: '', amount: '', category: '' }
  * @param {boolean} props.loading
  * @param {string} [props.submitLabel]
  */
-export function ExpenseFormDialog({ open, onOpenChange, title, defaultValues, onSubmit, loading, submitLabel = 'Save' }) {
+export function ExpenseFormDialog({ open, onOpenChange, title, defaultValues, onSubmit, loading, submitLabel = t('Save') }) {
   const {
     register,
     handleSubmit,
@@ -64,25 +66,25 @@ export function ExpenseFormDialog({ open, onOpenChange, title, defaultValues, on
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Record a cost for this process (e.g. RTO fee, repair, commission).</DialogDescription>
+          <DialogDescription>{t('Record a cost for this process (e.g. RTO fee, repair, commission).')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="expense-label">Label</Label>
-            <Input id="expense-label" placeholder="e.g. RTO name-transfer fee" {...register('label')} />
+            <Label htmlFor="expense-label">{t('Label')}</Label>
+            <Input id="expense-label" placeholder={t('e.g. RTO name-transfer fee')} {...register('label')} />
             {errors.label && <p className="text-sm text-destructive">{errors.label.message}</p>}
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="expense-amount">Amount (₹)</Label>
-              <Input id="expense-amount" type="number" min={0} step="0.01" placeholder="0.00" {...register('amount')} />
+              <Label htmlFor="expense-amount">{t('Amount (₹)')}</Label>
+              <MoneyInput id="expense-amount" placeholder="0.00" {...register('amount')} />
               {errors.amount && <p className="text-sm text-destructive">{errors.amount.message}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="expense-category">Category (optional)</Label>
+              <Label htmlFor="expense-category">{t('Category (optional)')}</Label>
               <Input
                 id="expense-category"
-                placeholder="e.g. Registration"
+                placeholder={t('e.g. Registration')}
                 list="expense-category-options"
                 {...register('category')}
               />
@@ -100,7 +102,7 @@ export function ExpenseFormDialog({ open, onOpenChange, title, defaultValues, on
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving...')}
               </>
             ) : (
               submitLabel

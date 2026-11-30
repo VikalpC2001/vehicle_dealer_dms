@@ -3,6 +3,7 @@
  * OCR field mapping, date parsing, and assembly of the `/vehicle-processes/start` payload.
  * No React or network code here so it stays easy to reason about and reuse.
  */
+import { t } from '@/i18n'
 
 /** Image MIME types — the cropper, collage, and OCR (`/ai/*`) only operate on these. */
 export const IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -21,12 +22,12 @@ export const MAX_UPLOAD_MB = 5
 
 /** Friendly messages for AI/OCR backend error codes (OCR failures are non-fatal). */
 export const AI_ERROR_MESSAGES = {
-  4002: 'No image was provided for analysis.',
-  4004: 'The uploaded file is not a valid image.',
-  4005: 'Please analyze one image at a time.',
-  4290: 'OCR is busy right now (rate limit). Please enter the details manually.',
-  5020: 'Could not read the document automatically. Please enter the details manually.',
-  5021: 'Could not read the document automatically. Please enter the details manually.',
+  4002: t('No image was provided for analysis.'),
+  4004: t('The uploaded file is not a valid image.'),
+  4005: t('Please analyze one image at a time.'),
+  4290: t('OCR is busy right now (rate limit). Please enter the details manually.'),
+  5020: t('Could not read the document automatically. Please enter the details manually.'),
+  5021: t('Could not read the document automatically. Please enter the details manually.'),
 }
 
 /**
@@ -201,6 +202,31 @@ function clean(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/** Error for a seller/buyer "Other number" that repeats the same person's main mobile. */
+export const SAME_AS_MOBILE_MESSAGE = t('Same as the mobile number')
+
+/**
+ * Whether a person's optional other number is filled in AND equals their main mobile.
+ *
+ * @param {string|null|undefined} mobile
+ * @param {string|null|undefined} alternateMobile
+ * @returns {boolean}
+ */
+export function isSameAsMobile(mobile, alternateMobile) {
+  const alternate = clean(alternateMobile)
+  return alternate !== '' && alternate === clean(mobile)
+}
+
+/**
+ * A person's other number as the API takes it (`alternateMobile`): the 10 digits, or `null` when empty.
+ *
+ * @param {string|null|undefined} value
+ * @returns {string|null}
+ */
+export function toAlternateMobile(value) {
+  return clean(value) || null
+}
+
 /**
  * Builds the `POST /vehicle-processes/start` request body from the verify-form
  * values and the uploaded photo slots. `dealerId` is omitted (taken from the JWT).
@@ -209,6 +235,16 @@ function clean(value) {
  * @param {Array<{ category: string, fileKey: string|null, status: string }>} uploadedPhotos
  * @returns {object}
  */
+/**
+ * Whether the wizard's sale date is saved: it becomes the sold date, so only for a process created as
+ * Sold or Complete, with a buyer.
+ *
+ * @param {object} values - Wizard form values.
+ */
+export function saleDateKept(values) {
+  return Boolean(values?.addBuyer && values?.saleDate && (values.status === 'SOLD' || values.status === 'COMPLETE'))
+}
+
 export function assembleStartPayload(values, uploadedPhotos = []) {
   const v = values ?? {}
   const payload = {
@@ -234,6 +270,7 @@ export function assembleStartPayload(values, uploadedPhotos = []) {
     persons.push({
       personName: sellerName,
       mobileNumber: sellerMobile,
+      alternateMobile: toAlternateMobile(v.sellerAlternateMobile),
       personType: 'SELLER',
       address: (v.sellerAddress ?? '').trim() || null,
     })
@@ -244,6 +281,7 @@ export function assembleStartPayload(values, uploadedPhotos = []) {
     persons.push({
       personName: buyerName,
       mobileNumber: buyerMobile,
+      alternateMobile: toAlternateMobile(v.buyerAlternateMobile),
       personType: 'BUYER',
       address: (v.buyerAddress ?? '').trim() || null,
     })
@@ -275,6 +313,10 @@ export function assembleStartPayload(values, uploadedPhotos = []) {
   // Optional free-text deal number — include only when non-empty.
   const dealNumber = (v.dealNumber ?? '').trim()
   if (dealNumber) payload.dealNumber = dealNumber
+
+  // Purchase day; sale day only when it is kept (see saleDateKept). The created date is automatic.
+  if (v.purchaseDate) payload.purchaseDate = v.purchaseDate
+  if (saleDateKept(v)) payload.saleDate = v.saleDate
 
   return payload
 }

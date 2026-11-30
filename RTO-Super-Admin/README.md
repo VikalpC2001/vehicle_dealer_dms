@@ -1,6 +1,6 @@
-# RTO Super Admin
+# E Dealer Book
 
-A production-ready Regional Transport Office (RTO) Super Admin dashboard built with React, Tailwind CSS, and ShadCN UI.
+The E Dealer Book web app (super admin, dealer and agent views) built with React, Tailwind CSS, and ShadCN UI.
 
 ## Tech Stack
 
@@ -52,7 +52,7 @@ Copy `.env.example` to `.env`:
 
 ```
 VITE_API_BASE_URL=http://192.168.0.119:4002/api/v1
-VITE_APP_NAME=RTO Super Admin
+VITE_APP_NAME=E Dealer Book
 ```
 
 ## Project Structure

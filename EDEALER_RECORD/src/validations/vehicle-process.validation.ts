@@ -2,18 +2,22 @@ import { z } from 'zod';
 import type { RefinementCtx } from 'zod';
 import { vehicleBodyFields } from './vehicle.validation';
 import { personSchema } from './person.validation';
+import { calendarDateField } from './money.validation';
 
 /** Optional money field: blank/null → undefined; otherwise positive-or-zero with ≤2 decimals. */
 const priceField = z
   .preprocess(
     (v) => (v === '' || v === null || v === undefined ? undefined : v),
-    z
-      .coerce.number()
+    z.coerce
+      .number()
       .nonnegative('Price cannot be negative')
       .max(999_999_999_999.99, 'Price is too large')
       // Check decimals on the string form (shortest round-trippable) — `Math.round(n*100)===n*100`
       // gives float false-negatives (e.g. 19.99*100 = 1998.9999…) that reject valid rupee amounts.
-      .refine((n) => Number.isFinite(n) && /^\d+(\.\d{1,2})?$/.test(n.toString()), 'At most 2 decimal places'),
+      .refine(
+        (n) => Number.isFinite(n) && /^\d+(\.\d{1,2})?$/.test(n.toString()),
+        'At most 2 decimal places',
+      ),
   )
   .optional();
 
@@ -35,8 +39,10 @@ function refineProcessBody(
   const persons = val.persons ?? [];
   const sellers = persons.filter((p) => p.personType === 'SELLER').length;
   const buyers = persons.filter((p) => p.personType === 'BUYER').length;
-  if (sellers > 1) ctx.addIssue({ code: 'custom', path: ['persons'], message: 'At most one seller per process' });
-  if (buyers > 1) ctx.addIssue({ code: 'custom', path: ['persons'], message: 'At most one buyer per process' });
+  if (sellers > 1)
+    ctx.addIssue({ code: 'custom', path: ['persons'], message: 'At most one seller per process' });
+  if (buyers > 1)
+    ctx.addIssue({ code: 'custom', path: ['persons'], message: 'At most one buyer per process' });
 }
 
 const vehicleProcessBodyFields = {
@@ -144,6 +150,21 @@ export const setVehicleProcessTagsSchema = z.object({
   }),
 });
 
+/**
+ * PUT /vehicle-processes/:id/references — set or remove who referred the seller (`SELL`) and the
+ * buyer (`BUY`). Omitted = keep, `null` = remove.
+ */
+export const setVehicleProcessReferencesSchema = z.object({
+  params: z.object({
+    id: z.string().uuid('Invalid process ID'),
+  }),
+  body: z.object({
+    dealerId: z.string().uuid('Invalid dealer ID').optional(),
+    sellerReferenceId: z.string().uuid('Invalid reference ID').nullable().optional(),
+    buyerReferenceId: z.string().uuid('Invalid reference ID').nullable().optional(),
+  }),
+});
+
 export const listVehicleProcessesSchema = z.object({
   query: z.object({
     page: z.coerce.number().optional(),
@@ -233,9 +254,22 @@ export const startVehicleProcessWithVehicleSchema = z.object({
       status: z.enum(['SOLD', 'COMPLETE', 'SCRAP']).nullable().optional(),
       /** Optional human-facing deal/reference number captured at creation. */
       dealNumber: z.string().trim().max(100, 'Deal number is too long').nullable().optional(),
+      /** Optional day the dealer bought the vehicle (`YYYY-MM-DD`). */
+      purchaseDate: calendarDateField.nullable().optional(),
+      /** Optional sale day (`YYYY-MM-DD`), saved as the sold date: needs status SOLD or COMPLETE. */
+      saleDate: calendarDateField.nullable().optional(),
       ...priceFields,
     })
-    .superRefine(refineProcessBody),
+    .superRefine(refineProcessBody)
+    .superRefine((body, ctx) => {
+      if (body.saleDate && body.status !== 'SOLD' && body.status !== 'COMPLETE') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['saleDate'],
+          message: 'A sale date needs the status Sold or Complete',
+        });
+      }
+    }),
 });
 
 export type CreateVehicleProcessBody = z.infer<typeof createVehicleProcessSchema>['body'];
@@ -249,8 +283,10 @@ export type SetVehicleProcessTrackingBody = z.infer<typeof setVehicleProcessTrac
 export type SetVehicleProcessStatusBody = z.infer<typeof setVehicleProcessStatusSchema>['body'];
 export type SetVehicleProcessSoldDateBody = z.infer<typeof setVehicleProcessSoldDateSchema>['body'];
 export type SetVehicleProcessTagsBody = z.infer<typeof setVehicleProcessTagsSchema>['body'];
+export type SetVehicleProcessReferencesBody = z.infer<
+  typeof setVehicleProcessReferencesSchema
+>['body'];
 export type BulkBinActionBody = z.infer<typeof bulkBinActionSchema>['body'];
 export type StartVehicleProcessWithVehicleBody = z.infer<
   typeof startVehicleProcessWithVehicleSchema
 >['body'];
-

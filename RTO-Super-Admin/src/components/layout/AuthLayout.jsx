@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Shield, Car, FileCheck, Users } from 'lucide-react'
+import { Shield, Car, Users, Wallet } from 'lucide-react'
 import { APP_NAME } from '@/lib/constants'
+import { LanguageSelect } from '@/components/common/LanguageSelect'
+import { t, tn } from '@/i18n'
 
 export function AuthLayout({ children }) {
   return (
@@ -23,18 +25,18 @@ export function AuthLayout({ children }) {
           >
             <div>
               <h1 className="text-4xl font-bold leading-tight">
-                Regional Transport Office<br />Management System
+                {tn('Every vehicle deal,{br}in one book.', { br: <br /> })}
               </h1>
               <p className="mt-4 text-lg text-white/80 max-w-md">
-                Streamline dealer and agent management with our enterprise-grade admin platform.
+                {t('Vehicle records, documents, payments and RTO work for dealers and agents, all in one place.')}
               </p>
             </div>
 
             <div className="grid grid-cols-3 gap-4">
               {[
-                { icon: Car, label: 'Dealers' },
-                { icon: Users, label: 'Agents' },
-                { icon: FileCheck, label: 'Requests' },
+                { icon: Car, label: t('Dealers') },
+                { icon: Users, label: t('Agents') },
+                { icon: Wallet, label: t('Payments') },
               ].map(({ icon: Icon, label }) => (
                 <div key={label} className="rounded-xl bg-white/10 backdrop-blur p-4 text-center">
                   <Icon className="mx-auto h-6 w-6 mb-2" />
@@ -44,11 +46,15 @@ export function AuthLayout({ children }) {
             </div>
           </motion.div>
 
-          <p className="text-sm text-white/60">© 2024 RTO Super Admin. All rights reserved.</p>
+          <p className="text-sm text-white/60">{t('© {year} {name}. All rights reserved.', { year: new Date().getFullYear(), name: APP_NAME })}</p>
         </div>
       </div>
 
-      <div className="flex flex-1 items-center justify-center bg-background p-6 md:p-12">
+      <div className="relative flex flex-1 items-center justify-center bg-background p-6 pt-16 md:p-12 md:pt-16">
+        {/* Language is chosen before sign-in too; the same choice carries into the app. */}
+        <div className="absolute right-4 top-4 md:right-6 md:top-6">
+          <LanguageSelect />
+        </div>
         {children}
       </div>
     </div>

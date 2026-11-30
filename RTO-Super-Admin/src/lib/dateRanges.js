@@ -1,6 +1,8 @@
 // Preset date-range helpers for the dashboard analytics filter. Ranges are inclusive [from, to] Date
 // instants in the viewer's LOCAL time; the caller sends `.toISOString()` to the API. `null` = All time.
 
+import { t } from '@/i18n'
+
 export function startOfDay(d) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0)
 }
@@ -17,15 +19,17 @@ function startOfWeek(d) {
 }
 
 export const DATE_PRESETS = [
-  { key: 'all', label: 'All time' },
-  { key: 'today', label: 'Today' },
-  { key: 'yesterday', label: 'Yesterday' },
-  { key: 'tomorrow', label: 'Tomorrow' },
-  { key: 'thisWeek', label: 'This week' },
-  { key: 'lastWeek', label: 'Last week' },
-  { key: 'thisMonth', label: 'This month' },
-  { key: 'lastMonth', label: 'Last month' },
-  { key: 'custom', label: 'Custom' },
+  { key: 'all', label: t('All time') },
+  { key: 'today', label: t('Today') },
+  { key: 'yesterday', label: t('Yesterday') },
+  { key: 'tomorrow', label: t('Tomorrow') },
+  { key: 'thisWeek', label: t('This week') },
+  { key: 'lastWeek', label: t('Last week') },
+  { key: 'thisMonth', label: t('This month') },
+  { key: 'lastMonth', label: t('Last month') },
+  { key: 'thisYear', label: t('This year') },
+  { key: 'lastYear', label: t('Last year') },
+  { key: 'custom', label: t('Custom') },
 ]
 
 /**
@@ -41,8 +45,8 @@ export function computePreset(key, now = new Date()) {
       return { from: startOfDay(y), to: endOfDay(y) }
     }
     case 'tomorrow': {
-      const t = addDays(now, 1)
-      return { from: startOfDay(t), to: endOfDay(t) }
+      const next = addDays(now, 1)
+      return { from: startOfDay(next), to: endOfDay(next) }
     }
     case 'thisWeek': {
       const s = startOfWeek(now)
@@ -60,9 +64,22 @@ export function computePreset(key, now = new Date()) {
       const s = new Date(now.getFullYear(), now.getMonth() - 1, 1)
       return { from: startOfDay(s), to: endOfDay(new Date(now.getFullYear(), now.getMonth(), 0)) }
     }
+    case 'thisYear':
+      return { from: startOfDay(new Date(now.getFullYear(), 0, 1)), to: endOfDay(new Date(now.getFullYear(), 11, 31)) }
+    case 'lastYear':
+      return { from: startOfDay(new Date(now.getFullYear() - 1, 0, 1)), to: endOfDay(new Date(now.getFullYear() - 1, 11, 31)) }
     default:
       return null // 'all' / 'custom'
   }
+}
+
+/**
+ * A preset as the `DateRangePicker` reports it: `{ from, to, label }`, or `null` for 'all' / 'custom'.
+ * Use it for a page's starting range so it matches the picker's `defaultPreset`.
+ */
+export function presetRange(key, now = new Date()) {
+  const range = computePreset(key, now)
+  return range ? { ...range, label: DATE_PRESETS.find((p) => p.key === key)?.label ?? key } : null
 }
 
 /** Parse a native date-input value ('YYYY-MM-DD') as a LOCAL Date at midnight, or null. */

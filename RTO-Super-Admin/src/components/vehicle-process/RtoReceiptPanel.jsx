@@ -12,6 +12,7 @@ import { downloadFileFromUrl } from '@/lib/zip'
 import { getErrorMessage } from '@/lib/authErrors'
 import { formatDateTime } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /**
  * RTO receipt (PDF/image) + RC-book tracking number for a vehicle process. The agent working the
@@ -39,30 +40,30 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
     mutationFn: (imageName) => vehicleProcessService.setReceipt(processId, imageName),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Receipt uploaded', variant: 'success' })
+      toast({ title: t('Receipt uploaded'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not upload receipt', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not upload receipt'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const clearReceiptMutation = useMutation({
     mutationFn: () => vehicleProcessService.clearReceipt(processId),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Receipt removed', variant: 'success' })
+      toast({ title: t('Receipt removed'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not remove receipt', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not remove receipt'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const setTrackingMutation = useMutation({
     mutationFn: (value) => vehicleProcessService.setTrackingNumber(processId, value),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Tracking number saved', variant: 'success' })
+      toast({ title: t('Tracking number saved'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not save tracking number', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not save tracking number'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const handleFile = async (e) => {
@@ -76,7 +77,7 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
       // handles the upload step — avoids a double toast when the save (not the upload) fails.
       setReceiptMutation.mutate(fileKey)
     } catch (err) {
-      toast({ title: 'Upload failed', description: getErrorMessage(err) || err.message, variant: 'destructive' })
+      toast({ title: t('Upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
     } finally {
       setUploading(false)
     }
@@ -89,7 +90,7 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
       const ext = isPdfUrl(receipt.photoUrl) ? 'pdf' : receipt.photoUrl.split('.').pop() || 'jpg'
       await downloadFileFromUrl(receipt.photoUrl, `RTO-Receipt.${ext}`)
     } catch (err) {
-      toast({ title: 'Download failed', description: getErrorMessage(err) || err.message, variant: 'destructive' })
+      toast({ title: t('Download failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
     } finally {
       setDownloading(false)
     }
@@ -104,14 +105,14 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
     <Card>
       <CardHeader className="flex-row items-center gap-2 space-y-0">
         <FileText className="h-4 w-4 text-muted-foreground" />
-        <CardTitle className="text-base">RTO Receipt &amp; RC Book</CardTitle>
+        <CardTitle className="text-base">{t('RTO Receipt & RC Book')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">RTO Receipt (PDF or image)</p>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">{t('RTO Receipt (PDF or image)')}</p>
           {receipt ? (
             <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3">
-              <button type="button" onClick={() => setPreview(true)} aria-label="Preview receipt" className="shrink-0">
+              <button type="button" onClick={() => setPreview(true)} aria-label={t('Preview receipt')} className="shrink-0">
                 {isPdf ? (
                   <div className="flex h-14 w-14 flex-col items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
                     <FileText className="h-6 w-6" />
@@ -120,20 +121,20 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
                 ) : (
                   <img
                     src={toAppImageUrl(receipt.photoUrl)}
-                    alt="Receipt"
+                    alt={t('Receipt')}
                     className="h-14 w-14 rounded-md border border-border object-cover"
                   />
                 )}
               </button>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">Receipt attached</p>
+                <p className="text-sm font-medium">{t('Receipt attached')}</p>
                 {receipt.uploadedAt && (
-                  <p className="text-xs text-muted-foreground">Uploaded {formatDateTime(receipt.uploadedAt)}</p>
+                  <p className="text-xs text-muted-foreground">{t('Uploaded {date}', { date: formatDateTime(receipt.uploadedAt) })}</p>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setPreview(true)}>
-                  <Eye className="mr-1.5 h-4 w-4" /> View
+                  <Eye className="mr-1.5 h-4 w-4" /> {t('View')}
                 </Button>
                 <Button variant="outline" size="sm" onClick={handleDownload} disabled={downloading}>
                   {downloading ? (
@@ -141,18 +142,18 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
                   ) : (
                     <Download className="mr-1.5 h-4 w-4" />
                   )}
-                  Download
+                  {t('Download')}
                 </Button>
                 {canEdit && (
                   <>
                     <Button variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
                       {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Upload className="mr-1.5 h-4 w-4" />}
-                      Replace
+                      {t('Replace')}
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label="Remove receipt"
+                      aria-label={t('Remove receipt')}
                       disabled={busy}
                       onClick={() => clearReceiptMutation.mutate()}
                     >
@@ -165,13 +166,13 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
           ) : canEdit ? (
             <Button variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
               {busy ? (
-                <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Uploading…</>
+                <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Uploading…')}</>
               ) : (
-                <><Upload className="mr-1.5 h-4 w-4" /> Upload receipt</>
+                <><Upload className="mr-1.5 h-4 w-4" /> {t('Upload receipt')}</>
               )}
             </Button>
           ) : (
-            <p className="text-sm text-muted-foreground">No receipt uploaded yet.</p>
+            <p className="text-sm text-muted-foreground">{t('No receipt uploaded yet.')}</p>
           )}
           {canEdit && (
             <input
@@ -186,14 +187,14 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
 
         <div>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Truck className="h-3.5 w-3.5" /> RC Book Tracking Number
+            <Truck className="h-3.5 w-3.5" /> {t('RC Book Tracking Number')}
           </p>
           {canEdit ? (
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 value={tracking}
                 onChange={(e) => setTracking(e.target.value)}
-                placeholder="Post / courier tracking no. (optional)"
+                placeholder={t('Post / courier tracking no. (optional)')}
                 className="max-w-xs"
                 maxLength={255}
               />
@@ -207,18 +208,18 @@ export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = 
                 ) : (
                   <Save className="mr-1.5 h-4 w-4" />
                 )}
-                Save
+                {t('Save')}
               </Button>
             </div>
           ) : trackingNumber ? (
             <p className="text-sm font-medium">{trackingNumber}</p>
           ) : (
-            <p className="text-sm text-muted-foreground">Not dispatched yet.</p>
+            <p className="text-sm text-muted-foreground">{t('Not dispatched yet.')}</p>
           )}
         </div>
       </CardContent>
 
-      <DocumentPreviewDialog open={preview} onOpenChange={setPreview} url={receipt?.photoUrl} label="RTO Receipt" />
+      <DocumentPreviewDialog open={preview} onOpenChange={setPreview} url={receipt?.photoUrl} label={t('RTO Receipt')} />
     </Card>
   )
 }

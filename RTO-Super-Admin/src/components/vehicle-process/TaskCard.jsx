@@ -1,5 +1,6 @@
 import { User, CheckCircle2 } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
+import { t } from '@/i18n'
 import { TagChip } from './TagChip'
 
 /**
@@ -27,8 +28,8 @@ export function TaskCard({ card, onDragStart, onClick }) {
 
       {Array.isArray(card.tags) && card.tags.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
-          {card.tags.map((t) => (
-            <TagChip key={t.tagId} name={t.tagName} colour={t.colour} />
+          {card.tags.map((tag) => (
+            <TagChip key={tag.tagId} name={tag.tagName} colour={tag.colour} />
           ))}
         </div>
       )}
@@ -36,7 +37,7 @@ export function TaskCard({ card, onDragStart, onClick }) {
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="flex min-w-0 items-center gap-1">
           <User className="h-3 w-3 shrink-0" />
-          <span className="truncate">{card.assignUserName || 'Unassigned'}</span>
+          <span className="truncate">{card.assignUserName || t('Unassigned')}</span>
         </span>
         {card.taskDate && <span className="shrink-0">{formatDate(card.taskDate)}</span>}
       </div>
@@ -44,7 +45,7 @@ export function TaskCard({ card, onDragStart, onClick }) {
       {/* Completed tasks show their completion date in a distinct (success) colour. */}
       {card.completedAt && (
         <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-success">
-          <CheckCircle2 className="h-3 w-3 shrink-0" /> Completed {formatDate(card.completedAt)}
+          <CheckCircle2 className="h-3 w-3 shrink-0" /> {t('Completed {date}', { date: formatDate(card.completedAt) })}
         </p>
       )}
     </div>

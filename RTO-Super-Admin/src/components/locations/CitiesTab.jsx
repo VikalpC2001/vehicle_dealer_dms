@@ -14,6 +14,7 @@ import { stateService, getStateId } from '@/services/stateService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { toast } from '@/hooks/use-toast'
+import { t, localDigits } from '@/i18n'
 
 const CITY_PAGE_SIZE = PAGE_SIZE.location
 
@@ -60,31 +61,31 @@ export function CitiesTab() {
     mutationFn: cityService.create,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cities'] })
-      toast({ title: 'City added', description: 'New city created successfully.', variant: 'success' })
+      toast({ title: t('City added'), description: t('New city created successfully.'), variant: 'success' })
       setFormOpen(false)
     },
-    onError: (err) => toast({ title: 'Failed to add city', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to add city'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }) => cityService.update(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cities'] })
-      toast({ title: 'City updated', description: 'City saved successfully.', variant: 'success' })
+      toast({ title: t('City updated'), description: t('City saved successfully.'), variant: 'success' })
       setEditCity(null)
     },
-    onError: (err) => toast({ title: 'Failed to update city', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to update city'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: cityService.delete,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cities'] })
-      toast({ title: 'City deleted', description: 'City has been removed.', variant: 'success' })
+      toast({ title: t('City deleted'), description: t('City has been removed.'), variant: 'success' })
       setDeleteTarget(null)
       if (cities.length === 1 && page > 1) setPage((current) => current - 1)
     },
-    onError: (err) => toast({ title: 'Failed to delete city', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Failed to delete city'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const handleFilterChange = (value) => {
@@ -97,26 +98,26 @@ export function CitiesTab() {
       {
         label: '#',
         render: (_row, index) => (
-          <span className="text-muted-foreground">{(page - 1) * CITY_PAGE_SIZE + index + 1}</span>
+          <span className="text-muted-foreground">{localDigits((page - 1) * CITY_PAGE_SIZE + index + 1)}</span>
         ),
       },
       {
         key: 'cityName',
-        label: 'City Name',
+        label: t('City Name'),
         render: (row) => <span className="font-semibold">{row.cityName}</span>,
       },
       {
-        label: 'State',
+        label: t('State'),
         render: (row) => getStateName(row, statesDdl),
       },
       {
-        label: 'Actions',
+        label: t('Actions'),
         render: (row) => (
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={() => setEditCity(row)} aria-label="Edit city">
+            <Button variant="ghost" size="icon" onClick={() => setEditCity(row)} aria-label={t('Edit city')}>
               <Edit className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(row)} aria-label="Delete city">
+            <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(row)} aria-label={t('Delete city')}>
               <Trash2 className="h-4 w-4 text-destructive" />
             </Button>
           </div>
@@ -127,7 +128,7 @@ export function CitiesTab() {
   )
 
   if (statesDdl.length === 0 && !ddlLoading) {
-    return <EmptyState title="No states available" description="Add states first before managing cities." />
+    return <EmptyState title={t('No states available')} description={t('Add states first before managing cities.')} />
   }
 
   return (
@@ -135,14 +136,14 @@ export function CitiesTab() {
       <TableToolbar>
         <TableToolbarFilters>
           <div className="space-y-2 w-full sm:w-72">
-            <Label>Filter by State</Label>
+            <Label>{t('Filter by State')}</Label>
             <Select
               value={filterStateId}
               onValueChange={handleFilterChange}
               disabled={ddlLoading || statesDdl.length === 0}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Select state" />
+                <SelectValue placeholder={t('Select state')} />
               </SelectTrigger>
               <SelectContent>
                 {statesDdl.map((state) => (
@@ -156,7 +157,7 @@ export function CitiesTab() {
         </TableToolbarFilters>
         <TableToolbarActions>
           <Button onClick={() => setFormOpen(true)} disabled={statesDdl.length === 0}>
-            <Plus className="mr-2 h-4 w-4" /> Add City
+            <Plus className="mr-2 h-4 w-4" /> {t('Add City')}
           </Button>
         </TableToolbarActions>
       </TableToolbar>
@@ -172,9 +173,9 @@ export function CitiesTab() {
         onPageChange={setPage}
         isLoading={isLoading || ddlLoading}
         isFetching={isFetching}
-        itemLabel="cities"
-        emptyTitle="No cities found"
-        emptyDescription="Add a city for the selected state."
+        itemLabel={t('cities')}
+        emptyTitle={t('No cities found')}
+        emptyDescription={t('Add a city for the selected state.')}
         showExport={false}
         selectable={false}
         getRowId={getCityId}
@@ -183,20 +184,20 @@ export function CitiesTab() {
       <CityFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
-        title="Add City"
-        description="Select a state and enter the city name."
+        title={t('Add City')}
+        description={t('Select a state and enter the city name.')}
         states={statesDdl}
         defaultValues={{ stateId: filterStateId, cityName: '' }}
         onSubmit={(values) => createMutation.mutateAsync(values)}
         loading={createMutation.isPending}
-        submitLabel="Add City"
+        submitLabel={t('Add City')}
       />
 
       <CityFormDialog
         open={!!editCity}
         onOpenChange={(open) => !open && setEditCity(null)}
-        title="Edit City"
-        description={`Update city name for ${editCity?.cityName ?? 'city'}.`}
+        title={t('Edit City')}
+        description={t('Update city name for {name}.', { name: editCity?.cityName ?? t('city') })}
         states={statesDdl}
         defaultValues={{
           stateId: String(getCityStateId(editCity) ?? filterStateId),
@@ -209,16 +210,16 @@ export function CitiesTab() {
           })
         }
         loading={updateMutation.isPending}
-        submitLabel="Save Changes"
+        submitLabel={t('Save Changes')}
         lockState
       />
 
       <ConfirmModal
         open={!!deleteTarget}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Delete City"
-        description={`Delete ${deleteTarget?.cityName}? This action cannot be undone.`}
-        confirmLabel="Delete"
+        title={t('Delete City')}
+        description={t('Delete {name}? This action cannot be undone.', { name: deleteTarget?.cityName })}
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(getCityId(deleteTarget))}
         loading={deleteMutation.isPending}

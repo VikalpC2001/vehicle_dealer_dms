@@ -21,6 +21,7 @@ import { dealerUserService } from '@/services/dealerUserService'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { formatDate } from '@/lib/utils'
+import { t, localDigits } from '@/i18n'
 
 const HISTORY_PAGE_SIZE = PAGE_SIZE.crud
 const ALL = '__all__'
@@ -81,23 +82,23 @@ export default function TaskHistory() {
     () => [
       {
         key: 'taskName',
-        label: 'Task',
+        label: t('Task'),
         render: (row) => <span className="font-semibold">{row.taskName}</span>,
       },
-      { key: 'vehicleRegistrationNumber', label: 'Vehicle' },
+      { key: 'vehicleRegistrationNumber', label: t('Vehicle') },
       {
         key: 'status',
-        label: 'Status',
+        label: t('Status'),
         render: (row) => <Badge variant="outline">{row.status || '—'}</Badge>,
       },
       {
         key: 'assignUserName',
-        label: 'Assignee',
+        label: t('Assignee'),
         render: (row) => row.assignUserName || '—',
       },
       {
         key: 'completedAt',
-        label: 'Completed',
+        label: t('Completed'),
         render: (row) => (row.completedAt ? formatDate(row.completedAt) : '—'),
       },
     ],
@@ -112,16 +113,16 @@ export default function TaskHistory() {
         className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold">Task History</h1>
-          <p className="text-muted-foreground mt-1">Completed tasks across all your vehicle processes</p>
+          <h1 className="text-3xl font-bold">{t('Task History')}</h1>
+          <p className="text-muted-foreground mt-1">{t('Completed tasks across all your vehicle processes')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Select value={assignee} onValueChange={changeAssignee} disabled={mine}>
             <SelectTrigger className="w-48">
-              <SelectValue placeholder="All assignees" />
+              <SelectValue placeholder={t('All assignees')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All assignees</SelectItem>
+              <SelectItem value={ALL}>{t('All assignees')}</SelectItem>
               {users.map((u) => (
                 <SelectItem key={u.userId} value={u.userId}>
                   {u.userName || u.emailId}
@@ -131,13 +132,13 @@ export default function TaskHistory() {
           </Select>
 
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <Switch checked={mine} onCheckedChange={changeMine} aria-label="My tasks" />
-            My tasks
+            <Switch checked={mine} onCheckedChange={changeMine} aria-label={t('My tasks')} />
+            {t('My tasks')}
           </label>
 
           <Button variant="outline" asChild>
             <Link to="/dealer/board">
-              <ArrowLeft className="mr-2 h-4 w-4" /> Task Board
+              <ArrowLeft className="mr-2 h-4 w-4" /> {t('Task Board')}
             </Link>
           </Button>
         </div>
@@ -150,8 +151,8 @@ export default function TaskHistory() {
               <CheckCheck className="h-6 w-6 text-white" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{total}</p>
-              <p className="text-sm text-muted-foreground">Completed Tasks</p>
+              <p className="text-2xl font-bold">{localDigits(total)}</p>
+              <p className="text-sm text-muted-foreground">{t('Completed Tasks')}</p>
             </div>
           </CardContent>
         </Card>
@@ -168,9 +169,9 @@ export default function TaskHistory() {
         onPageChange={setPage}
         isLoading={isLoading}
         isFetching={isFetching}
-        itemLabel="tasks"
-        emptyTitle="No completed tasks"
-        emptyDescription="Completed tasks will appear here once your team marks tasks done."
+        itemLabel={t('tasks')}
+        emptyTitle={t('No completed tasks')}
+        emptyDescription={t('Completed tasks will appear here once your team marks tasks done.')}
         showExport={false}
         selectable={false}
         onRowClick={setSelectedTask}

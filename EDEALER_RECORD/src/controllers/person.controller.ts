@@ -7,7 +7,9 @@ import {
   updatePerson,
   deletePerson,
   changeBuyer,
+  revokeBuyer,
 } from '../services/person.service';
+import { getVehicleProcessById } from '../services/vehicle-process.service';
 import { sendSuccess } from '../utils/api-response';
 import { resolveManagedDealerId } from '../utils/managed-dealer-scope';
 import { resolveUploadPublicOrigin } from '../utils/request-origin';
@@ -16,6 +18,7 @@ import type {
   UpdatePersonBody,
   PersonIdParams,
   ChangeBuyerBody,
+  RevokeBuyerBody,
 } from '../validations/person.validation';
 
 /**
@@ -83,4 +86,16 @@ export async function deletePersonHandler(req: Request, res: Response): Promise<
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
   await deletePerson(dealerId, id);
   sendSuccess(res, 'Person deleted', {});
+}
+
+/**
+ * POST /persons/revoke-buyer — revoke the active buyer (kept in the history) and reopen the process.
+ * Dealer- or managing-agent-scoped. Responds with the reopened process.
+ */
+export async function revokeBuyerHandler(req: Request, res: Response): Promise<void> {
+  const { dealerId: bodyDealerId, processId, reason } = req.body as RevokeBuyerBody;
+  const dealerId = await resolveManagedDealerId(req, bodyDealerId, { gateSubscription: false });
+  await revokeBuyer(dealerId, processId, reason);
+  const process = await getVehicleProcessById(processId);
+  sendSuccess(res, 'Buyer revoked; the vehicle is open again', process);
 }

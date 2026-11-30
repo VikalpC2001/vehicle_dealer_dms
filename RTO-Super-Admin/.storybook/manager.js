@@ -4,7 +4,7 @@ import { create } from 'storybook/theming/create'
 addons.setConfig({
   theme: create({
     base: 'light',
-    brandTitle: 'RTO Super Admin',
+    brandTitle: 'E Dealer Book',
     brandUrl: '/',
     fontBase: '"Inter", sans-serif',
     colorPrimary: '#2563EB',

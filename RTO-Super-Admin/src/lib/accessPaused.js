@@ -1,5 +1,6 @@
 import { TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY } from '@/lib/constants'
 import { getErrorCode } from '@/lib/authErrors'
+import { t } from '@/i18n'
 
 /**
  * Forced sign-out for a firm whose access the super admin has paused. The backend answers a paused
@@ -11,7 +12,7 @@ import { getErrorCode } from '@/lib/authErrors'
  */
 
 export const ACCESS_PAUSED_CODE = 4022
-export const ACCESS_PAUSED_MESSAGE = 'Your account access has been paused. Please contact the super admin.'
+export const ACCESS_PAUSED_MESSAGE = t('Your account access has been paused. Please contact the super admin.')
 
 const NOTICE_KEY = 'rto_admin_access_paused'
 const EVENT_NAME = 'rto:access-paused'

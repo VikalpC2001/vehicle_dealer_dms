@@ -36,15 +36,16 @@ import { getErrorMessage } from '@/lib/authErrors'
 import { formatDate, formatManufacture } from '@/lib/utils'
 import { exportProcessImagesZip } from '@/lib/zip'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 const TABS = [
-  { value: 'overview', label: 'Vehicle & Deal' },
-  { value: 'persons', label: 'Seller & Buyer' },
-  { value: 'tasks', label: 'Tasks' },
-  { value: 'expenses', label: 'Expenses' },
-  { value: 'documents', label: 'Documents' },
-  { value: 'vehicle-photos', label: 'Vehicle Photos' },
-  { value: 'rto', label: 'RTO & RC Book' },
+  { value: 'overview', label: t('Vehicle & Deal') },
+  { value: 'persons', label: t('Seller & Buyer') },
+  { value: 'tasks', label: t('Tasks') },
+  { value: 'expenses', label: t('Expenses') },
+  { value: 'documents', label: t('Documents') },
+  { value: 'vehicle-photos', label: t('Vehicle Photos') },
+  { value: 'rto', label: t('RTO & RC Book') },
 ]
 
 /**
@@ -59,7 +60,7 @@ export default function AgentVehicleProcessDetail() {
   const { state } = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const dealerName = state?.dealerName ?? 'Dealer'
+  const dealerName = state?.dealerName ?? t('Dealer')
   const [tab, setTab] = useState('overview')
   const [exporting, setExporting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -87,10 +88,10 @@ export default function AgentVehicleProcessDetail() {
       queryClient.setQueryData(['vehicle-process', id, 'details'], (old) => old && { ...old, agentStatusId })
       queryClient.invalidateQueries({ queryKey: ['vehicle-process', id, 'details'] })
       queryClient.invalidateQueries({ queryKey: ['agent-board-processes'] })
-      toast({ title: 'Status updated', variant: 'success' })
+      toast({ title: t('Status updated'), variant: 'success' })
     },
     onError: (err) =>
-      toast({ title: 'Could not change status', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not change status'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
@@ -98,11 +99,11 @@ export default function AgentVehicleProcessDetail() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vehicle-processes', 'agent', dealerId] })
       queryClient.invalidateQueries({ queryKey: ['agent-board-processes'] })
-      toast({ title: 'Process moved to Bin', variant: 'success' })
+      toast({ title: t('Process moved to Bin'), variant: 'success' })
       navigate(backTo, { state: { dealerName } })
     },
     onError: (err) =>
-      toast({ title: 'Could not delete', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not delete'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const handleExport = async () => {
@@ -110,7 +111,7 @@ export default function AgentVehicleProcessDetail() {
     try {
       await exportProcessImagesZip(data.vehicle, data.photos)
     } catch (err) {
-      toast({ title: 'Export failed', description: getErrorMessage(err) || err.message, variant: 'destructive' })
+      toast({ title: t('Export failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
     } finally {
       setExporting(false)
     }
@@ -123,14 +124,14 @@ export default function AgentVehicleProcessDetail() {
   // While a change is saving show the status being saved; otherwise the saved one ('' = none yet).
   const statusValue = statusMutation.isPending ? String(statusMutation.variables) : currentStatusId ? String(currentStatusId) : ''
   const vehicleRows = [
-    ['Registration Number', vehicle.registrationNumber],
-    ['Registration Date', vehicle.registrationDate ? formatDate(vehicle.registrationDate) : null],
-    ['Make', vehicle.make],
-    ['Model', vehicle.model],
-    ['Chassis Number', vehicle.chassisNumber],
-    ['Engine Number', vehicle.engineNumber],
-    ['Vehicle Type', vehicle.vehicleType],
-    ['Mfg. Month / Year', formatManufacture(vehicle.manufactureMonth, vehicle.manufactureYear)],
+    [t('Registration Number'), vehicle.registrationNumber],
+    [t('Registration Date'), vehicle.registrationDate ? formatDate(vehicle.registrationDate) : null],
+    [t('Make'), vehicle.make],
+    [t('Model'), vehicle.model],
+    [t('Chassis Number'), vehicle.chassisNumber],
+    [t('Engine Number'), vehicle.engineNumber],
+    [t('Vehicle Type'), vehicle.vehicleType],
+    [t('Mfg. Month / Year'), formatManufacture(vehicle.manufactureMonth, vehicle.manufactureYear)],
   ].filter(([, value]) => value)
 
   return (
@@ -142,7 +143,7 @@ export default function AgentVehicleProcessDetail() {
           className="mb-1 -ml-2 h-7 px-2 text-muted-foreground"
           onClick={() => navigate(backTo, { state: { dealerName } })}
         >
-          <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+          <ArrowLeft className="mr-1.5 h-4 w-4" /> {t('Back')}
         </Button>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 items-center gap-3">
@@ -157,11 +158,11 @@ export default function AgentVehicleProcessDetail() {
               }}
             />
             <div className="min-w-0">
-              <h1 className="truncate text-xl font-bold">{vehicle.registrationNumber || 'Vehicle Process'}</h1>
+              <h1 className="truncate text-xl font-bold">{vehicle.registrationNumber || t('Vehicle Process')}</h1>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <span className="truncate">{dealerName}</span>
-                {data?.processDate && <span>· Created {formatDate(data.processDate)}</span>}
-                {data?.dealNumber && <span>· Deal No: {data.dealNumber}</span>}
+                {data?.processDate && <span>· {t('Created {date}', { date: formatDate(data.processDate) })}</span>}
+                {data?.dealNumber && <span>· {t('Deal No: {number}', { number: data.dealNumber })}</span>}
               </div>
             </div>
           </div>
@@ -173,7 +174,7 @@ export default function AgentVehicleProcessDetail() {
                 disabled={statusMutation.isPending || statuses.length === 0}
               >
                 <SelectTrigger className="w-48">
-                  <SelectValue placeholder="Set status" />
+                  <SelectValue placeholder={t('Set status')} />
                 </SelectTrigger>
                 <SelectContent>
                   {statuses.map((s) => (
@@ -191,7 +192,7 @@ export default function AgentVehicleProcessDetail() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button variant="outline" size="icon" onClick={() => setConfirmDelete(true)} aria-label="Delete process">
+              <Button variant="outline" size="icon" onClick={() => setConfirmDelete(true)} aria-label={t('Delete process')}>
                 <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
             </div>
@@ -199,7 +200,7 @@ export default function AgentVehicleProcessDetail() {
         </div>
         {data && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">Tags</span>
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">{t('Tags')}</span>
             <TagPicker processId={id} value={data.tags ?? []} dealerId={dealerId} />
           </div>
         )}
@@ -211,7 +212,7 @@ export default function AgentVehicleProcessDetail() {
           <Skeleton className="h-32 w-full rounded-xl" />
         </div>
       ) : isError || !data ? (
-        <EmptyState title="Process not found" description="This process may have been removed or you don't manage this dealer." />
+        <EmptyState title={t('Process not found')} description={t("This process may have been removed or you don't manage this dealer.")} />
       ) : (
         <Tabs value={tab} onValueChange={setTab} className="space-y-4">
           <AnimatedTabsList tabs={TABS} value={tab} layoutId="agent-process-tab" className="w-full" />
@@ -222,11 +223,11 @@ export default function AgentVehicleProcessDetail() {
               <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
                 <div className="flex items-center gap-2">
                   <Car className="h-4 w-4 text-muted-foreground" />
-                  <CardTitle className="text-base">Vehicle</CardTitle>
+                  <CardTitle className="text-base">{t('Vehicle')}</CardTitle>
                 </div>
                 {data?.vehicleId && (
                   <Button variant="outline" size="sm" onClick={() => setEditVehicle(true)}>
-                    <Pencil className="mr-2 h-4 w-4" /> Edit details
+                    <Pencil className="mr-2 h-4 w-4" /> {t('Edit details')}
                   </Button>
                 )}
               </CardHeader>
@@ -252,17 +253,23 @@ export default function AgentVehicleProcessDetail() {
             {(data.references?.seller || data.references?.buyer) && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">References</CardTitle>
+                  <CardTitle className="text-base">{t('References')}</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-wrap items-center gap-2 text-sm">
                   {data.references.seller && (
                     <Badge variant="outline">
-                      Seller: {data.references.seller.referenceName} ({data.references.seller.referenceNumber})
+                      {t('Seller: {name} ({number})', {
+                        name: data.references.seller.referenceName,
+                        number: data.references.seller.referenceNumber,
+                      })}
                     </Badge>
                   )}
                   {data.references.buyer && (
                     <Badge variant="outline">
-                      Buyer: {data.references.buyer.referenceName} ({data.references.buyer.referenceNumber})
+                      {t('Buyer: {name} ({number})', {
+                        name: data.references.buyer.referenceName,
+                        number: data.references.buyer.referenceNumber,
+                      })}
                     </Badge>
                   )}
                 </CardContent>
@@ -313,10 +320,10 @@ export default function AgentVehicleProcessDetail() {
       <TypeConfirmModal
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Delete process"
-        description="This moves the process to the Bin. Its persons, tasks, expenses, and documents are kept and it can be restored for 7 days, after which it is permanently purged."
+        title={t('Delete process')}
+        description={t('This moves the process to the Bin. Its persons, tasks, expenses, and documents are kept and it can be restored for {days} days, after which it is permanently purged.', { days: 7 })}
         confirmWord="DELETE"
-        confirmLabel="Delete"
+        confirmLabel={t('Delete')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate()}
         loading={deleteMutation.isPending}

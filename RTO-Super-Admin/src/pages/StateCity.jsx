@@ -4,6 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent } from '@/components/ui/card'
 import { StatesTab } from '@/components/locations/StatesTab'
 import { CitiesTab } from '@/components/locations/CitiesTab'
+import { t } from '@/i18n'
 
 export default function StateCity() {
   return (
@@ -14,16 +15,16 @@ export default function StateCity() {
             <MapPin className="h-6 w-6 text-white" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold">State & City</h1>
-            <p className="text-muted-foreground mt-1">Manage states and cities for dealer registration and address data</p>
+            <h1 className="text-3xl font-bold">{t('State & City')}</h1>
+            <p className="text-muted-foreground mt-1">{t('Manage states and cities for dealer registration and address data')}</p>
           </div>
         </div>
       </motion.div>
 
       <Tabs defaultValue="states" className="space-y-4">
         <TabsList>
-          <TabsTrigger value="states">States</TabsTrigger>
-          <TabsTrigger value="cities">Cities</TabsTrigger>
+          <TabsTrigger value="states">{t('States')}</TabsTrigger>
+          <TabsTrigger value="cities">{t('Cities')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="states">

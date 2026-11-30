@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { useAuth } from '@/context/AuthContext'
 import { homeForRole, APP_NAME } from '@/lib/constants'
 import { toast } from '@/hooks/use-toast'
+import { t } from '@/i18n'
 
 /**
  * Landing screen for a signed-in dealer/agent whose self-registration isn't APPROVED yet. Shows a
@@ -26,15 +27,15 @@ export default function PendingApproval() {
       try {
         const updated = await refreshUser()
         if (updated?.approvalStatus === 'APPROVED') {
-          toast({ title: "You're approved!", description: 'Taking you to your dashboard…', variant: 'success' })
+          toast({ title: t("You're approved!"), description: t('Taking you to your dashboard…'), variant: 'success' })
           navigate(homeForRole(updated.role), { replace: true })
         } else if (manual) {
           toast({
-            title: updated?.approvalStatus === 'REJECTED' ? 'Registration declined' : 'Still pending',
+            title: updated?.approvalStatus === 'REJECTED' ? t('Registration declined') : t('Still pending'),
             description:
               updated?.approvalStatus === 'REJECTED'
-                ? updated?.approvalReason || 'Your registration was declined.'
-                : 'Your account is still awaiting approval.',
+                ? updated?.approvalReason || t('Your registration was declined.')
+                : t('Your account is still awaiting approval.'),
           })
         }
       } catch {
@@ -94,40 +95,42 @@ export default function PendingApproval() {
               )}
             </div>
             <CardTitle className="text-2xl">
-              {rejected ? 'Registration declined' : 'Approval pending'}
+              {rejected ? t('Registration declined') : t('Approval pending')}
             </CardTitle>
             <CardDescription>
               {rejected
-                ? 'Unfortunately your registration was not approved.'
-                : `Hi ${user?.name || 'there'}, your account is awaiting review by our team.`}
+                ? t('Unfortunately your registration was not approved.')
+                : user?.name
+                  ? t('Hi {name}, your account is awaiting review by our team.', { name: user.name })
+                  : t('Hi there, your account is awaiting review by our team.')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {rejected ? (
               <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm">
-                <p className="font-medium text-destructive">Reason</p>
+                <p className="font-medium text-destructive">{t('Reason')}</p>
                 <p className="mt-1 text-muted-foreground">
-                  {user?.approvalReason || 'No reason was provided. Please contact support for details.'}
+                  {user?.approvalReason || t('No reason was provided. Please contact support for details.')}
                 </p>
               </div>
             ) : (
               <p className="text-center text-sm text-muted-foreground">
-                You&apos;ll get an email as soon as you&apos;re approved. You can also check now.
+                {t("You'll get an email as soon as you're approved. You can also check now.")}
               </p>
             )}
 
             {!rejected && (
               <Button className="w-full" onClick={() => check(true)} disabled={checking}>
                 {checking ? (
-                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Checking…</>
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Checking…')}</>
                 ) : (
-                  <><RefreshCw className="mr-2 h-4 w-4" /> Check approval status</>
+                  <><RefreshCw className="mr-2 h-4 w-4" /> {t('Check approval status')}</>
                 )}
               </Button>
             )}
 
             <Button variant="outline" className="w-full" onClick={handleLogout}>
-              <LogOut className="mr-2 h-4 w-4" /> Sign out
+              <LogOut className="mr-2 h-4 w-4" /> {t('Sign out')}
             </Button>
           </CardContent>
         </Card>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { t } from '@/i18n'
 
 /**
  * A single-select dropdown you can type to search — a lightweight combobox over value/label options.
@@ -33,7 +34,7 @@ export function SearchableSelect({
   loading = false,
   placeholder,
   id,
-  emptyText = 'No matches',
+  emptyText = t('No matches'),
 }) {
   const remote = typeof onSearch === 'function'
   const [open, setOpen] = useState(false)
@@ -135,7 +136,7 @@ export function SearchableSelect({
       {open && !awaitingInput && (
         <ul className="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card p-1 text-foreground shadow-md">
           {loading && shown.length === 0 ? (
-            <li className="px-2 py-1.5 text-sm text-muted-foreground">Searching…</li>
+            <li className="px-2 py-1.5 text-sm text-muted-foreground">{t('Searching…')}</li>
           ) : shown.length === 0 ? (
             <li className="px-2 py-1.5 text-sm text-muted-foreground">{emptyText}</li>
           ) : (

@@ -28,17 +28,21 @@ import {
   type StartProcessReferenceInput,
 } from './process-reference.service';
 import { AppError } from '../utils/app-error';
+import { dateOnlyFromString, dateOnlyToString, dayToLocalNoon } from '../utils/business-date';
 import { logUnknownError } from '../utils/logger';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import type { PaginationQuery, PaginatedResult } from '../types';
 import { resolvePhotoUrl } from '../utils/upload-url';
 import { buildProcessFolderPrefix, isGeneratedFileKey } from '../utils/file.utils';
 import { config } from '../config';
+import { assertPriceChangeAllowed } from './process-payment.service';
 
 export interface PersonInput {
   personName: string;
   address?: string | null;
   mobileNumber: string;
+  /** Optional second phone number. */
+  alternateMobile?: string | null;
   personType: 'SELLER' | 'BUYER';
 }
 
@@ -125,6 +129,10 @@ export type StartVehicleProcessWithVehicleInput = CreateVehicleInput & {
   purchasePrice?: number | null;
   salePrice?: number | null;
   priceCurrency?: string | null;
+  /** Day the dealer bought the vehicle, `YYYY-MM-DD`. */
+  purchaseDate?: string | null;
+  /** Sale day, `YYYY-MM-DD` — becomes the sold date (status SOLD or COMPLETE only; validated). */
+  saleDate?: string | null;
 };
 
 /**
@@ -156,6 +164,8 @@ export async function startVehicleProcessWithVehicle(
     purchasePrice,
     salePrice,
     priceCurrency,
+    purchaseDate,
+    saleDate,
     ...vehicleInput
   } = input;
   const persons = personsInput ?? [];
@@ -185,9 +195,7 @@ export async function startVehicleProcessWithVehicle(
     throw new AppError('Add a buyer before creating a Sold process.', StatusCodes.CONFLICT, 4114);
   }
 
-  const processDate = processDateRaw?.trim()
-    ? new Date(processDateRaw)
-    : new Date();
+  const processDate = processDateRaw?.trim() ? new Date(processDateRaw) : new Date();
   if (Number.isNaN(processDate.getTime())) {
     throw new AppError('Invalid process date', StatusCodes.UNPROCESSABLE_ENTITY, 4227);
   }
@@ -226,13 +234,19 @@ export async function startVehicleProcessWithVehicle(
       purchasePrice: purchasePrice ?? null,
       salePrice: salePrice ?? null,
       priceCurrency: priceCurrency ?? null,
+      purchaseDate: purchaseDate ? dateOnlyFromString(purchaseDate) : null,
+      saleDate: saleDate ? dayToLocalNoon(saleDate) : null,
       persons: persons.map((p) => ({
         personName: p.personName,
         address: p.address ?? null,
         mobileNumber: p.mobileNumber,
+        alternateMobile: p.alternateMobile ?? null,
         personType: p.personType,
       })),
-      uploadPhotos: relocatedUploadPhotos.map(({ category, imageName }) => ({ category, imageName })),
+      uploadPhotos: relocatedUploadPhotos.map(({ category, imageName }) => ({
+        category,
+        imageName,
+      })),
       processReferences,
     });
   } catch (err) {
@@ -288,6 +302,7 @@ export async function createVehicleProcess(
       personName: p.personName,
       address: p.address ?? null,
       mobileNumber: p.mobileNumber,
+      alternateMobile: p.alternateMobile ?? null,
       personType: p.personType,
     })),
   });
@@ -369,6 +384,8 @@ export interface VehicleProcessPersonDetailDto {
   personName: string;
   address: string | null;
   mobileNumber: string;
+  /** Optional second phone number. */
+  alternateMobile: string | null;
 }
 
 /** Linked dealer reference on a process. */
@@ -410,8 +427,10 @@ export interface VehicleProcessDetailsDto {
   status: VehicleProcessStatus | null;
   /** Optional human-facing deal/reference number captured at creation. */
   dealNumber: string | null;
-  /** When the process was first marked SOLD; `null` until sold. */
+  /** When the process was first marked SOLD; `null` until sold. Shown as the sale date. */
   soldDate: Date | null;
+  /** Day the dealer bought the vehicle (`YYYY-MM-DD`); `null` when not recorded. */
+  purchaseDate: string | null;
   /** When the active buyer was last replaced (change-buyer); `null` if never changed. */
   buyerChangedAt: Date | null;
   trackingNumber: string | null;
@@ -448,6 +467,7 @@ const toPersonDetail = (
   personName: person.personName,
   address: person.address,
   mobileNumber: person.mobileNumber,
+  alternateMobile: person.alternateMobile,
 });
 
 /**
@@ -550,14 +570,14 @@ export async function getVehicleProcessDetails(
     throw new AppError('Vehicle process not found', StatusCodes.NOT_FOUND, 4050);
   }
 
-  const ownerPerson = row.persons.find((p) => p.personType === 'SELLER' && p.status === 'ACTIVE') ?? null;
+  const ownerPerson =
+    row.persons.find((p) => p.personType === 'SELLER' && p.status === 'ACTIVE') ?? null;
   // The live buyer is the ACTIVE one; cancelled (replaced) buyers are history shown separately.
-  const buyerPerson = row.persons.find((p) => p.personType === 'BUYER' && p.status === 'ACTIVE') ?? null;
+  const buyerPerson =
+    row.persons.find((p) => p.personType === 'BUYER' && p.status === 'ACTIVE') ?? null;
 
-  const sellerRef =
-    row.processReferences.find((r) => r.referenceType === 'SELL') ?? null;
-  const buyerRef =
-    row.processReferences.find((r) => r.referenceType === 'BUY') ?? null;
+  const sellerRef = row.processReferences.find((r) => r.referenceType === 'SELL') ?? null;
+  const buyerRef = row.processReferences.find((r) => r.referenceType === 'BUY') ?? null;
 
   return {
     processId: row.processId,
@@ -567,6 +587,7 @@ export async function getVehicleProcessDetails(
     status: row.status,
     dealNumber: row.dealNumber,
     soldDate: row.soldDate,
+    purchaseDate: dateOnlyToString(row.purchaseDate),
     buyerChangedAt: row.buyerChangedAt,
     trackingNumber: row.trackingNumber,
     receipt: row.receiptImageName
@@ -599,6 +620,8 @@ export async function updateVehicleProcess(
   input: UpdateVehicleProcessInput,
 ): Promise<VehicleProcessWithPersons> {
   await getVehicleProcessById(processId);
+  // A price cannot drop below money already paid/received against it (see process payments).
+  await assertPriceChangeAllowed(processId, input.purchasePrice ?? null, input.salePrice ?? null);
 
   const vehicle = await vehicleRepository.findVehicleById(input.vehicleId);
   if (!vehicle) {
@@ -623,6 +646,7 @@ export async function updateVehicleProcess(
       personName: p.personName,
       address: p.address ?? null,
       mobileNumber: p.mobileNumber,
+      alternateMobile: p.alternateMobile ?? null,
       personType: p.personType,
     })),
   });
@@ -664,9 +688,7 @@ export async function getVehicleProcessByIdIncludingDeleted(
  *
  * @param processId - Vehicle process UUID.
  */
-export async function restoreVehicleProcess(
-  processId: string,
-): Promise<VehicleProcessWithPersons> {
+export async function restoreVehicleProcess(processId: string): Promise<VehicleProcessWithPersons> {
   await getVehicleProcessByIdIncludingDeleted(processId);
   await vehicleProcessRepository.restoreVehicleProcess(processId);
   return getVehicleProcessById(processId);
@@ -719,9 +741,7 @@ const HOUR_MS = 60 * 60 * 1000;
  *
  * @param row - Bin row from the repository (vehicle registration + persons included).
  */
-const toBinProcessDto = (
-  row: vehicleProcessRepository.BinProcessRow,
-): BinProcessDto => {
+const toBinProcessDto = (row: vehicleProcessRepository.BinProcessRow): BinProcessDto => {
   const deletedAt = row.deletedAt;
   const purgeAt = deletedAt ? new Date(deletedAt.getTime() + BIN_RETENTION_DAYS * DAY_MS) : null;
   const daysLeft = purgeAt
@@ -968,7 +988,10 @@ export async function updateVehicleProcessAgentStatus(
       4234,
     );
   }
-  const status = await agentStatusRepository.findAgentStatusOwnedByAgent(ownerAgentId, agentStatusId);
+  const status = await agentStatusRepository.findAgentStatusOwnedByAgent(
+    ownerAgentId,
+    agentStatusId,
+  );
   if (!status) {
     throw new AppError('Invalid status for this agent', StatusCodes.UNPROCESSABLE_ENTITY, 4234);
   }
@@ -1059,13 +1082,31 @@ export async function setVehicleProcessStatus(
     }
   }
 
+  // Once a buyer is on the vehicle it cannot simply go back to OPEN: revoke the buyer instead
+  // (POST /persons/revoke-buyer), which keeps them in the history and reopens the process.
+  if (
+    status === null &&
+    process.status !== null &&
+    process.persons.some((p) => p.personType === 'BUYER' && p.status === 'ACTIVE')
+  ) {
+    throw new AppError(
+      'This vehicle has a buyer. Revoke the buyer to reopen it.',
+      StatusCodes.CONFLICT,
+      4117,
+    );
+  }
+
   // A process can only be marked SOLD once it has an active buyer (the frontend prompts to add one).
   if (status === 'SOLD') {
     const hasActiveBuyer = process.persons.some(
       (p) => p.personType === 'BUYER' && p.status === 'ACTIVE',
     );
     if (!hasActiveBuyer) {
-      throw new AppError('Add a buyer before marking this process as Sold.', StatusCodes.CONFLICT, 4114);
+      throw new AppError(
+        'Add a buyer before marking this process as Sold.',
+        StatusCodes.CONFLICT,
+        4114,
+      );
     }
   }
 
@@ -1073,11 +1114,7 @@ export async function setVehicleProcessStatus(
   // through COMPLETE (sold-then-completed); CLEAR it when reopening to OPEN or moving to SCRAP (those
   // are not sold states). `undefined` leaves the column untouched in the repo.
   const soldDate =
-    status === 'SOLD'
-      ? process.soldDate ?? new Date()
-      : status === 'COMPLETE'
-        ? undefined
-        : null;
+    status === 'SOLD' ? (process.soldDate ?? new Date()) : status === 'COMPLETE' ? undefined : null;
   await vehicleProcessRepository.updateVehicleProcessStatus(processId, status, soldDate);
   return getVehicleProcessById(processId);
 }
@@ -1134,4 +1171,3 @@ export async function setVehicleProcessTags(
 
 // Explicit export to make it easy to reference in docs/types.
 export type { VehicleProcess };
-

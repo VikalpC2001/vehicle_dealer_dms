@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { toAppImageUrl } from '@/lib/vehicleProcess'
+import { t } from '@/i18n'
 
 /** Strips filesystem-illegal characters (keeps spaces). */
 function safe(name) {
@@ -36,7 +37,7 @@ export function downloadBlob(blob, filename) {
  */
 export async function downloadFileFromUrl(url, filename) {
   const res = await fetch(toAppImageUrl(url))
-  if (!res.ok) throw new Error(`Failed to download the file (HTTP ${res.status}).`)
+  if (!res.ok) throw new Error(t('Failed to download the file (HTTP {status}).', { status: String(res.status) }))
   const blob = await res.blob()
   downloadBlob(blob, filename)
 }
@@ -51,7 +52,7 @@ export async function downloadFileFromUrl(url, filename) {
  */
 export async function exportProcessImagesZip(vehicle, photos) {
   const list = (photos ?? []).filter((p) => p.photoUrl)
-  if (!list.length) throw new Error('No images to export.')
+  if (!list.length) throw new Error(t('No images to export.'))
 
   const root = `${safe(vehicle?.registrationNumber || 'vehicle')}_${todayStr()}`
   const zip = new JSZip()
@@ -60,7 +61,7 @@ export async function exportProcessImagesZip(vehicle, photos) {
 
   for (const photo of list) {
     const res = await fetch(toAppImageUrl(photo.photoUrl))
-    if (!res.ok) throw new Error(`Failed to download an image (HTTP ${res.status}).`)
+    if (!res.ok) throw new Error(t('Failed to download an image (HTTP {status}).', { status: String(res.status) }))
     const blob = await res.blob()
     const category = safe(photo.category || 'Other')
     perCategory[category] = (perCategory[category] ?? 0) + 1

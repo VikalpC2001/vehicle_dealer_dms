@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 /**
  * Returns the numeric app error `code` from an API error envelope (e.g. 4031, 4091), or null.
  */
@@ -6,9 +8,14 @@ export function getErrorCode(error) {
 }
 
 /**
- * Extracts a human-readable message from API error envelopes.
+ * Extracts a human-readable message from API error envelopes, in the current language (fixed server
+ * messages have Gujarati entries in `src/i18n/gu/server.js`; others stay as the server sent them).
  */
 export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  return t(rawErrorMessage(error, fallback))
+}
+
+function rawErrorMessage(error, fallback) {
   const data = error?.response?.data
   if (!data) return error?.message || fallback
 
@@ -36,7 +43,7 @@ export function parseValidationErrors(error) {
   const result = {}
   for (const [key, messages] of Object.entries(errors)) {
     const field = key.replace(/^body\./, '')
-    result[field] = Array.isArray(messages) ? messages[0] : messages
+    result[field] = t(Array.isArray(messages) ? messages[0] : messages)
   }
   return result
 }

@@ -7,6 +7,8 @@ export interface CreatePersonData {
   personName: string;
   address: string | null;
   mobileNumber: string;
+  /** Optional second phone number. */
+  alternateMobile?: string | null;
   personType: PersonType;
   /** Folder-scoped storage key of the person's ID photo (relocated by the service), or null. */
   idImageName?: string | null;
@@ -19,6 +21,8 @@ export interface UpdatePersonData {
   personName: string;
   address: string | null;
   mobileNumber: string;
+  /** Second phone number; `undefined` keeps the stored one (older clients do not send it). */
+  alternateMobile?: string | null;
   personType: PersonType;
 }
 
@@ -46,6 +50,7 @@ export async function createPerson(data: CreatePersonData): Promise<Person> {
         personName: data.personName,
         address: data.address,
         mobileNumber: data.mobileNumber,
+        alternateMobile: data.alternateMobile,
         personType: data.personType,
       },
     });
@@ -58,6 +63,7 @@ export async function createPerson(data: CreatePersonData): Promise<Person> {
         personName: data.personName,
         address: data.address,
         mobileNumber: data.mobileNumber,
+        alternateMobile: data.alternateMobile,
         personType: data.personType,
       },
     });
@@ -131,6 +137,7 @@ export async function createBuyerIfNoneTx(data: CreatePersonData): Promise<Perso
         personName: data.personName,
         address: data.address,
         mobileNumber: data.mobileNumber,
+        alternateMobile: data.alternateMobile,
         personType: data.personType,
       },
     });
@@ -175,6 +182,7 @@ export async function updatePerson(personId: string, data: UpdatePersonData): Pr
       personName: data.personName,
       address: data.address,
       mobileNumber: data.mobileNumber,
+      alternateMobile: data.alternateMobile,
       personType: data.personType,
     },
   });
@@ -199,6 +207,7 @@ export async function updatePersonWithIdPhoto(
         personName: data.personName,
         address: data.address,
         mobileNumber: data.mobileNumber,
+        alternateMobile: data.alternateMobile,
         personType: data.personType,
       },
     });
@@ -227,10 +236,84 @@ export async function deletePerson(personId: string): Promise<Person> {
   });
 }
 
+/**
+ * Keeps an outgoing buyer's ID with them: links the process's still-unlinked buyer-ID docs to that
+ * buyer (matched with the same word-boundary rule as the frontend, BUYER_ID_CATEGORY — a Prisma
+ * `contains 'buyer'` over-matches, e.g. 'Buyers ID').
+ *
+ * @param tx - Transaction client.
+ * @param processId - Vehicle process UUID.
+ * @param buyerId - The outgoing buyer's person id.
+ */
+async function retainBuyerIdPhotos(
+  tx: Prisma.TransactionClient,
+  processId: string,
+  buyerId: string,
+): Promise<void> {
+  const unlinked = await tx.processUploadPhoto.findMany({
+    where: { processId, personId: null },
+    select: { processUploadPhotoId: true, category: true },
+  });
+  const buyerIdPhotoIds = unlinked
+    .filter((photo) => BUYER_ID_CATEGORY.test(photo.category))
+    .map((photo) => photo.processUploadPhotoId);
+  if (buyerIdPhotoIds.length > 0) {
+    await tx.processUploadPhoto.updateMany({
+      where: { processUploadPhotoId: { in: buyerIdPhotoIds } },
+      data: { personId: buyerId },
+    });
+  }
+}
+
+/** Data for revoking the active buyer. */
+export interface RevokeBuyerData {
+  processId: string;
+  /** Why the buyer was revoked (kept in the history). */
+  reason: string | null;
+  /** The sale price at the time (kept in the history; the sale is cleared on revoke). */
+  cancelledSalePrice: Prisma.Decimal | null;
+}
+
+/**
+ * Revokes the process's active buyer on the caller's transaction: keeps their ID docs with them and
+ * marks them CANCELLED with the date, reason and the sale price. Returns the revoked buyer, or `null`
+ * when the process has no active buyer.
+ *
+ * @param tx - Transaction client.
+ * @param data - Process, reason and sale price.
+ */
+export async function revokeActiveBuyerOnTx(
+  tx: Prisma.TransactionClient,
+  data: RevokeBuyerData,
+): Promise<Person | null> {
+  await lockProcessForBuyerWrite(tx, data.processId);
+  const activeBuyer = await tx.person.findFirst({
+    where: { processId: data.processId, personType: 'BUYER', status: 'ACTIVE' },
+  });
+  if (!activeBuyer) return null;
+  await retainBuyerIdPhotos(tx, data.processId, activeBuyer.personId);
+  await tx.person.updateMany({
+    where: { processId: data.processId, personType: 'BUYER', status: 'ACTIVE' },
+    data: {
+      status: 'CANCELLED',
+      cancelledAt: new Date(),
+      cancelKind: 'REVOKED',
+      cancelReason: data.reason,
+      cancelledSalePrice: data.cancelledSalePrice,
+    },
+  });
+  return activeBuyer;
+}
+
 /** Data for the atomic "change buyer" operation. */
 export interface ChangeBuyerData {
   processId: string;
-  newBuyer: { personName: string; address: string | null; mobileNumber: string };
+  newBuyer: {
+    personName: string;
+    address: string | null;
+    mobileNumber: string;
+    alternateMobile?: string | null;
+  };
   /** Folder-scoped storage key of the new buyer's ID photo (relocated by the service), or null. */
   buyerIdImageName?: string | null;
 }
@@ -253,26 +336,11 @@ export async function changeBuyerTx(data: ChangeBuyerData): Promise<Person> {
     });
 
     if (activeBuyer) {
-      // Retain the outgoing buyer's ID: link the process's still-unlinked buyer-ID docs to them.
-      // Match the buyer-ID category with the same word-boundary rule the frontend uses
-      // (BUYER_ID_CATEGORY) — a Prisma `contains 'buyer'` over-matches (e.g. 'Buyers ID').
-      const unlinked = await tx.processUploadPhoto.findMany({
-        where: { processId: data.processId, personId: null },
-        select: { processUploadPhotoId: true, category: true },
-      });
-      const buyerIdPhotoIds = unlinked
-        .filter((photo) => BUYER_ID_CATEGORY.test(photo.category))
-        .map((photo) => photo.processUploadPhotoId);
-      if (buyerIdPhotoIds.length > 0) {
-        await tx.processUploadPhoto.updateMany({
-          where: { processUploadPhotoId: { in: buyerIdPhotoIds } },
-          data: { personId: activeBuyer.personId },
-        });
-      }
+      await retainBuyerIdPhotos(tx, data.processId, activeBuyer.personId);
       // Cancel every active buyer (defensive: normally exactly one).
       await tx.person.updateMany({
         where: { processId: data.processId, personType: 'BUYER', status: 'ACTIVE' },
-        data: { status: 'CANCELLED' },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelKind: 'CHANGED' },
       });
       // Stamp the change date — only when a buyer was actually REPLACED (an active one existed).
       await tx.vehicleProcess.update({
@@ -287,6 +355,7 @@ export async function changeBuyerTx(data: ChangeBuyerData): Promise<Person> {
         personName: data.newBuyer.personName,
         address: data.newBuyer.address,
         mobileNumber: data.newBuyer.mobileNumber,
+        alternateMobile: data.newBuyer.alternateMobile ?? null,
         personType: 'BUYER',
         status: 'ACTIVE',
       },

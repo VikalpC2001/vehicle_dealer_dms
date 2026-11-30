@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MobileInput } from '@/components/common/MobileInput'
 import {
   Dialog,
   DialogContent,
@@ -16,6 +17,8 @@ import { ConfirmModal } from '@/components/modals/ConfirmModal'
 import { dealerReferenceService } from '@/services/dealerReferenceService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { MOBILE_MESSAGE, MOBILE_PATTERN, normalizeMobile } from '@/lib/inputMasks'
+import { t } from '@/i18n'
 
 function refId(r) {
   return r?.referenceId ?? r?.id
@@ -44,7 +47,7 @@ export function ReferencesPanel() {
   }
   const openEdit = (r) => {
     setEditing(r)
-    setForm({ referenceName: r.referenceName, referenceNumber: r.referenceNumber })
+    setForm({ referenceName: r.referenceName, referenceNumber: normalizeMobile(r.referenceNumber) })
     setOpen(true)
   }
 
@@ -55,37 +58,38 @@ export function ReferencesPanel() {
         : dealerReferenceService.create(form),
     onSuccess: () => {
       invalidate()
-      toast({ title: editing ? 'Reference updated' : 'Reference added', variant: 'success' })
+      toast({ title: editing ? t('Reference updated') : t('Reference added'), variant: 'success' })
       setOpen(false)
     },
-    onError: (err) => toast({ title: 'Could not save', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not save'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (id) => dealerReferenceService.remove(id),
     onSuccess: () => {
       invalidate()
-      toast({ title: 'Reference removed', variant: 'success' })
+      toast({ title: t('Reference removed'), variant: 'success' })
       setDeleteTarget(null)
     },
-    onError: (err) => toast({ title: 'Could not remove', description: getErrorMessage(err), variant: 'destructive' }),
+    onError: (err) => toast({ title: t('Could not remove'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
-  const canSave = form.referenceName.trim() && form.referenceNumber.trim()
+  const canSave = form.referenceName.trim() && MOBILE_PATTERN.test(form.referenceNumber)
+  const numberInvalid = form.referenceNumber.length > 0 && !MOBILE_PATTERN.test(form.referenceNumber)
 
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base">References</CardTitle>
+        <CardTitle className="text-base">{t('References')}</CardTitle>
         <Button size="sm" onClick={openAdd}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add Reference
+          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Reference')}
         </Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : refs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No references yet.</p>
+          <p className="text-sm text-muted-foreground">{t('No references yet.')}</p>
         ) : (
           <div className="divide-y divide-border">
             {refs.map((r) => (
@@ -95,10 +99,10 @@ export function ReferencesPanel() {
                   <p className="text-sm text-muted-foreground">{r.referenceNumber}</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon" onClick={() => openEdit(r)} aria-label="Edit reference">
+                  <Button variant="ghost" size="icon" onClick={() => openEdit(r)} aria-label={t('Edit reference')}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(r)} aria-label="Delete reference">
+                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(r)} aria-label={t('Delete reference')}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
@@ -111,8 +115,8 @@ export function ReferencesPanel() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing ? 'Edit Reference' : 'Add Reference'}</DialogTitle>
-            <DialogDescription>Name and contact number, unique within your account.</DialogDescription>
+            <DialogTitle>{editing ? t('Edit Reference') : t('Add Reference')}</DialogTitle>
+            <DialogDescription>{t('Name and contact number, unique within your account.')}</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -122,25 +126,25 @@ export function ReferencesPanel() {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <Label htmlFor="referenceName">Name</Label>
+              <Label htmlFor="referenceName">{t('Name')}</Label>
               <Input
                 id="referenceName"
                 value={form.referenceName}
                 onChange={(e) => setForm((f) => ({ ...f, referenceName: e.target.value }))}
-                placeholder="Reference name"
+                placeholder={t('Reference name')}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="referenceNumber">Number</Label>
-              <Input
+              <Label htmlFor="referenceNumber">{t('Number')}</Label>
+              <MobileInput
                 id="referenceNumber"
                 value={form.referenceNumber}
                 onChange={(e) => setForm((f) => ({ ...f, referenceNumber: e.target.value }))}
-                placeholder="9876543210"
               />
+              {numberInvalid && <p className="text-sm text-destructive">{MOBILE_MESSAGE}.</p>}
             </div>
             <Button type="submit" className="w-full" disabled={!canSave || saveMutation.isPending}>
-              {saveMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : 'Save'}
+              {saveMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</> : t('Save')}
             </Button>
           </form>
         </DialogContent>
@@ -149,9 +153,11 @@ export function ReferencesPanel() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onOpenChange={() => setDeleteTarget(null)}
-        title="Remove reference"
-        description={`Remove ${deleteTarget?.referenceName ?? 'this reference'}?`}
-        confirmLabel="Remove"
+        title={t('Remove reference')}
+        description={deleteTarget?.referenceName != null
+          ? t('Remove {name}?', { name: deleteTarget.referenceName })
+          : t('Remove this reference?')}
+        confirmLabel={t('Remove')}
         variant="destructive"
         onConfirm={() => deleteMutation.mutate(refId(deleteTarget))}
         loading={deleteMutation.isPending}

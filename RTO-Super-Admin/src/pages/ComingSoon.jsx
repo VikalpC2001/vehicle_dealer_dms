@@ -1,5 +1,6 @@
 import { Construction } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
+import { t } from '@/i18n'
 
 /**
  * Placeholder page for dealer features whose backend isn't built yet
@@ -9,7 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
  * @param {string} props.title
  * @param {string} [props.description]
  */
-export default function ComingSoon({ title = 'Coming soon', description }) {
+export default function ComingSoon({ title = t('Coming soon'), description }) {
   return (
     <div className="space-y-6">
       <div>
@@ -21,9 +22,9 @@ export default function ComingSoon({ title = 'Coming soon', description }) {
             <Construction className="h-8 w-8 text-muted-foreground" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-lg font-bold">Coming soon</h2>
+            <h2 className="text-lg font-bold">{t('Coming soon')}</h2>
             <p className="mx-auto max-w-md text-sm text-muted-foreground">
-              {description || 'This feature is on the roadmap and will be available in a future update.'}
+              {description || t('This feature is on the roadmap and will be available in a future update.')}
             </p>
           </div>
         </CardContent>

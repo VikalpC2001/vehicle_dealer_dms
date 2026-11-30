@@ -1,7 +1,7 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
-  LayoutDashboard, Users, FileText, CreditCard, Bell, Activity, Settings, LogOut, Shield, ShieldCheck, Store, MapPin, Car, UserCog, BookOpen, LayoutGrid, ClipboardList, History, Inbox, FileStack, CheckCheck, Trash2, FileDown,
+  LayoutDashboard, Users, FileText, CreditCard, Bell, Activity, Settings, LogOut, Shield, ShieldCheck, Store, MapPin, Car, UserCog, BookOpen, LayoutGrid, ClipboardList, History, Inbox, FileStack, CheckCheck, Trash2, FileDown, Wallet, Landmark,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -11,9 +11,10 @@ import { useAuth } from '@/context/AuthContext'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { getInitials } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { t } from '@/i18n'
 
 const iconMap = {
-  LayoutDashboard, Store, MapPin, Users, FileText, CreditCard, Bell, Activity, Settings, Car, UserCog, BookOpen, LayoutGrid, ClipboardList, History, Inbox, FileStack, ShieldCheck, CheckCheck, Trash2, FileDown,
+  LayoutDashboard, Store, MapPin, Users, FileText, CreditCard, Bell, Activity, Settings, Car, UserCog, BookOpen, LayoutGrid, ClipboardList, History, Inbox, FileStack, ShieldCheck, CheckCheck, Trash2, FileDown, Wallet, Landmark,
 }
 
 export function Sidebar({ collapsed, onClose }) {
@@ -27,7 +28,7 @@ export function Sidebar({ collapsed, onClose }) {
   // Only dealer nav is capability-gated; uncapped items (no `capability`) always show. `can` is
   // permissive while capabilities load, so the nav never flickers or locks out.
   const navItems = role === 'dealer' ? baseNavItems.filter((item) => can(item.capability)) : baseNavItems
-  const panelLabel = role === 'agent' ? 'Agent Panel' : role === 'dealer' ? 'Dealer Panel' : 'Super Admin Panel'
+  const panelLabel = role === 'agent' ? t('Agent Panel') : role === 'dealer' ? t('Dealer Panel') : t('Super Admin Panel')
 
   const handleLogout = async () => {
     await logout()
@@ -99,7 +100,7 @@ export function Sidebar({ collapsed, onClose }) {
         </div>
         <Button variant="ghost" className="mt-2 w-full justify-start text-muted-foreground hover:text-destructive" onClick={handleLogout}>
           <LogOut className="mr-2 h-4 w-4" />
-          Logout
+          {t('Logout')}
         </Button>
       </div>
     </motion.aside>

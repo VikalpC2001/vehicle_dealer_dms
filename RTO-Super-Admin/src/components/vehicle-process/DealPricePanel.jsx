@@ -3,13 +3,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { IndianRupee, Pencil, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/common/MoneyInput'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
+import { dayOf, formatDay, localDay } from '@/lib/payments'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { processExpenseService } from '@/services/processExpenseService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { localDigits, t } from '@/i18n'
 
 /** 2-decimal INR formatter (the shared `formatCurrency` is whole-rupee). */
 const inr = new Intl.NumberFormat('en-IN', {
@@ -18,13 +20,14 @@ const inr = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
-const formatMoney = (n) => inr.format(Number(n ?? 0))
+const formatMoney = (n) => localDigits(inr.format(Number(n ?? 0)))
 
 /** Empty is allowed (clears the price); otherwise up to 2 decimals. */
 const isValidPrice = (v) => v.trim() === '' || /^\d+(\.\d{1,2})?$/.test(v.trim())
 
 /**
- * The "Deal" card: shows a process's purchase/sale price + gross margin, and lets the dealer
+ * The "Deal" card: shows a process's purchase/sale price and date (the sale date is the sold date;
+ * neither is the created date) + gross margin, and lets the dealer
  * set/clear them inline (e.g. record the sale price once a buyer is added). A price can only
  * be set when its counterparty exists — purchase needs a seller, sale needs a buyer — matching
  * the backend invariant. Self-contained: owns its own fetch (`getById`, which carries persons
@@ -33,8 +36,13 @@ const isValidPrice = (v) => v.trim() === '' || /^\d+(\.\d{1,2})?$/.test(v.trim()
  * @param {object} props
  * @param {string} props.processId
  * @param {string} [props.dealerId] - Managed dealer scope when an agent edits a placeholder's process.
+ * @param {() => void} [props.onEdit] - When given (dealer Payments tab), Edit opens the "Edit deal"
+ *   dialog — prices together with how they are paid — instead of the inline price fields.
+ * @param {boolean} [props.canEdit] - Hide the Edit button (read-only viewers).
+ * @param {boolean} [props.compact] - Small fixed card with tighter spacing (Payments tab, next to the
+ *   Pending card).
  */
-export function DealPricePanel({ processId, dealerId }) {
+export function DealPricePanel({ processId, dealerId, onEdit, canEdit = true, compact = false }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [purchase, setPurchase] = useState('')
@@ -67,6 +75,9 @@ export function DealPricePanel({ processId, dealerId }) {
   const round2 = (n) => Math.round(n * 100) / 100
   const purchasePrice = process?.purchasePrice != null ? Number(process.purchasePrice) : null
   const salePrice = process?.salePrice != null ? Number(process.salePrice) : null
+  // The day it was bought (a DATE) and the day it was sold (the sold date) — not the created date.
+  const purchaseDay = dayOf(process?.purchaseDate)
+  const saleDay = localDay(process?.soldDate)
   const margin = purchasePrice != null && salePrice != null ? round2(salePrice - purchasePrice) : null
   const expenseTotal = round2(expenses.reduce((sum, e) => sum + Number(e.amount ?? 0), 0))
   const netProfit = margin != null ? round2(margin - expenseTotal) : null
@@ -86,99 +97,111 @@ export function DealPricePanel({ processId, dealerId }) {
       // Prices feed the Vehicle History summary (gross-margin / net-profit) — refresh it so the
       // History tab updates without a page reload (queries have a 5-min staleTime).
       queryClient.invalidateQueries({ queryKey: ['vehicle-history'] })
-      toast({ title: 'Deal updated', variant: 'success' })
+      // Prices are the agreed amounts of the Payments tab (agreed / pending) and its lists/totals.
+      queryClient.invalidateQueries({ queryKey: ['process-payments', processId] })
+      queryClient.invalidateQueries({ queryKey: ['payments-pending'] })
+      queryClient.invalidateQueries({ queryKey: ['payments-overview'] })
+      queryClient.invalidateQueries({ queryKey: ['dealer-banks'] }) // a bank's loans list shows the sale price
+      toast({ title: t('Deal updated'), variant: 'success' })
       setEditing(false)
     },
     onError: (err) =>
-      toast({ title: 'Could not update deal', description: getErrorMessage(err), variant: 'destructive' }),
+      toast({ title: t('Could not update deal'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
   const invalid = !isValidPrice(purchase) || !isValidPrice(sale)
 
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
+    <Card className={cn(compact && 'h-full')}>
+      <CardHeader className={cn('flex-row items-center justify-between space-y-0', compact && 'p-4 pb-3')}>
         <CardTitle className="flex items-center gap-2 text-base">
-          <IndianRupee className="h-4 w-4 text-muted-foreground" /> Deal
+          <IndianRupee className="h-4 w-4 text-muted-foreground" /> {t('Deal')}
         </CardTitle>
-        {!editing && !isLoading && (
-          <Button variant="outline" size="sm" onClick={startEdit}>
-            <Pencil className="mr-1.5 h-4 w-4" /> Edit
+        {!editing && !isLoading && canEdit && (
+          <Button variant="outline" size="sm" className={cn(compact && 'h-8')} onClick={onEdit ?? startEdit}>
+            <Pencil className="mr-1.5 h-4 w-4" /> {t('Edit')}
           </Button>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className={cn(compact && 'p-4 pt-0')}>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : editing ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="deal-purchase">Purchase price (₹)</Label>
-                <Input
+                <Label htmlFor="deal-purchase">{t('Purchase price (₹)')}</Label>
+                <MoneyInput
                   id="deal-purchase"
-                  type="number"
-                  min={0}
-                  step="0.01"
                   placeholder="0.00"
                   value={purchase}
                   onChange={(e) => setPurchase(e.target.value)}
                   disabled={!hasSeller}
                 />
                 {!hasSeller && (
-                  <p className="text-xs text-muted-foreground">Record the seller first to set a purchase price.</p>
+                  <p className="text-xs text-muted-foreground">{t('Record the seller first to set a purchase price.')}</p>
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="deal-sale">Sale price (₹)</Label>
-                <Input
+                <Label htmlFor="deal-sale">{t('Sale price (₹)')}</Label>
+                <MoneyInput
                   id="deal-sale"
-                  type="number"
-                  min={0}
-                  step="0.01"
                   placeholder="0.00"
                   value={sale}
                   onChange={(e) => setSale(e.target.value)}
                   disabled={!hasBuyer}
                 />
                 {!hasBuyer && (
-                  <p className="text-xs text-muted-foreground">Add a buyer first to set a sale price.</p>
+                  <p className="text-xs text-muted-foreground">{t('Add a buyer first to set a sale price.')}</p>
                 )}
               </div>
             </div>
-            {invalid && <p className="text-xs text-destructive">Enter valid amounts (up to 2 decimals).</p>}
+            {invalid && <p className="text-xs text-destructive">{t('Enter valid amounts (up to {count} decimals).', { count: 2 })}</p>}
             <div className="flex gap-2">
               <Button size="sm" onClick={() => mutation.mutate()} disabled={invalid || mutation.isPending}>
                 {mutation.isPending ? (
                   <>
-                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Saving…
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Saving…')}
                   </>
                 ) : (
-                  'Save'
+                  t('Save')
                 )}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={mutation.isPending}>
-                Cancel
+                {t('Cancel')}
               </Button>
             </div>
           </div>
-        ) : purchasePrice == null && salePrice == null ? (
+        ) : purchasePrice == null && salePrice == null && !purchaseDay && !saleDay ? (
           <p className="text-sm text-muted-foreground">
-            No prices recorded yet. Use Edit to add the purchase or sale price.
+            {t('No prices recorded yet. Use Edit to add the purchase or sale price.')}
           </p>
         ) : (
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+          <dl
+            className={cn(
+              'grid gap-x-6 gap-y-3',
+              compact ? 'grid-cols-2 gap-x-4 xl:grid-cols-4' : 'grid-cols-2 lg:grid-cols-4'
+            )}
+          >
             <div className="flex flex-col">
-              <dt className="text-xs text-muted-foreground">Purchase price</dt>
+              <dt className="text-xs text-muted-foreground">{t('Purchase price')}</dt>
               <dd className="text-sm font-medium">{purchasePrice != null ? formatMoney(purchasePrice) : '—'}</dd>
             </div>
             <div className="flex flex-col">
-              <dt className="text-xs text-muted-foreground">Sale price</dt>
+              <dt className="text-xs text-muted-foreground">{t('Purchase date')}</dt>
+              <dd className="text-sm font-medium">{purchaseDay ? formatDay(purchaseDay) : '—'}</dd>
+            </div>
+            <div className="flex flex-col">
+              <dt className="text-xs text-muted-foreground">{t('Sale price')}</dt>
               <dd className="text-sm font-medium">{salePrice != null ? formatMoney(salePrice) : '—'}</dd>
+            </div>
+            <div className="flex flex-col">
+              <dt className="text-xs text-muted-foreground">{t('Sale date')}</dt>
+              <dd className="text-sm font-medium">{saleDay ? formatDay(saleDay) : '—'}</dd>
             </div>
             {margin != null && (
               <div className="flex flex-col">
-                <dt className="text-xs text-muted-foreground">Gross margin</dt>
+                <dt className="text-xs text-muted-foreground">{t('Gross margin')}</dt>
                 <dd className={cn('text-sm font-semibold', margin >= 0 ? 'text-success' : 'text-destructive')}>
                   {formatMoney(margin)}
                 </dd>
@@ -186,13 +209,13 @@ export function DealPricePanel({ processId, dealerId }) {
             )}
             {margin != null && expenseTotal > 0 && (
               <div className="flex flex-col">
-                <dt className="text-xs text-muted-foreground">Expenses</dt>
+                <dt className="text-xs text-muted-foreground">{t('Expenses')}</dt>
                 <dd className="text-sm font-medium">{formatMoney(expenseTotal)}</dd>
               </div>
             )}
             {netProfit != null && (
               <div className="flex flex-col">
-                <dt className="text-xs text-muted-foreground">Net profit</dt>
+                <dt className="text-xs text-muted-foreground">{t('Net profit')}</dt>
                 <dd className={cn('text-sm font-semibold', netProfit >= 0 ? 'text-success' : 'text-destructive')}>
                   {formatMoney(netProfit)}
                 </dd>

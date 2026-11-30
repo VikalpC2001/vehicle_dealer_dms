@@ -4,6 +4,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { ACCESS_PAUSED_MESSAGE } from '@/lib/accessPaused'
+import { t } from '@/i18n'
 
 /**
  * Blocking "Access paused" popup shown after a forced sign-out (the super admin paused the user's
@@ -20,7 +21,7 @@ import { ACCESS_PAUSED_MESSAGE } from '@/lib/accessPaused'
  * @param {string} [props.confirmLabel='OK']
  * @param {() => void} props.onConfirm
  */
-export function AccessPausedDialog({ open, message, confirmLabel = 'OK', onConfirm }) {
+export function AccessPausedDialog({ open, message, confirmLabel = t('OK'), onConfirm }) {
   return (
     <Dialog open={open}>
       <DialogContent
@@ -36,7 +37,7 @@ export function AccessPausedDialog({ open, message, confirmLabel = 'OK', onConfi
           <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-warning/10">
             <CirclePause className="h-7 w-7 text-warning" aria-hidden="true" />
           </div>
-          <DialogTitle>Access paused</DialogTitle>
+          <DialogTitle>{t('Access paused')}</DialogTitle>
           <DialogDescription>{message || ACCESS_PAUSED_MESSAGE}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="sm:justify-center">

@@ -1,6 +1,7 @@
 import { Bike } from 'lucide-react'
 import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { cn } from '@/lib/utils'
+import { t } from '@/i18n'
 
 /**
  * Circular profile avatar for a vehicle process — the starred (profile) photo in a clean bordered
@@ -29,7 +30,7 @@ export function VehicleAvatar({ photoUrl, className, onClick }) {
 
   if (clickable) {
     return (
-      <button type="button" onClick={onClick} aria-label="View vehicle photo" className={classes}>
+      <button type="button" onClick={onClick} aria-label={t('View vehicle photo')} className={classes}>
         {content}
       </button>
     )

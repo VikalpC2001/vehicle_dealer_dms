@@ -40,7 +40,11 @@ const MUTED = '#64748b';
 const LINE = '#e2e8f0';
 const ACCENT = '#2563eb';
 const HEADER_BG = '#f1f5f9';
-const STATUS_HEX: Record<string, string> = { SOLD: '#16a34a', COMPLETE: '#2563eb', SCRAP: '#dc2626' };
+const STATUS_HEX: Record<string, string> = {
+  SOLD: '#16a34a',
+  COMPLETE: '#2563eb',
+  SCRAP: '#dc2626',
+};
 
 /** A single process plus its derived money figures, the unit the generators render. */
 interface ProcessExportRecord {
@@ -126,8 +130,16 @@ async function mapWithConcurrency<T, R>(
 
 // ── formatting helpers ──────────────────────────────────────────────────────
 
-const dateFmt = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-const moneyFmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+const dateFmt = new Intl.DateTimeFormat('en-IN', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+});
+const moneyFmt = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 2,
+});
 
 function fmtDate(value: Date | string | null | undefined): string {
   if (!value) return '';
@@ -135,11 +147,19 @@ function fmtDate(value: Date | string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '' : dateFmt.format(d);
 }
 
+/** A calendar day `YYYY-MM-DD` (a `DATE` column), formatted without any time-zone shift. */
+function fmtDay(day: string | null | undefined): string {
+  return day ? fmtDate(`${day}T12:00:00.000Z`) : '';
+}
+
 function fmtMoney(value: number | null | undefined): string {
   return value == null ? '' : moneyFmt.format(value);
 }
 
-const amountFmt = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const amountFmt = new Intl.NumberFormat('en-IN', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 /**
  * Money for the PDF: "Rs. 3,00,000.00". The PDF's built-in Helvetica has no rupee glyph (the sign
@@ -260,6 +280,7 @@ function detailGroups(record: ProcessExportRecord, sections: Set<ExportSection>)
     push('Deal & Reference', [
       { label: 'Deal No', value: d.dealNumber ?? '' },
       { label: 'Process Date', value: fmtDate(d.processDate) },
+      { label: 'Purchase Date', value: fmtDay(d.purchaseDate) },
       { label: 'Sold Date', value: fmtDate(d.soldDate) },
       { label: 'Seller Ref', value: d.references.seller?.referenceName ?? '' },
       { label: 'Buyer Ref', value: d.references.buyer?.referenceName ?? '' },
@@ -280,7 +301,8 @@ function detailGroups(record: ProcessExportRecord, sections: Set<ExportSection>)
 function cardPhotos(record: ProcessExportRecord, sections: Set<ExportSection>): CardPhoto[] {
   const out: CardPhoto[] = [];
   const add = (photos: VehicleProcessPhotoDetailDto[]): void => {
-    for (const p of photos) out.push({ imageName: p.imageName, category: p.category, isPdf: isPdfKey(p.imageName) });
+    for (const p of photos)
+      out.push({ imageName: p.imageName, category: p.category, isPdf: isPdfKey(p.imageName) });
   };
   if (sections.has('documents')) add(sectionPhotos(record, 'documents'));
   if (sections.has('vehicleImages')) add(sectionPhotos(record, 'vehicleImages'));
@@ -303,8 +325,17 @@ function buildColumns(sections: Set<ExportSection>): Column[] {
   if (sections.has('vehicle')) {
     columns.push(
       { header: 'Make / Model', width: 24, value: (r) => makeModel(r.details.vehicle) },
-      { header: 'Mfg', width: 10, value: (r) => fmtMfg(r.details.vehicle?.manufactureMonth, r.details.vehicle?.manufactureYear) },
-      { header: 'Reg Date', width: 13, value: (r) => fmtDate(r.details.vehicle?.registrationDate ?? null) },
+      {
+        header: 'Mfg',
+        width: 10,
+        value: (r) =>
+          fmtMfg(r.details.vehicle?.manufactureMonth, r.details.vehicle?.manufactureYear),
+      },
+      {
+        header: 'Reg Date',
+        width: 13,
+        value: (r) => fmtDate(r.details.vehicle?.registrationDate ?? null),
+      },
       { header: 'Chassis', width: 20, value: (r) => r.details.vehicle?.chassisNumber ?? '' },
       { header: 'Engine', width: 18, value: (r) => r.details.vehicle?.engineNumber ?? '' },
       { header: 'Type', width: 12, value: (r) => r.details.vehicle?.vehicleType ?? '' },
@@ -324,9 +355,18 @@ function buildColumns(sections: Set<ExportSection>): Column[] {
     columns.push(
       { header: 'Deal No', width: 14, value: (r) => r.details.dealNumber ?? '' },
       { header: 'Process Date', width: 13, value: (r) => fmtDate(r.details.processDate) },
+      { header: 'Purchase Date', width: 13, value: (r) => fmtDay(r.details.purchaseDate) },
       { header: 'Sold Date', width: 13, value: (r) => fmtDate(r.details.soldDate) },
-      { header: 'Seller Ref', width: 16, value: (r) => r.details.references.seller?.referenceName ?? '' },
-      { header: 'Buyer Ref', width: 16, value: (r) => r.details.references.buyer?.referenceName ?? '' },
+      {
+        header: 'Seller Ref',
+        width: 16,
+        value: (r) => r.details.references.seller?.referenceName ?? '',
+      },
+      {
+        header: 'Buyer Ref',
+        width: 16,
+        value: (r) => r.details.references.buyer?.referenceName ?? '',
+      },
     );
   }
   if (sections.has('amount')) {
@@ -396,7 +436,9 @@ async function planImages(
   }
 
   const buffers = new Map<string, Buffer>();
-  const loaded = await mapWithConcurrency(order, IMG_CONCURRENCY, (name) => loadImageForEmbed(name));
+  const loaded = await mapWithConcurrency(order, IMG_CONCURRENCY, (name) =>
+    loadImageForEmbed(name),
+  );
   order.forEach((name, i) => {
     const buf = loaded[i];
     if (buf) buffers.set(name, buf);
@@ -435,7 +477,10 @@ async function collectRecords(
   const expenseRows = await listProcessExpensesByProcessIds(ids);
   const expensesByProcess = new Map<string, number>();
   for (const e of expenseRows) {
-    expensesByProcess.set(e.processId, (expensesByProcess.get(e.processId) ?? 0) + e.amount.toNumber());
+    expensesByProcess.set(
+      e.processId,
+      (expensesByProcess.get(e.processId) ?? 0) + e.amount.toNumber(),
+    );
   }
 
   const details = await mapWithConcurrency(ids, DB_CONCURRENCY, async (id) => {
@@ -515,7 +560,8 @@ function writeExcelFirmHeader(
     24,
   );
   if (meta.firmAddress) line(meta.firmAddress, { size: 10, color: { argb: 'FF64748B' } });
-  if (meta.firmMobile) line(`Mobile: ${meta.firmMobile}`, { size: 10, color: { argb: 'FF64748B' } });
+  if (meta.firmMobile)
+    line(`Mobile: ${meta.firmMobile}`, { size: 10, color: { argb: 'FF64748B' } });
   return r;
 }
 
@@ -549,7 +595,10 @@ async function buildExcel(
 
   // Embeddable (successfully loaded) images per record, for each selected image section. Each image
   // gets its own column, so the width is the MAX count across processes.
-  const embeddable = (r: ProcessExportRecord, kind: 'documents' | 'vehicleImages'): VehicleProcessPhotoDetailDto[] =>
+  const embeddable = (
+    r: ProcessExportRecord,
+    kind: 'documents' | 'vehicleImages',
+  ): VehicleProcessPhotoDetailDto[] =>
     sectionPhotos(r, kind).filter((p) => plan.buffers.has(p.imageName));
   const maxDocs = sections.has('documents')
     ? records.reduce((m, r) => Math.max(m, embeddable(r, 'documents').length), 0)
@@ -563,7 +612,10 @@ async function buildExcel(
   const vehStart = maxVeh > 0 ? scalarCount + maxDocs + 1 : 0;
   const lastCol = scalarCount + maxDocs + maxVeh;
 
-  const colDefs: Partial<ExcelJS.Column>[] = columns.map((c) => ({ key: c.header, width: c.width }));
+  const colDefs: Partial<ExcelJS.Column>[] = columns.map((c) => ({
+    key: c.header,
+    width: c.width,
+  }));
   for (let i = 0; i < maxDocs + maxVeh; i += 1) colDefs.push({ width: IMG_COL_WIDTH });
   sheet.columns = colDefs;
 
@@ -602,7 +654,9 @@ async function buildExcel(
     const values = columns.map((c) => c.value(record));
     const dataRow = sheet.getRow(row);
     const zebra: ExcelJS.Fill | undefined =
-      index % 2 === 1 ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } } : undefined;
+      index % 2 === 1
+        ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } }
+        : undefined;
     values.forEach((v, i) => {
       const cell = dataRow.getCell(i + 1);
       cell.value = v;
@@ -621,7 +675,8 @@ async function buildExcel(
     const vehPhotos = maxVeh > 0 ? embeddable(record, 'vehicleImages') : [];
     const longest = values.reduce((m, v) => Math.max(m, String(v || '').length), 0);
     const textHeight = longest > 30 ? Math.min(Math.ceil(longest / 30) * 15, 90) : 0;
-    const imageHeight = docPhotos.length || vehPhotos.length ? Math.round(ROW_THUMB_H * 0.75) + 8 : 0;
+    const imageHeight =
+      docPhotos.length || vehPhotos.length ? Math.round(ROW_THUMB_H * 0.75) + 8 : 0;
     const rowHeight = Math.max(textHeight, imageHeight);
     if (rowHeight) dataRow.height = rowHeight;
 
@@ -629,10 +684,15 @@ async function buildExcel(
     if (vehPhotos.length) placeRowImages(workbook, sheet, row, vehStart - 1, vehPhotos, plan);
   });
 
-  if (records.length === 0) sheet.getCell(headerRowNum + 1, 1).value = 'No processes in the selected range.';
+  if (records.length === 0)
+    sheet.getCell(headerRowNum + 1, 1).value = 'No processes in the selected range.';
 
   // Auto-fit the SCALAR columns (skip the merged firm-letterhead rows); keep fixed image-column widths.
-  autosizeColumns(sheet, columns.map((c) => c.width), headerRowNum - 1);
+  autosizeColumns(
+    sheet,
+    columns.map((c) => c.width),
+    headerRowNum - 1,
+  );
   for (let c = scalarCount + 1; c <= lastCol; c += 1) sheet.getColumn(c).width = IMG_COL_WIDTH;
 
   applyExcelPrintFooter(sheet, meta);
@@ -644,7 +704,13 @@ async function buildExcel(
 // ── PDF generation (modern per-process cards) ────────────────────────────────
 
 /** Draws one label/value cell (stacked): small muted label over a bold value (the value may wrap). */
-function drawFieldCell(doc: PDFKit.PDFDocument, x: number, y: number, w: number, field: Field): void {
+function drawFieldCell(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  w: number,
+  field: Field,
+): void {
   doc.font('Helvetica').fontSize(6.5).fillColor(MUTED).text(field.label.toUpperCase(), x, y, {
     width: w,
     lineBreak: false,
@@ -652,7 +718,11 @@ function drawFieldCell(doc: PDFKit.PDFDocument, x: number, y: number, w: number,
     characterSpacing: 0.3,
   });
   // Value wraps within the column (addresses can be long); the caller measures the height first.
-  doc.font('Helvetica-Bold').fontSize(9).fillColor(INK).text(field.value || '—', x, y + 9, { width: w });
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(9)
+    .fillColor(INK)
+    .text(field.value || '—', x, y + 9, { width: w });
 }
 
 /** How a card is being laid out: for real, or on the scratch document that only measures it. */
@@ -695,12 +765,16 @@ function drawPdfCard(
   const continueOnNextPage = (): void => {
     doc.addPage();
     const labelY = doc.y;
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED).text(`${reg} — continued`, left, labelY, {
-      width: usableWidth,
-      characterSpacing: 0.5,
-      lineBreak: false,
-      ellipsis: true,
-    });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(MUTED)
+      .text(`${reg} — continued`, left, labelY, {
+        width: usableWidth,
+        characterSpacing: 0.5,
+        lineBreak: false,
+        ellipsis: true,
+      });
     // A single-line text call does not move the cursor down, so place it explicitly below the label.
     doc.x = left;
     doc.y = labelY + 18;
@@ -746,15 +820,23 @@ function drawPdfCard(
   const hy = doc.y;
   doc.roundedRect(left, hy, usableWidth, 32, 7).fill(HEADER_BG);
   doc.rect(left, hy + 2, 4, 28).fill(statusCol);
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(13).text(reg, left + 14, hy + 6, {
-    width: usableWidth - 150,
-    lineBreak: false,
-  });
-  if (makeModelText) {
-    doc.font('Helvetica').fontSize(8).fillColor(MUTED).text(makeModelText, left + 14, hy + 20, {
+  doc
+    .fillColor(INK)
+    .font('Helvetica-Bold')
+    .fontSize(13)
+    .text(reg, left + 14, hy + 6, {
       width: usableWidth - 150,
       lineBreak: false,
     });
+  if (makeModelText) {
+    doc
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor(MUTED)
+      .text(makeModelText, left + 14, hy + 20, {
+        width: usableWidth - 150,
+        lineBreak: false,
+      });
   }
   doc.font('Helvetica-Bold').fontSize(8);
   const pillW = doc.widthOfString(statusTxt) + 18;
@@ -768,9 +850,13 @@ function drawPdfCard(
   for (const group of groups) {
     // Keep the group title together with its first field row (whose height may exceed one line).
     ensure(TITLE_RESERVE + measureRowH(group.fields[0], group.fields[1]) + 4);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(ACCENT).text(group.title.toUpperCase(), left, doc.y, {
-      characterSpacing: 0.5,
-    });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(ACCENT)
+      .text(group.title.toUpperCase(), left, doc.y, {
+        characterSpacing: 0.5,
+      });
     doc.moveDown(0.25);
     for (let i = 0; i < group.fields.length; i += 2) {
       const f1 = group.fields[i];
@@ -789,9 +875,13 @@ function drawPdfCard(
   // Documents + vehicle photos together.
   if (photos.length) {
     ensure(IMAGES_FIRST);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(ACCENT).text('DOCUMENTS & PHOTOS', left, doc.y, {
-      characterSpacing: 0.5,
-    });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .fillColor(ACCENT)
+      .text('DOCUMENTS & PHOTOS', left, doc.y, {
+        characterSpacing: 0.5,
+      });
     doc.moveDown(0.3);
     const tW = 165;
     const tH = 120;
@@ -815,23 +905,32 @@ function drawPdfCard(
       if (buf) {
         // Center the image within its tile so the centered caption below lines up with it. (The
         // measuring pass skips the bytes; the tile's size does not depend on them.)
-        if (pass.paintImages) doc.image(buf, x, rowY, { fit: [tW, tH], align: 'center', valign: 'center' });
+        if (pass.paintImages)
+          doc.image(buf, x, rowY, { fit: [tW, tH], align: 'center', valign: 'center' });
       } else {
         doc.roundedRect(x, rowY, tW, tH, 4).fill('#f8fafc');
-        doc.fillColor('#94a3b8').font('Helvetica-Bold').fontSize(11).text('PDF', x, rowY + tH / 2 - 6, {
-          width: tW,
-          align: 'center',
-        });
+        doc
+          .fillColor('#94a3b8')
+          .font('Helvetica-Bold')
+          .fontSize(11)
+          .text('PDF', x, rowY + tH / 2 - 6, {
+            width: tW,
+            align: 'center',
+          });
       }
       // `height` is what makes this a single line cut with an ellipsis: without it pdfkit wraps a
       // long category and, near the page bottom, adds a page of its own in the middle of the card.
-      doc.font('Helvetica').fontSize(7).fillColor(MUTED).text(photo.category || '', x, rowY + tH + 2, {
-        width: tW,
-        height: capH - 2,
-        align: 'center',
-        ellipsis: true,
-        lineBreak: false,
-      });
+      doc
+        .font('Helvetica')
+        .fontSize(7)
+        .fillColor(MUTED)
+        .text(photo.category || '', x, rowY + tH + 2, {
+          width: tW,
+          height: capH - 2,
+          align: 'center',
+          ellipsis: true,
+          lineBreak: false,
+        });
       col += 1;
     }
     doc.y = rowY + tH + capH + gap;
@@ -841,7 +940,12 @@ function drawPdfCard(
   // Divider between cards. If it no longer fits (an over-tall card ending at the page bottom), the
   // page break that follows separates the cards instead — never a new page for a line alone.
   if (doc.y + 12 > bottom()) return reach;
-  doc.moveTo(left, doc.y).lineTo(left + usableWidth, doc.y).strokeColor(LINE).lineWidth(1).stroke();
+  doc
+    .moveTo(left, doc.y)
+    .lineTo(left + usableWidth, doc.y)
+    .strokeColor(LINE)
+    .lineWidth(1)
+    .stroke();
   doc.moveDown(0.9);
   return reach;
 }
@@ -868,7 +972,10 @@ function createCardMeasurer(
     measure: (record): number => {
       scratch.addPage(); // a fresh page per card; the previous one is flushed and discarded
       const top = scratch.y;
-      return drawPdfCard(scratch, record, sections, plan, left, usableWidth, { paintImages: false }) - top;
+      return (
+        drawPdfCard(scratch, record, sections, plan, left, usableWidth, { paintImages: false }) -
+        top
+      );
     },
     dispose: (): void => scratch.end(),
   };
@@ -888,10 +995,16 @@ function drawPdfFooter(doc: PDFKit.PDFDocument, pageNum: number, meta: ExportMet
   const savedBottom = doc.page.margins.bottom;
   doc.page.margins.bottom = 0;
   doc.save();
-  doc.moveTo(left, y - 5).lineTo(right, y - 5).strokeColor(LINE).lineWidth(0.5).stroke();
+  doc
+    .moveTo(left, y - 5)
+    .lineTo(right, y - 5)
+    .strokeColor(LINE)
+    .lineWidth(0.5)
+    .stroke();
   doc.font('Helvetica').fontSize(8).fillColor(MUTED);
   const leftText = [meta.firmName, meta.firmMobile].filter(Boolean).join(' · ');
-  if (leftText) doc.text(leftText, left, y, { width: right - left - 90, lineBreak: false, ellipsis: true });
+  if (leftText)
+    doc.text(leftText, left, y, { width: right - left - 90, lineBreak: false, ellipsis: true });
   doc.text(`Page ${pageNum}`, left, y, { width: right - left, align: 'right', lineBreak: false });
   doc.restore();
   doc.page.margins.bottom = savedBottom;
@@ -940,7 +1053,11 @@ async function buildPdf(
 
   // Cover header — the dealer's firm letterhead (name + address + mobile), then the export summary.
   doc.rect(0, 0, doc.page.width, 6).fill(ACCENT);
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text(meta.firmName || 'Vehicle Process Export', left, 42);
+  doc
+    .fillColor(INK)
+    .font('Helvetica-Bold')
+    .fontSize(20)
+    .text(meta.firmName || 'Vehicle Process Export', left, 42);
   if (meta.firmAddress) {
     doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(meta.firmAddress, left);
   }
@@ -951,9 +1068,15 @@ async function buildPdf(
     .font('Helvetica')
     .fontSize(10)
     .fillColor(MUTED)
-    .text(`${meta.firmName ? 'Vehicle Process Export · ' : ''}${records.length} process(es) · ${meta.rangeLabel}`, left);
+    .text(
+      `${meta.firmName ? 'Vehicle Process Export · ' : ''}${records.length} process(es) · ${meta.rangeLabel}`,
+      left,
+    );
   if (meta.truncated) {
-    doc.fillColor('#b45309').fontSize(9).text('Some rows/images were capped; narrow the date range for the rest.');
+    doc
+      .fillColor('#b45309')
+      .fontSize(9)
+      .text('Some rows/images were capped; narrow the date range for the rest.');
   }
   doc.moveDown(1);
   doc.fillColor(INK);
@@ -968,7 +1091,14 @@ async function buildPdf(
   const pageTop = doc.page.margins.top;
   const pageBottom = doc.page.height - doc.page.margins.bottom;
   const SLACK = 0.01; // the scratch and real pages add the same numbers from different starting points
-  const measurer = createCardMeasurer(sections, plan, left, usableWidth, doc.page.width, doc.page.margins.left);
+  const measurer = createCardMeasurer(
+    sections,
+    plan,
+    left,
+    usableWidth,
+    doc.page.width,
+    doc.page.margins.left,
+  );
   for (const record of records) {
     const needed = measurer.measure(record);
     if (doc.y + needed > pageBottom - SLACK) {

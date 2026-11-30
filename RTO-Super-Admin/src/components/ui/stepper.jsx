@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { localDigits } from '@/i18n'
 
 /**
  * Horizontal step indicator for multi-step flows (e.g. the create-process wizard). Each step is a
@@ -44,7 +45,7 @@ export function Stepper({ steps, current, completed = [], onStepClick, className
                   clickable && 'cursor-pointer'
                 )}
               >
-                {isCompleted && !isActive ? <Check className="h-4 w-4" /> : index + 1}
+                {isCompleted && !isActive ? <Check className="h-4 w-4" /> : localDigits(index + 1)}
               </Circle>
               <span
                 className={cn(

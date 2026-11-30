@@ -8,6 +8,8 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { VehicleSearchBox } from '@/components/dashboard/VehicleSearchBox'
+import { LanguageSelect } from '@/components/common/LanguageSelect'
+import { t } from '@/i18n'
 import { useTheme } from '@/context/ThemeContext'
 import { useAuth } from '@/context/AuthContext'
 import { accountRoutesForRole } from '@/lib/constants'
@@ -42,7 +44,7 @@ export function Topbar({ onMenuClick, sidebarOpen }) {
               size="icon"
               className="md:hidden"
               onClick={() => setSearchOpen(!searchOpen)}
-              aria-label="Search vehicle processes"
+              aria-label={t('Search vehicle processes')}
             >
               <Search className="h-5 w-5" />
             </Button>
@@ -64,13 +66,20 @@ export function Topbar({ onMenuClick, sidebarOpen }) {
       </AnimatePresence>
 
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={toggleTheme}>
+        <LanguageSelect />
+
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleTheme}
+          aria-label={isDark ? t('Switch to light mode') : t('Switch to dark mode')}
+        >
           {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+            <Button variant="ghost" className="relative h-9 w-9 rounded-full" aria-label={t('Account menu')}>
               <Avatar className="h-9 w-9">
                 <AvatarFallback className="gradient-bg text-white text-xs">
                   {getInitials(user?.name || 'SA')}
@@ -86,8 +95,8 @@ export function Topbar({ onMenuClick, sidebarOpen }) {
             {accountRoutes && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate(accountRoutes.profile)} className="cursor-pointer">Profile</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate(accountRoutes.settings)} className="cursor-pointer">Settings</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate(accountRoutes.profile)} className="cursor-pointer">{t('Profile')}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate(accountRoutes.settings)} className="cursor-pointer">{t('Settings')}</DropdownMenuItem>
               </>
             )}
           </DropdownMenuContent>

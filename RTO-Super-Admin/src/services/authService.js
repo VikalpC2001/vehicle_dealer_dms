@@ -2,6 +2,7 @@ import api from '@/services/api'
 import { TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY, OTP_PURPOSE } from '@/lib/constants'
 import { getErrorMessage } from '@/lib/authErrors'
 import { isAccessPausedError } from '@/lib/accessPaused'
+import { t } from '@/i18n'
 
 function getStorage(rememberMe) {
   return rememberMe ? localStorage : sessionStorage
@@ -68,7 +69,7 @@ export const authService = {
     const { token, refreshToken, user } = normalizeAuthResponse(data)
 
     if (!token) {
-      throw new Error('Invalid response from server. No token received.')
+      throw new Error(t('Invalid response from server. No token received.'))
     }
 
     const storage = getStorage(rememberMe)
@@ -140,7 +141,7 @@ export const authService = {
   setSession(data, { rememberMe = true } = {}) {
     const { token, refreshToken, user } = normalizeAuthResponse(data)
     if (!token) {
-      throw new Error('Invalid response from server. No token received.')
+      throw new Error(t('Invalid response from server. No token received.'))
     }
     const storage = getStorage(rememberMe)
     storage.setItem(TOKEN_KEY, token)
@@ -161,7 +162,7 @@ export const authService = {
   async forgotPassword(email) {
     const { data } = await api.post('/auth/forgot-password', { email })
     return {
-      message: data?.message ?? 'If an account exists for this email, a reset code has been sent.',
+      message: data?.message ?? t('If an account exists for this email, a reset code has been sent.'),
       data: unwrapData(data),
     }
   },
@@ -172,11 +173,11 @@ export const authService = {
     const resetToken = payload?.resetToken
 
     if (!resetToken) {
-      throw new Error('Invalid response from server. No reset token received.')
+      throw new Error(t('Invalid response from server. No reset token received.'))
     }
 
     return {
-      message: data?.message ?? 'Code verified.',
+      message: data?.message ?? t('Code verified.'),
       resetToken,
     }
   },
@@ -184,7 +185,7 @@ export const authService = {
   async resendOtp({ email, purpose = OTP_PURPOSE.PASSWORD_RESET }) {
     const { data } = await api.post('/auth/resend-otp', { email, purpose })
     return {
-      message: data?.message ?? 'If applicable, a code has been sent to your email.',
+      message: data?.message ?? t('If applicable, a code has been sent to your email.'),
     }
   },
 
@@ -195,7 +196,7 @@ export const authService = {
       { headers: { Authorization: `Bearer ${resetToken}` } }
     )
     return {
-      message: data?.message ?? 'Password has been reset. You can log in with your new password.',
+      message: data?.message ?? t('Password has been reset. You can log in with your new password.'),
     }
   },
 

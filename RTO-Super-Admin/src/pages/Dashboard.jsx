@@ -13,12 +13,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { dashboardService } from '@/services/dashboardService'
 import { useAuth } from '@/context/AuthContext'
 import { formatDateTime } from '@/lib/utils'
+import { t, localDigits } from '@/i18n'
 
 const quickActions = [
-  { label: 'Manage Users', icon: Users, path: '/users', color: 'gradient-bg' },
-  { label: 'View Requests', icon: FileText, path: '/requests', color: 'bg-success' },
-  { label: 'Subscriptions', icon: CreditCard, path: '/subscriptions', color: 'bg-warning' },
-  { label: 'Settings', icon: Settings, path: '/settings', color: 'bg-accent' },
+  { label: t('Manage Users'), icon: Users, path: '/users', color: 'gradient-bg' },
+  { label: t('View Requests'), icon: FileText, path: '/requests', color: 'bg-success' },
+  { label: t('Subscriptions'), icon: CreditCard, path: '/subscriptions', color: 'bg-warning' },
+  { label: t('Settings'), icon: Settings, path: '/settings', color: 'bg-accent' },
 ]
 
 export default function Dashboard() {
@@ -57,21 +58,21 @@ export default function Dashboard() {
   })
 
   const kpiCards = stats ? [
-    { title: 'Total Dealers', value: stats.totalDealers.count, growth: stats.totalDealers.growth, icon: Store },
-    { title: 'Total Agents', value: stats.totalAgents.count, growth: stats.totalAgents.growth, icon: UserCheck },
-    { title: 'Active Subscriptions', value: stats.activeSubscriptions.count, growth: stats.activeSubscriptions.growth, icon: CreditCard },
-    { title: 'Pending Requests', value: stats.pendingRequests.count, growth: stats.pendingRequests.growth, icon: Clock },
+    { title: t('Total Dealers'), value: localDigits(stats.totalDealers.count), growth: stats.totalDealers.growth, icon: Store },
+    { title: t('Total Agents'), value: localDigits(stats.totalAgents.count), growth: stats.totalAgents.growth, icon: UserCheck },
+    { title: t('Active Subscriptions'), value: localDigits(stats.activeSubscriptions.count), growth: stats.activeSubscriptions.growth, icon: CreditCard },
+    { title: t('Pending Requests'), value: localDigits(stats.pendingRequests.count), growth: stats.pendingRequests.growth, icon: Clock },
   ] : []
 
   return (
     <div className="space-y-8">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Welcome Back, {user?.name}</h1>
+          <h1 className="text-3xl font-bold">{t('Welcome Back, {name}', { name: user?.name })}</h1>
           <p className="mt-1 text-muted-foreground">{formatDateTime(now)}</p>
         </div>
         <Button onClick={() => navigate('/users')}>
-          <Plus className="mr-2 h-4 w-4" /> Quick Action
+          <Plus className="mr-2 h-4 w-4" /> {t('Quick Action')}
         </Button>
       </motion.div>
 
@@ -83,7 +84,7 @@ export default function Dashboard() {
       </div>
 
       <div>
-        <h2 className="text-lg font-bold mb-4">Quick Actions</h2>
+        <h2 className="text-lg font-bold mb-4">{t('Quick Actions')}</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {quickActions.map((action, i) => (
             <motion.button
@@ -113,7 +114,7 @@ export default function Dashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Recent Activity</CardTitle>
+          <CardTitle className="text-base">{t('Recent Activity')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -127,7 +128,7 @@ export default function Dashboard() {
               >
                 <div>
                   <p className="text-sm font-medium">{log.action}</p>
-                  <p className="text-xs text-muted-foreground">{log.user} · by {log.admin}</p>
+                  <p className="text-xs text-muted-foreground">{t('{user} · by {admin}', { user: log.user, admin: log.admin })}</p>
                 </div>
                 <span className="text-xs text-muted-foreground">{formatDateTime(log.date)}</span>
               </motion.div>

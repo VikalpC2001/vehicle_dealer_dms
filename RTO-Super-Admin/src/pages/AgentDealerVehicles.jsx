@@ -28,11 +28,12 @@ import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessSe
 import { dealerTagService } from '@/services/dealerTagService'
 import { useDebounce } from '@/hooks/useDebounce'
 import { formatDate } from '@/lib/utils'
+import { t } from '@/i18n'
 
 const ALL_TAGS = '__all__'
 
-function tagIdOf(t) {
-  return t?.tagId ?? t?.id
+function tagIdOf(tag) {
+  return tag?.tagId ?? tag?.id
 }
 
 /**
@@ -46,7 +47,7 @@ export default function AgentDealerVehicles() {
   const { dealerId } = useParams()
   const { state } = useLocation()
   const navigate = useNavigate()
-  const dealerName = state?.dealerName ?? 'Dealer'
+  const dealerName = state?.dealerName ?? t('Dealer')
   const [tagFilter, setTagFilter] = useState(ALL_TAGS)
   const [manageOpen, setManageOpen] = useState(false)
   const [searchInput, setSearchInput] = useState('')
@@ -76,23 +77,23 @@ export default function AgentDealerVehicles() {
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <Button variant="ghost" size="sm" className="mb-2 -ml-2" onClick={() => navigate('/agent/dealers')}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to dealers
+          <ArrowLeft className="mr-2 h-4 w-4" /> {t('Back to dealers')}
         </Button>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-bold">{dealerName} — Vehicles</h1>
-            <p className="text-muted-foreground mt-1">Vehicle/RTO processes you manage for this dealer.</p>
+            <h1 className="text-3xl font-bold">{t('{name} — Vehicles', { name: dealerName })}</h1>
+            <p className="text-muted-foreground mt-1">{t('Vehicle/RTO processes you manage for this dealer.')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => setManageOpen(true)}>
-              <Tags className="mr-2 h-4 w-4" /> Manage tags
+              <Tags className="mr-2 h-4 w-4" /> {t('Manage tags')}
             </Button>
             <Button
               onClick={() =>
                 navigate(`/agent/dealers/${dealerId}/vehicles/new`, { state: { dealerName } })
               }
             >
-              <Plus className="mr-2 h-4 w-4" /> New vehicle process
+              <Plus className="mr-2 h-4 w-4" /> {t('New vehicle process')}
             </Button>
           </div>
         </div>
@@ -103,17 +104,17 @@ export default function AgentDealerVehicles() {
         <SearchInput
           value={searchInput}
           onChange={setSearchInput}
-          placeholder="Search by vehicle number or seller name"
+          placeholder={t('Search by vehicle number or seller name')}
           className="w-full sm:flex-1"
         />
         <Select value={tagFilter} onValueChange={setTagFilter}>
           <SelectTrigger className="w-full sm:w-48">
-            <SelectValue placeholder="All tags" />
+            <SelectValue placeholder={t('All tags')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_TAGS}>All tags</SelectItem>
-            {tags.map((t) => (
-              <SelectItem key={tagIdOf(t)} value={tagIdOf(t)}>{t.tagName}</SelectItem>
+            <SelectItem value={ALL_TAGS}>{t('All tags')}</SelectItem>
+            {tags.map((tag) => (
+              <SelectItem key={tagIdOf(tag)} value={tagIdOf(tag)}>{tag.tagName}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -122,7 +123,7 @@ export default function AgentDealerVehicles() {
       <Card>
         <CardHeader className="flex-row items-center gap-2 space-y-0">
           <Car className="h-4 w-4 text-muted-foreground" />
-          <CardTitle className="text-base">Processes</CardTitle>
+          <CardTitle className="text-base">{t('Processes')}</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -135,23 +136,23 @@ export default function AgentDealerVehicles() {
             <EmptyState
               title={
                 search
-                  ? 'No matching processes'
+                  ? t('No matching processes')
                   : tagFilter !== ALL_TAGS
-                    ? 'No processes with this tag'
-                    : 'No vehicle processes yet'
+                    ? t('No processes with this tag')
+                    : t('No vehicle processes yet')
               }
               description={
                 search
-                  ? 'No processes match your search. Try a different vehicle number or seller name.'
+                  ? t('No processes match your search. Try a different vehicle number or seller name.')
                   : tagFilter !== ALL_TAGS
-                    ? 'No processes carry this tag yet. Try another tag or clear the filter.'
-                    : 'Add the first vehicle process for this dealer to start tracking RTO work.'
+                    ? t('No processes carry this tag yet. Try another tag or clear the filter.')
+                    : t('Add the first vehicle process for this dealer to start tracking RTO work.')
               }
             />
           ) : (
             <div className="divide-y divide-border">
               {processes.map((p) => {
-                const reg = p.vehicle?.registrationNumber || p.registrationNumber || 'Vehicle'
+                const reg = p.vehicle?.registrationNumber || p.registrationNumber || t('Vehicle')
                 const persons = p.persons?.length ?? 0
                 const pid = getProcessId(p)
                 const rowTags = p.tags ?? []
@@ -167,13 +168,13 @@ export default function AgentDealerVehicles() {
                     <div className="min-w-0">
                       <p className="font-medium">{reg}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {persons} {persons === 1 ? 'party' : 'parties'}
+                        {persons === 1 ? t('{count} party', { count: persons }) : t('{count} parties', { count: persons })}
                         {p.processDate ? ` · ${formatDate(p.processDate)}` : ''}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">
                       {rowTags.length > 0 ? (
-                        rowTags.map((t) => <TagChip key={tagIdOf(t)} name={t.tagName} colour={t.colour} />)
+                        rowTags.map((tag) => <TagChip key={tagIdOf(tag)} name={tag.tagName} colour={tag.colour} />)
                       ) : (
                         <span className="text-sm text-muted-foreground">—</span>
                       )}
@@ -190,9 +191,9 @@ export default function AgentDealerVehicles() {
       <Dialog open={manageOpen} onOpenChange={setManageOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Manage tags — {dealerName}</DialogTitle>
+            <DialogTitle>{t('Manage tags — {name}', { name: dealerName })}</DialogTitle>
             <DialogDescription>
-              Colored labels you can apply to this dealer&apos;s vehicle processes and filter the list by.
+              {t('Colored labels you can apply to this dealer\'s vehicle processes and filter the list by.')}
             </DialogDescription>
           </DialogHeader>
           <TagsPanel dealerId={dealerId} />

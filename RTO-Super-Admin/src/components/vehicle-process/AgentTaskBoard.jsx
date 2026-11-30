@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Building2, Wrench } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { TagChip } from '@/components/vehicle-process/TagChip'
+import { t, localDigits } from '@/i18n'
 
 /**
  * A unified card on the agent board. `kind` distinguishes dealer-assigned work from the agent's own
@@ -28,7 +29,7 @@ function AgentTaskCard({ card, onDragStart, onClick }) {
       className="cursor-grab rounded-lg border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing"
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-sm font-semibold">{card.vehicleReg || 'Vehicle process'}</p>
+        <p className="min-w-0 truncate text-sm font-semibold">{card.vehicleReg || t('Vehicle process')}</p>
         <span
           className={cn(
             'shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium',
@@ -37,13 +38,13 @@ function AgentTaskCard({ card, onDragStart, onClick }) {
               : 'border-warning/20 bg-warning/10 text-warning'
           )}
         >
-          {isAssigned ? 'Assigned' : 'Own'}
+          {isAssigned ? t('Assigned') : t('Own')}
         </span>
       </div>
       {Array.isArray(card.tags) && card.tags.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
-          {card.tags.map((t) => (
-            <TagChip key={t.tagId} name={t.tagName} colour={t.colour} />
+          {card.tags.map((tag) => (
+            <TagChip key={tag.tagId} name={tag.tagName} colour={tag.colour} />
           ))}
         </div>
       )}
@@ -78,7 +79,7 @@ export function AgentTaskBoard({ cards, statuses, onMove, onCardClick }) {
   if (!statuses.length) {
     return (
       <p className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-        Add statuses under Settings → Statuses to use the board.
+        {t('Add statuses under Settings → Statuses to use the board.')}
       </p>
     )
   }
@@ -135,7 +136,7 @@ export function AgentTaskBoard({ cards, statuses, onMove, onCardClick }) {
               <h3 className="text-sm font-semibold">{col.statusName}</h3>
             </div>
             <span className="rounded-full bg-card px-2 py-0.5 text-xs text-muted-foreground">
-              {groups[col.statusId].length}
+              {localDigits(groups[col.statusId].length)}
             </span>
           </div>
           <div className="space-y-2">
@@ -143,7 +144,7 @@ export function AgentTaskBoard({ cards, statuses, onMove, onCardClick }) {
               <AgentTaskCard key={card.key} card={card} onDragStart={handleDragStart} onClick={onCardClick} />
             ))}
             {groups[col.statusId].length === 0 && (
-              <p className="py-6 text-center text-xs text-muted-foreground">Drop here</p>
+              <p className="py-6 text-center text-xs text-muted-foreground">{t('Drop here')}</p>
             )}
           </div>
         </div>

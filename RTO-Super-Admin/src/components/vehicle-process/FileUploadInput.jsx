@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { DOCUMENT_MIME_TYPES } from '@/lib/vehicleProcess'
+import { t } from '@/i18n'
 
 /**
  * A single image upload slot with preview, status, and per-file retry.
@@ -79,7 +80,7 @@ export function FileUploadInput({
             ) : (
               <img
                 src={previewUrl}
-                alt={`${label} preview`}
+                alt={t('{name} preview', { name: label })}
                 className="h-24 w-auto max-w-full rounded-md object-cover"
               />
             )}
@@ -87,7 +88,7 @@ export function FileUploadInput({
               <button
                 type="button"
                 onClick={onClear}
-                aria-label={`Remove ${label}`}
+                aria-label={t('Remove {name}', { name: label })}
                 className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-card text-muted-foreground shadow-sm hover:text-destructive cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
@@ -101,32 +102,32 @@ export function FileUploadInput({
             className="flex flex-col items-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer"
           >
             <Upload className="h-6 w-6" />
-            <span className="text-xs font-medium">Click to upload</span>
-            <span className="text-[11px]">PNG, JPG, WEBP or PDF · max 5 MB</span>
+            <span className="text-xs font-medium">{t('Click to upload')}</span>
+            <span className="text-[11px]">{t('PNG, JPG, WEBP or PDF · max {size} MB', { size: 5 })}</span>
           </button>
         )}
 
         <div className="flex min-h-[20px] items-center gap-1.5 text-xs">
           {status === 'uploading' && (
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading…
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t('Uploading…')}
             </span>
           )}
           {status === 'uploaded' && (
             <span className="flex items-center gap-1.5 text-success">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Uploaded
+              <CheckCircle2 className="h-3.5 w-3.5" /> {t('Uploaded')}
             </span>
           )}
           {status === 'error' && (
             <span className="flex items-center gap-1.5 text-destructive">
-              <AlertCircle className="h-3.5 w-3.5" /> {error || 'Upload failed'}
+              <AlertCircle className="h-3.5 w-3.5" /> {error || t('Upload failed')}
             </span>
           )}
         </div>
 
         {status === 'error' && onRetry && (
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> {t('Retry')}
           </Button>
         )}
       </div>

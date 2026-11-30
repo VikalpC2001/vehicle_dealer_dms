@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react'
+import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,12 +14,13 @@ import { useAuth } from '@/context/AuthContext'
 import { authService } from '@/services/authService'
 import { getErrorCode } from '@/lib/authErrors'
 import { isAccessPausedError } from '@/lib/accessPaused'
-import { homeForRole } from '@/lib/constants'
+import { APP_NAME, homeForRole } from '@/lib/constants'
 import { toast } from '@/hooks/use-toast'
+import { t, tn } from '@/i18n'
 
 const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  email: z.string().email(t('Please enter a valid email')),
+  password: z.string().min(6, t('Password must be at least {count} characters', { count: 6 })),
   rememberMe: z.boolean().optional(),
 })
 
@@ -39,18 +40,18 @@ export function LoginForm() {
   const onSubmit = async (data) => {
     try {
       const result = await login(data)
-      toast({ title: 'Welcome back!', description: 'You have successfully logged in.', variant: 'success' })
+      toast({ title: t('Welcome back!'), description: t('You have successfully logged in.'), variant: 'success' })
       navigate(homeForRole(result?.user?.role))
     } catch (err) {
       // Registered but never verified (e.g. closed the browser before the OTP step) → let them finish.
       if (getErrorCode(err) === 4031) {
         setVerifyEmail(data.email)
-        toast({ title: 'Verify your email', description: 'We sent a fresh code to your email.', variant: 'success' })
+        toast({ title: t('Verify your email'), description: t('We sent a fresh code to your email.'), variant: 'success' })
         return
       }
       // Firm paused by the super admin (4022): the app-wide "Access paused" popup is the message.
       if (isAccessPausedError(err)) return
-      toast({ title: 'Login failed', description: authService.getErrorMessage(err), variant: 'destructive' })
+      toast({ title: t('Login failed'), description: authService.getErrorMessage(err), variant: 'destructive' })
     }
   }
 
@@ -82,24 +83,24 @@ export function LoginForm() {
       className="w-full max-w-md"
     >
       <div className="mb-8">
-        <h2 className="text-3xl font-bold">Welcome back</h2>
-        <p className="mt-2 text-muted-foreground">Sign in to your Super Admin account</p>
+        <h2 className="text-3xl font-bold">{t('Welcome back')}</h2>
+        <p className="mt-2 text-muted-foreground">{t('Sign in to your {name} account', { name: APP_NAME })}</p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t('Email')}</Label>
           <Input id="email" type="email" placeholder="user@example.com" {...register('email')} />
           {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">{t('Password')}</Label>
           <div className="relative">
             <Input
               id="password"
               type={showPassword ? 'text' : 'password'}
-              placeholder="Enter your password"
+              placeholder={t('Enter your password')}
               {...register('password')}
             />
             <button
@@ -120,23 +121,20 @@ export function LoginForm() {
               checked={rememberMe}
               onCheckedChange={(checked) => setValue('rememberMe', checked)}
             />
-            <Label htmlFor="remember" className="text-sm font-normal cursor-pointer">Remember me</Label>
+            <Label htmlFor="remember" className="text-sm font-normal cursor-pointer">{t('Remember me')}</Label>
           </div>
-          <Link to="/forgot-password" className="text-sm text-primary hover:underline">Forgot password?</Link>
+          <Link to="/forgot-password" className="text-sm text-primary hover:underline">{t('Forgot password?')}</Link>
         </div>
 
         <Button type="submit" className="w-full" size="lg" disabled={loading}>
-          {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...</> : 'Sign In'}
+          {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Signing in...')}</> : t('Sign In')}
         </Button>
 
         <div className="text-center text-sm text-muted-foreground">
-          Want to join as a dealer or agent?{' '}
-          <Link to="/register" className="text-primary font-medium hover:underline">Register here</Link>
+          {tn('Want to join as a dealer or agent? {link}', {
+            link: <Link to="/register" className="text-primary font-medium hover:underline">{t('Register here')}</Link>,
+          })}
         </div>
-
-        <Button variant="ghost" className="w-full" asChild>
-          <Link to="/login"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Home</Link>
-        </Button>
       </form>
 
     </motion.div>

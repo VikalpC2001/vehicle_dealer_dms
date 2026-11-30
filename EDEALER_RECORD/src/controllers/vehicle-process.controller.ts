@@ -22,6 +22,7 @@ import {
   listBin,
   listAgentBin,
 } from '../services/vehicle-process.service';
+import { setProcessReferences } from '../services/process-reference.service';
 import { sendSuccess } from '../utils/api-response';
 import { AppError } from '../utils/app-error';
 import { buildPaginationMeta } from '../utils/pagination';
@@ -31,6 +32,8 @@ import {
   assertAgentCanWriteProcess,
 } from '../utils/managed-dealer-scope';
 import { resolveUploadPublicOrigin } from '../utils/request-origin';
+import { resolveDealerCapabilities } from '../utils/dealer-capabilities';
+import { getPaymentStatuses } from '../services/process-payment.service';
 import type { PaginationQuery } from '../types';
 import type {
   CreateVehicleProcessBody,
@@ -42,6 +45,7 @@ import type {
   SetVehicleProcessStatusBody,
   SetVehicleProcessSoldDateBody,
   SetVehicleProcessTagsBody,
+  SetVehicleProcessReferencesBody,
   VehicleProcessIdParams,
   BulkBinActionBody,
 } from '../validations/vehicle-process.validation';
@@ -95,7 +99,10 @@ export async function listVehicleProcessesHandler(req: Request, res: Response): 
     scope = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
   } else {
     // Unlinked user: no dealer processes.
-    sendSuccess(res, 'Vehicle processes retrieved', { data: [], meta: buildPaginationMeta(0, query) });
+    sendSuccess(res, 'Vehicle processes retrieved', {
+      data: [],
+      meta: buildPaginationMeta(0, query),
+    });
     return;
   }
   const publicOrigin = resolveUploadPublicOrigin(req);
@@ -109,6 +116,23 @@ export async function listVehicleProcessesHandler(req: Request, res: Response): 
     dateTo,
     publicOrigin,
   );
+  // Dealer users allowed to see money get each row's payment state (list badge). Everyone else gets
+  // the list unchanged, so no payment information leaks to agents or restricted employees.
+  if (req.user.dealerId && result.data.length > 0) {
+    const { capabilities } = await resolveDealerCapabilities(req);
+    if (capabilities.includes('payments.view')) {
+      const statuses = await getPaymentStatuses(
+        req.user.dealerId,
+        result.data.map((row) => row.processId),
+      );
+      const data = result.data.map((row) => ({
+        ...row,
+        paymentStatus: statuses.get(row.processId) ?? 'NONE',
+      }));
+      sendSuccess(res, 'Vehicle processes retrieved', { ...result, data });
+      return;
+    }
+  }
   sendSuccess(res, 'Vehicle processes retrieved', result);
 }
 
@@ -135,7 +159,11 @@ export async function updateVehicleProcessAgentStatusHandler(
   const existing = await getVehicleProcessById(id);
   await assertManagedDealerMatches(req, existing.dealerId);
   if (!existing.dealerId) {
-    throw new AppError('This process is not linked to a dealer', StatusCodes.UNPROCESSABLE_ENTITY, 4226);
+    throw new AppError(
+      'This process is not linked to a dealer',
+      StatusCodes.UNPROCESSABLE_ENTITY,
+      4226,
+    );
   }
   const process = await updateVehicleProcessAgentStatus(id, existing.dealerId, agentStatusId);
   sendSuccess(res, 'Vehicle process status updated', process);
@@ -157,7 +185,10 @@ export async function setVehicleProcessReceiptHandler(req: Request, res: Respons
 /**
  * DELETE /vehicle-processes/:id/receipt — the agent removes the RTO receipt. Agent-only (+ super-admin).
  */
-export async function deleteVehicleProcessReceiptHandler(req: Request, res: Response): Promise<void> {
+export async function deleteVehicleProcessReceiptHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
   const { id } = req.params as unknown as VehicleProcessIdParams;
   const existing = await getVehicleProcessById(id);
   await assertAgentCanWriteProcess(req, existing);
@@ -215,7 +246,11 @@ export async function setVehicleProcessTagsHandler(req: Request, res: Response):
   const existing = await getVehicleProcessById(id);
   await assertManagedDealerMatches(req, existing.dealerId);
   if (!existing.dealerId) {
-    throw new AppError('This process is not linked to a dealer', StatusCodes.UNPROCESSABLE_ENTITY, 4226);
+    throw new AppError(
+      'This process is not linked to a dealer',
+      StatusCodes.UNPROCESSABLE_ENTITY,
+      4226,
+    );
   }
   const tags = await setVehicleProcessTags(id, existing.dealerId, tagIds);
   sendSuccess(res, 'Vehicle process tags updated', tags);
@@ -232,10 +267,7 @@ export async function getVehicleProcessByIdHandler(req: Request, res: Response):
  * GET /vehicle-processes/:id/details
  * Returns vehicle, owner, buyer, references, and photo URLs in one response.
  */
-export async function getVehicleProcessDetailsHandler(
-  req: Request,
-  res: Response,
-): Promise<void> {
+export async function getVehicleProcessDetailsHandler(req: Request, res: Response): Promise<void> {
   const { id } = req.params as unknown as VehicleProcessIdParams;
   const publicOrigin = resolveUploadPublicOrigin(req);
   const data = await getVehicleProcessDetails(id, publicOrigin);
@@ -250,7 +282,11 @@ export async function updateVehicleProcessHandler(req: Request, res: Response): 
   await assertManagedDealerMatches(req, existing.dealerId);
   // Keep the process on its own dealer (no re-homing on update); the guard above authorized it.
   if (!existing.dealerId) {
-    throw new AppError('This process is not linked to a dealer', StatusCodes.UNPROCESSABLE_ENTITY, 4226);
+    throw new AppError(
+      'This process is not linked to a dealer',
+      StatusCodes.UNPROCESSABLE_ENTITY,
+      4226,
+    );
   }
   const process = await updateVehicleProcess(id, { ...body, dealerId: existing.dealerId });
   sendSuccess(res, 'Vehicle process updated', process);
@@ -376,10 +412,35 @@ export async function listAgentBinProcessesHandler(req: Request, res: Response):
   const query = req.query as unknown as PaginationQuery;
   const agentId = req.user.agentId ?? null;
   if (!agentId) {
-    sendSuccess(res, 'Agent recycle bin retrieved', { data: [], meta: buildPaginationMeta(0, query) });
+    sendSuccess(res, 'Agent recycle bin retrieved', {
+      data: [],
+      meta: buildPaginationMeta(0, query),
+    });
     return;
   }
   const result = await listAgentBin(agentId, query);
   sendSuccess(res, 'Agent recycle bin retrieved', result);
 }
 
+/**
+ * PUT /vehicle-processes/:id/references — set or remove who referred the seller and the buyer. The
+ * caller must manage the process's dealer; each reference must be that dealer's.
+ */
+export async function setVehicleProcessReferencesHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const { id } = req.params as unknown as VehicleProcessIdParams;
+  const body = req.body as SetVehicleProcessReferencesBody;
+  const existing = await getVehicleProcessById(id);
+  await assertManagedDealerMatches(req, existing.dealerId);
+  if (!existing.dealerId) {
+    throw new AppError(
+      'This process is not linked to a dealer',
+      StatusCodes.UNPROCESSABLE_ENTITY,
+      4226,
+    );
+  }
+  const references = await setProcessReferences(id, existing.dealerId, body);
+  sendSuccess(res, 'Vehicle process references updated', references);
+}
