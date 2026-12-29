@@ -1,12 +1,13 @@
 import { StatusCodes } from 'http-status-codes';
 import type { ProcessPhotoKind, ProcessUploadPhoto } from '@prisma/client';
 import * as processUploadPhotoRepository from '../repositories/process-upload-photo.repository';
+import * as processUploadPhotoBinRepository from '../repositories/process-upload-photo-bin.repository';
 import * as vehicleProcessRepository from '../repositories/vehicle-process.repository';
 import { uploadService } from './upload.service';
 import { AppError } from '../utils/app-error';
 
 /** Maximum number of `VEHICLE`-kind photos allowed per process. */
-const MAX_VEHICLE_PHOTOS = 5;
+export const MAX_VEHICLE_PHOTOS = 5;
 
 export interface CreateProcessUploadPhotoInput {
   processId: string;
@@ -21,9 +22,13 @@ export interface UpdateProcessUploadPhotoInput {
 }
 
 /**
- * Ensures the vehicle process exists and is owned by `dealerId`.
+ * Ensures the vehicle process exists (and is not in the process Bin) and is owned by `dealerId`.
+ * Throws 404/4050 or 403/4034.
+ *
+ * @param processId - Vehicle process UUID.
+ * @param dealerId - Resolved dealer scope.
  */
-const assertProcessOwnedByDealer = async (
+export const assertProcessOwnedByDealer = async (
   processId: string,
   dealerId: string,
 ): Promise<void> => {
@@ -271,23 +276,21 @@ export async function updateProcessUploadPhoto(
 }
 
 /**
- * Deletes a row (dealer-scoped) and best-effort removes its underlying file, unless another row
- * still references the same image key.
+ * Deletes a photo (dealer-scoped) by moving it to the process's Bin: it disappears from the
+ * Documents / Vehicle Photos tabs but its file is kept, so it can be restored for
+ * `BIN_RETENTION_DAYS` days (see process-photo-bin.service). The file is removed only when the bin
+ * row is purged or deleted for good.
  */
 export async function deleteProcessUploadPhoto(
   dealerId: string,
   processUploadPhotoId: string,
 ): Promise<void> {
   const existing = await getPhotoForDealerOrThrow(processUploadPhotoId, dealerId);
-  await processUploadPhotoRepository.deleteProcessUploadPhoto(processUploadPhotoId);
+  await processUploadPhotoBinRepository.movePhotoToBin(existing);
   // Deleting the starred (primary) vehicle photo promotes the oldest remaining one so the process keeps
   // exactly one starred photo whenever any vehicle photo remains. Idempotent + self-healing: if this
   // reconcile fails transiently after the delete commits, the next create/delete/star fixes it.
   if (existing.kind === 'VEHICLE' && existing.isStarred) {
     await processUploadPhotoRepository.ensureStarredVehiclePhoto(existing.processId);
-  }
-  const stillReferenced = await processUploadPhotoRepository.countByImageName(existing.imageName);
-  if (stillReferenced === 0) {
-    await uploadService.deleteFile(existing.imageName);
   }
 }

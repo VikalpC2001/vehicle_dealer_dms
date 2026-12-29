@@ -391,6 +391,10 @@ export default {
   'Invalid process upload photo ID': 'ફોટો ID માન્ય નથી',
   'Only vehicle photos can be starred': 'ફક્ત વાહનના ફોટાને જ સ્ટાર કરી શકાય',
   'A vehicle can have at most 5 photos.': 'એક વાહનના વધુમાં વધુ ૫ ફોટા રાખી શકાય.',
+  'A document with this name already exists. Give it a new name to restore it.':
+    'આ નામનો દસ્તાવેજ પહેલેથી છે. તેને પાછો લાવવા માટે નવું નામ આપો.',
+  'This photo is no longer in the Bin': 'આ ફોટો હવે રિસાયકલ બિનમાં નથી',
+  'Name is required': 'નામ જરૂરી છે',
 
   // Document categories (upload categories) and their dealer / agent links
   'Upload category not found': 'દસ્તાવેજ કેટેગરી મળી નથી',

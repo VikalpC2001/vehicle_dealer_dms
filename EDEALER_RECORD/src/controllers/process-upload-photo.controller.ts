@@ -9,13 +9,20 @@ import {
   setStarredVehiclePhoto,
   deleteProcessUploadPhoto,
 } from '../services/process-upload-photo.service';
+import {
+  listPhotoBin,
+  restorePhotoFromBin,
+  deletePhotoFromBin,
+} from '../services/process-photo-bin.service';
 import { sendSuccess } from '../utils/api-response';
 import { resolveManagedDealerId } from '../utils/managed-dealer-scope';
+import { resolveUploadPublicOrigin } from '../utils/request-origin';
 import type {
   CreateProcessUploadPhotoBody,
   BulkCreateProcessUploadPhotosBody,
   UpdateProcessUploadPhotoBody,
   ProcessUploadPhotoIdParams,
+  RestorePhotoFromBinBody,
 } from '../validations/process-upload-photo.validation';
 
 /**
@@ -88,12 +95,45 @@ export async function setStarredVehiclePhotoHandler(req: Request, res: Response)
 }
 
 /**
- * DELETE /process-upload-photos/:id
+ * DELETE /process-upload-photos/:id — moves the photo to the process's Bin (restorable for 7 days).
  */
 export async function deleteProcessUploadPhotoHandler(req: Request, res: Response): Promise<void> {
   const { id } = req.params as unknown as ProcessUploadPhotoIdParams;
   const q = req.query as { dealerId?: string };
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
   await deleteProcessUploadPhoto(dealerId, id);
-  sendSuccess(res, 'Process upload photo deleted', {});
+  sendSuccess(res, 'Process upload photo moved to the Bin', {});
+}
+
+/**
+ * GET /process-upload-photos/bin?processId= — the process's deleted photos (restorable for 7 days).
+ */
+export async function listPhotoBinHandler(req: Request, res: Response): Promise<void> {
+  const q = req.query as { processId: string; dealerId?: string };
+  const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
+  const items = await listPhotoBin(dealerId, q.processId, resolveUploadPublicOrigin(req));
+  sendSuccess(res, 'Bin photos retrieved', items);
+}
+
+/**
+ * POST /process-upload-photos/bin/:id/restore — puts the photo back (optionally under a new name).
+ */
+export async function restorePhotoFromBinHandler(req: Request, res: Response): Promise<void> {
+  const { id } = req.params as unknown as ProcessUploadPhotoIdParams;
+  const body = req.body as RestorePhotoFromBinBody;
+  const q = req.query as { dealerId?: string };
+  const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
+  const row = await restorePhotoFromBin(dealerId, id, body.category);
+  sendSuccess(res, 'Photo restored', row);
+}
+
+/**
+ * DELETE /process-upload-photos/bin/:id — deletes a binned photo and its file for good.
+ */
+export async function deletePhotoFromBinHandler(req: Request, res: Response): Promise<void> {
+  const { id } = req.params as unknown as ProcessUploadPhotoIdParams;
+  const q = req.query as { dealerId?: string };
+  const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
+  await deletePhotoFromBin(dealerId, id);
+  sendSuccess(res, 'Photo deleted for good', {});
 }

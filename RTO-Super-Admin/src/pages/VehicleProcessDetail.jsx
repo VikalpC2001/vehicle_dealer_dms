@@ -25,6 +25,7 @@ import { CommentsWidget } from '@/components/vehicle-process/CommentsWidget'
 import { RtoReceiptPanel } from '@/components/vehicle-process/RtoReceiptPanel'
 import { DocumentsPanel } from '@/components/vehicle-process/DocumentsPanel'
 import { VehiclePhotosPanel } from '@/components/vehicle-process/VehiclePhotosPanel'
+import { PhotoBinPanel } from '@/components/vehicle-process/PhotoBinPanel'
 import { VehicleHistoryPanel } from '@/components/vehicle-process/VehicleHistoryPanel'
 import { VehicleEditDialog } from '@/components/vehicle-process/VehicleEditDialog'
 import { TagPicker } from '@/components/vehicle-process/TagPicker'
@@ -68,6 +69,7 @@ const TABS = [
   { value: 'vehicle-photos', label: t('Vehicle Photos') },
   { value: 'rto', label: t('RTO & Agent') },
   { value: 'history', label: t('History') },
+  { value: 'bin', label: t('Bin') },
 ]
 
 /**
@@ -445,6 +447,11 @@ export default function VehicleProcessDetail() {
             {/* Tab 8 — Vehicle history (buy/sell timeline across processes for this registration) */}
             <TabPanel value="history">
               <VehicleHistoryPanel registrationNumber={vehicle.registrationNumber} currentProcessId={id} />
+            </TabPanel>
+
+            {/* Tab 9 — Bin: deleted documents / vehicle photos, restorable for 7 days */}
+            <TabPanel value="bin">
+              <PhotoBinPanel processId={id} documentNames={(data.photos ?? []).map((photo) => photo.category)} />
             </TabPanel>
             </div>
           </Tabs>

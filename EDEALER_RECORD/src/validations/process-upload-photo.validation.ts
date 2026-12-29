@@ -65,6 +65,30 @@ export const deleteProcessUploadPhotoSchema = getProcessUploadPhotoByIdSchema;
 /** Star (set primary) a vehicle photo: params `{ id }` + optional `?dealerId`, no body. */
 export const starProcessUploadPhotoSchema = getProcessUploadPhotoByIdSchema;
 
+/** GET /process-upload-photos/bin — one process's Bin. */
+export const listPhotoBinSchema = listProcessUploadPhotosSchema;
+
+/**
+ * POST /process-upload-photos/bin/:id/restore — optional new `category` (used when the old document
+ * name is already taken, 409/4119).
+ */
+export const restorePhotoFromBinSchema = z.object({
+  params: z.object({
+    id: z.string().uuid('Invalid process upload photo ID'),
+  }),
+  query: z.object({
+    dealerId: z.string().uuid('Invalid dealer ID').optional(),
+  }),
+  body: z
+    .object({
+      category: z.string().trim().min(1, 'Name is required').max(255).optional(),
+    })
+    .default({}),
+});
+
+/** DELETE /process-upload-photos/bin/:id — delete a binned photo for good. */
+export const deletePhotoFromBinSchema = getProcessUploadPhotoByIdSchema;
+
 export type CreateProcessUploadPhotoBody = z.infer<
   typeof createProcessUploadPhotoSchema
 >['body'];
@@ -74,6 +98,7 @@ export type BulkCreateProcessUploadPhotosBody = z.infer<
 export type UpdateProcessUploadPhotoBody = z.infer<
   typeof updateProcessUploadPhotoSchema
 >['body'];
+export type RestorePhotoFromBinBody = z.infer<typeof restorePhotoFromBinSchema>['body'];
 export type ProcessUploadPhotoIdParams = z.infer<
   typeof getProcessUploadPhotoByIdSchema
 >['params'];

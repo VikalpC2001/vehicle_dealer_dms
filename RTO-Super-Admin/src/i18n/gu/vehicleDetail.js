@@ -257,8 +257,6 @@ export default {
     'તમારી ચેકલિસ્ટમાંથી દસ્તાવેજની શ્રેણી પસંદ કરો, પછી ફોટો કે PDF અપલોડ કરો.',
   'Document category': 'દસ્તાવેજની શ્રેણી',
   'Upload a new file for “{name}”.': '“{name}” માટે નવી ફાઇલ અપલોડ કરો.',
-  'This permanently removes the document and its file. This cannot be undone.':
-    'આ દસ્તાવેજ અને તેની ફાઇલ કાયમ માટે દૂર થશે. આ પાછું લાવી શકાશે નહીં.',
   'Document added': 'દસ્તાવેજ ઉમેરાયો',
   'Could not add document': 'દસ્તાવેજ ઉમેરી શકાયો નહીં',
   'Document replaced': 'દસ્તાવેજ બદલાયો',
@@ -297,11 +295,8 @@ export default {
   'Name the photo and upload it (max {count} per vehicle).': 'ફોટાને નામ આપીને અપલોડ કરો (એક વાહન દીઠ વધુમાં વધુ {count}).',
   'Photo name': 'ફોટાનું નામ',
   'e.g. Front side, Back side, Left, Right, Engine': 'દા.ત. આગળની બાજુ, પાછળની બાજુ, ડાબી, જમણી, એન્જિન',
-  'This permanently removes the photo and its file. This cannot be undone.':
-    'આ ફોટો અને તેની ફાઇલ કાયમ માટે દૂર થશે. આ પાછું લાવી શકાશે નહીં.',
   'Photo added': 'ફોટો ઉમેરાયો',
   'Could not add photo': 'ફોટો ઉમેરી શકાયો નહીં',
-  'Photo removed': 'ફોટો દૂર કર્યો',
   'Could not remove photo': 'ફોટો દૂર કરી શકાયો નહીં',
 
   // Edit vehicle dialog
@@ -332,4 +327,35 @@ export default {
   'Net profit': 'ચોખ્ખો નફો',
   'Deal updated': 'ડીલ અપડેટ થઈ',
   'Could not update deal': 'ડીલ અપડેટ થઈ શકી નહીં',
+
+  // Bin tab (deleted documents and vehicle photos)
+  'Moved to the Bin': 'રિસાયકલ બિનમાં મૂક્યું',
+  'You can restore it from the Bin tab for {days} days.': 'તમે તેને {days} દિવસ સુધી રિસાયકલ બિન ટૅબમાંથી પાછું લાવી શકો છો.',
+  '“{name}” moves to the Bin. You can restore it from the Bin tab for {days} days, then it is deleted for good.':
+    '“{name}” રિસાયકલ બિનમાં જશે. તમે તેને {days} દિવસ સુધી રિસાયકલ બિન ટૅબમાંથી પાછું લાવી શકો છો, પછી તે કાયમ માટે કાઢી નખાશે.',
+  'Deleted documents and vehicle photos stay here for {days} days. Restore them, or they are deleted for good after that.':
+    'કાઢી નાખેલા દસ્તાવેજો અને વાહનના ફોટા અહીં {days} દિવસ રહે છે. તેમને પાછા લાવો, નહીં તો તે પછી કાયમ માટે કાઢી નખાશે.',
+  'When you delete a document or a vehicle photo, it waits here for {days} days.':
+    'તમે કોઈ દસ્તાવેજ કે વાહનનો ફોટો કાઢી નાખો, ત્યારે તે અહીં {days} દિવસ રહે છે.',
+  'Could not load the Bin.': 'રિસાયકલ બિન લોડ થઈ શક્યું નહીં.',
+  'Deleted photos': 'કાઢી નાખેલા ફોટા',
+  'Deleted {date}': '{date} એ કાઢી નાખ્યું',
+  'Deleted for good today': 'આજે કાયમ માટે કાઢી નખાશે',
+  'Delete {name} for good': '{name} કાયમ માટે કાઢી નાખો',
+  'Delete forever?': 'કાયમ માટે કાઢી નાખવું છે?',
+  '“{name}” and its file will be deleted for good. This cannot be undone.':
+    '“{name}” અને તેની ફાઇલ કાયમ માટે કાઢી નખાશે. આ પાછું ફેરવી શકાશે નહીં.',
+  'Deleted for good': 'કાયમ માટે કાઢી નાખ્યું',
+  Restored: 'પાછું લાવ્યા',
+  '“{name}” is back in Documents.': '“{name}” ફરી દસ્તાવેજોમાં આવી ગયું છે.',
+  '“{name}” is back in Vehicle Photos.': '“{name}” ફરી વાહનના ફોટામાં આવી ગયું છે.',
+  'Vehicle Photos is full': 'વાહનના ફોટા પૂરા થઈ ગયા છે',
+  'A vehicle can have at most {count} photos. Delete one first, then restore this one.':
+    'એક વાહનના વધુમાં વધુ {count} ફોટા હોઈ શકે. પહેલા એક કાઢી નાખો, પછી આ પાછો લાવો.',
+  'This name is already used': 'આ નામ પહેલેથી વપરાયેલું છે',
+  'A document named “{name}” already exists on this vehicle. Give this one a new name to restore it.':
+    'આ વાહન પર “{name}” નામનો દસ્તાવેજ પહેલેથી છે. તેને પાછો લાવવા માટે નવું નામ આપો.',
+  'New name': 'નવું નામ',
+  'Enter a name': 'નામ લખો',
+  'This name is already used. Choose another.': 'આ નામ પહેલેથી વપરાયેલું છે. બીજું નામ પસંદ કરો.',
 }

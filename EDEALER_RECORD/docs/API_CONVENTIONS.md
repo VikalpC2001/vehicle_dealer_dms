@@ -82,6 +82,7 @@ List endpoints accept `?page=&limit=` (query). `parsePagination` clamps to **pag
 | `4047` | 404 | Vehicle not found — or, for `GET /vehicles/history`, not handled by this dealer (the 404-not-an-existence-oracle guard) | vehicle service |
 | `4060` | 404 | Process expense not found | process-expense service |
 | `4061` | 404 | Agent invitation not found | agent-invitation service |
+| `4120` | 404 | Photo is no longer in the process's Bin (restored, deleted for good, or purged after 7 days) | process-photo-bin service |
 | `4054` | 403 | No active dealer↔agent relationship for this khata (posting blocked) | khata service |
 | `4059` | 403 | Khata ledger requires a dealer or agent account | khata controller |
 | `4090` | 409 | Duplicate / unique conflict (Prisma P2002) | error.middleware |
@@ -97,11 +98,12 @@ List endpoints accept `?page=&limit=` (query). `parsePagination` clamps to **pag
 | `4111` | 409 | Agent invitation expired | agent-invitation service |
 | `4112` | 409 | Email/mobile already an existing agent — grant instead | agent-invitation service |
 | `4113` | 409 | An OPEN (status-less) vehicle process already exists for this vehicle under this dealer — at most one open process per vehicle per dealer (set/clear its status first) | vehicle-process service (create / start / reopen) |
-| `4114` | 409 | A vehicle can have at most 5 photos (`kind='VEHICLE'` cap on `POST /process-upload-photos`) | process-upload-photo service |
+| `4114` | 409 | A vehicle can have at most 5 photos (`kind='VEHICLE'` cap on `POST /process-upload-photos` and on restoring a vehicle photo from the Bin) | process-upload-photo service, process-photo-bin service |
 | `4115` | 409 | Only vehicle photos can be starred (`PATCH /process-upload-photos/:id/star` on a `DOCUMENT` row); also: the process is not marked Sold yet, so its sold/sale date cannot be set (`PATCH /vehicle-processes/:id/sold-date`, `saleDate` on `PUT /process-payments/deal`) | process-upload-photo service, vehicle-process service, process-payment service |
 | `4116` | 409 | Revoking the buyer is refused while money received from that buyer or their finance bank is recorded — void those payments first (`POST /persons/revoke-buyer`) | person service |
 | `4117` | 409 | A process with an active buyer cannot be set back to OPEN — revoke the buyer instead (`PATCH /vehicle-processes/:id/status` with `null`) | vehicle-process service |
 | `4118` | 409 | The process has no active buyer to revoke (`POST /persons/revoke-buyer`) | person service |
+| `4119` | 409 | Restoring a document from the Bin under a name another document on the process already uses — send a new `category` (`POST /process-upload-photos/bin/:id/restore`) | process-photo-bin service |
 | `4021` | 403 | Account pending approval / registration declined — self-registered dealer/agent whose firm is not `APPROVED` (blocked on all non-`/auth` routes) | auth middleware |
 | `4065` | 404 | Registration (dealer/agent) not found | registration service |
 | `4066` | 404 | Dealer task template not found | dealer-task-template service |

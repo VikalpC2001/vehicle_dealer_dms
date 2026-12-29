@@ -69,8 +69,13 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
     mutationFn: (id) => processUploadPhotoService.remove(id, dealerId),
     onSuccess: () => {
       invalidate()
+      queryClient.invalidateQueries({ queryKey: ['vehicle-process', processId, 'photo-bin'] })
       setDeleteTarget(null)
-      toast({ title: t('Photo removed'), variant: 'success' })
+      toast({
+        title: t('Moved to the Bin'),
+        description: t('You can restore it from the Bin tab for {days} days.', { days: 7 }),
+        variant: 'success',
+      })
     },
     onError: (err) =>
       toast({ title: t('Could not remove photo'), description: getErrorMessage(err) || err.message, variant: 'destructive' }),
@@ -215,7 +220,10 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
             open={Boolean(deleteTarget)}
             onOpenChange={(next) => !next && setDeleteTarget(null)}
             title={t('Delete vehicle photo')}
-            description={t('This permanently removes the photo and its file. This cannot be undone.')}
+            description={t('“{name}” moves to the Bin. You can restore it from the Bin tab for {days} days, then it is deleted for good.', {
+              name: deleteTarget?.category ?? '',
+              days: 7,
+            })}
             confirmLabel={t('Delete')}
             variant="destructive"
             onConfirm={() => deleteMutation.mutate(deleteTarget.processUploadPhotoId)}

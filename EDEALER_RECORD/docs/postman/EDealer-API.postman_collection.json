@@ -2602,7 +2602,43 @@
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/api/v1/process-upload-photos/{{processUploadPhotoId}}",
-            "description": "Delete one row and best-effort remove the underlying file (unless another row references the same image key). If the deleted row was the starred vehicle photo, the oldest remaining vehicle photo is auto-promoted to starred."
+            "description": "Moves the photo to the process's Bin (its file is kept). It can be restored for 7 days (POST /process-upload-photos/bin/:id/restore), then it is deleted for good with its file. If it was the starred vehicle photo, the oldest remaining vehicle photo is auto-promoted to starred."
+          }
+        },
+        {
+          "name": "List photo Bin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/process-upload-photos/bin?processId={{processId}}",
+            "description": "The process's deleted documents and vehicle photos (kept 7 days), newest deletion first. Each item: processUploadPhotoId, processId, category, imageName, photoUrl, kind, deletedAt, purgeAt, daysLeft. Expired items are purged first. Agents add ?dealerId=."
+          }
+        },
+        {
+          "name": "Restore photo from Bin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/process-upload-photos/bin/{{processUploadPhotoId}}/restore",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"RC Book (2)\"\n}"
+            },
+            "description": "Puts the photo back (same id, original position). Body {} keeps the old name; category = new name. 409/4119 a document with that name already exists (send a new category); 409/4114 the vehicle already has 5 photos; 404/4120 no longer in the Bin."
+          }
+        },
+        {
+          "name": "Delete photo from Bin for good",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/process-upload-photos/bin/{{processUploadPhotoId}}",
+            "description": "Deletes a binned photo for good, and its file when no other live or binned photo uses it. 404/4120 no longer in the Bin."
           }
         }
       ]

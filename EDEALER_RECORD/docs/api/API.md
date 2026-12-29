@@ -3025,9 +3025,66 @@ Marks a **`VEHICLE`-kind** photo as the process's **starred** (primary/profile) 
 
 ### DELETE /api/v1/process-upload-photos/:id
 
-Deletes the row **and** best-effort removes the underlying file (unless another row still references the same image key). Optional **`dealerId`** query for **`ADMIN`**. If the deleted row was the **starred** vehicle photo, the **oldest remaining** vehicle photo on the process is **auto-promoted** to starred (so a process with any vehicle photos always keeps exactly one primary).
+**Moves the photo to the process's Bin** (document or vehicle photo). It leaves the Documents / Vehicle Photos lists, but its **file is kept**, and it can be restored for **7 days** (see **Photo Bin** below); after that it is deleted for good together with its file. Optional **`dealerId`** query (agents managing a dealer; **`ADMIN`**). If it was the **starred** vehicle photo, the **oldest remaining** vehicle photo on the process is **auto-promoted** to starred (so a process with any vehicle photos always keeps exactly one primary).
+
+**Response (200):** `{ "message": "Process upload photo moved to the Bin", "data": {} }`.
 
 **Error codes:** `4056`, `4034`, `4032`–`4033`, `4226`.
+
+---
+
+### Photo Bin (deleted documents and vehicle photos)
+
+Each process has its own Bin, shown as the **Bin** tab on the vehicle details page. A photo stays there for **7 days** after `DELETE /process-upload-photos/:id`, then it is **purged with its file** — lazily on every `GET …/bin` and by the API's daily sweep. Same managed-dealer scope as the other `/process-upload-photos` endpoints (optional **`dealerId`** query for agents and **`ADMIN`**). A binned photo still owns its file: replacing or deleting another photo that shares the same file key never removes it.
+
+Stored in **`process_upload_photo_bin`** (Prisma `ProcessUploadPhotoBin`): the same `processUploadPhotoId`, `processId`, `category`, `imageName`, `kind`, `personId`, plus `originalCreatedAt` and `deletedAt`.
+
+#### GET /api/v1/process-upload-photos/bin?processId=
+
+**Query:** `processId` (required, UUID), optional `dealerId`.
+
+**Response (200):** `data` = array, newest deletion first:
+
+```json
+[
+  {
+    "processUploadPhotoId": "…",
+    "processId": "…",
+    "category": "RC Book",
+    "imageName": "GJ01AB1234_<processId>/<uuid>.webp",
+    "photoUrl": "https://…/uploads/GJ01AB1234_<processId>/<uuid>.webp",
+    "kind": "DOCUMENT",
+    "deletedAt": "2026-12-30T10:00:00.000Z",
+    "purgeAt": "2027-01-06T10:00:00.000Z",
+    "daysLeft": 7
+  }
+]
+```
+
+`daysLeft` = whole days until it is deleted for good (`purgeAt` = `deletedAt` + 7 days).
+
+**Error codes:** `4050` — process not found (or in the process Bin); `4034`; `4032`–`4033`, `4226`.
+
+#### POST /api/v1/process-upload-photos/bin/:id/restore
+
+**Path:** `id` = `processUploadPhotoId`. **Body (optional):** `{ "category": "RC Book (2)" }` — a new name to restore it under (trimmed, 1–255 characters). Send `{}` to keep the old name.
+
+Puts the photo back into Documents / Vehicle Photos with the **same id** and its **original `createdAt`** (so it returns to its old place). A restored vehicle photo is not starred; if the process has no starred vehicle photo it becomes the starred one.
+
+- **Name already used (409 `4119`).** A **document** is refused when a document with the same name (case- and space-insensitive) is already shown on the process (document photos, except a cancelled buyer's ID photos, plus legacy images). Ask the user for a new name and call again with `category`.
+- **Vehicle photos full (409 `4114`).** A **vehicle photo** is refused while the process already has 5.
+
+**Response (200):** `data` = the restored `process_upload_photo` row.
+
+**Error codes:** `4119` — document name already used; `4114` — 5 vehicle photos already; `4120` (**404**) — no longer in the Bin (restored, deleted or purged); `4050`; `4034`; `4220` — invalid `category`; `4032`–`4033`, `4226`.
+
+#### DELETE /api/v1/process-upload-photos/bin/:id
+
+Deletes a binned photo **for good**, and its file when no other live or binned photo uses the same file key.
+
+**Response (200):** `{ "message": "Photo deleted for good", "data": {} }`.
+
+**Error codes:** `4120` (**404**) — no longer in the Bin; `4050`; `4034`; `4032`–`4033`, `4226`.
 
 ---
 

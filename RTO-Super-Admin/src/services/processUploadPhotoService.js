@@ -45,13 +45,57 @@ export const processUploadPhotoService = {
   },
 
   /**
-   * DELETE /process-upload-photos/:id — remove the row and best-effort delete the underlying file.
+   * DELETE /process-upload-photos/:id — moves the photo to the process's Bin (its file is kept). It can
+   * be restored for 7 days, then it is deleted for good.
    *
    * @param {string} id - processUploadPhotoId
    * @param {string} [dealerId]
    */
   async remove(id, dealerId) {
     const { data } = await api.delete(`/process-upload-photos/${id}`, dealerId ? { params: { dealerId } } : undefined)
+    return unwrap(data)
+  },
+
+  /**
+   * GET /process-upload-photos/bin?processId= — the process's deleted documents and vehicle photos,
+   * newest deletion first. Each item has `processUploadPhotoId`, `category`, `kind`, `photoUrl`,
+   * `imageName`, `deletedAt`, `purgeAt` and `daysLeft`.
+   *
+   * @param {string} processId
+   * @param {string} [dealerId]
+   * @returns {Promise<Array<object>>}
+   */
+  async listBin(processId, dealerId) {
+    const params = { processId }
+    if (dealerId) params.dealerId = dealerId
+    const { data } = await api.get('/process-upload-photos/bin', { params })
+    const items = unwrap(data)
+    return Array.isArray(items) ? items : []
+  },
+
+  /**
+   * POST /process-upload-photos/bin/:id/restore — puts a deleted photo back. Errors: 409/4119 a
+   * document with the same name already exists (call again with a new `category`), 409/4114 the
+   * vehicle already has 5 photos, 404/4120 no longer in the Bin.
+   *
+   * @param {string} id - processUploadPhotoId
+   * @param {{ category?: string }} [body]
+   * @param {string} [dealerId]
+   */
+  async restoreFromBin(id, { category } = {}, dealerId) {
+    const body = category ? { category } : {}
+    const { data } = await api.post(`/process-upload-photos/bin/${id}/restore`, body, dealerId ? { params: { dealerId } } : undefined)
+    return unwrap(data)
+  },
+
+  /**
+   * DELETE /process-upload-photos/bin/:id — deletes a photo from the Bin (and its file) for good.
+   *
+   * @param {string} id - processUploadPhotoId
+   * @param {string} [dealerId]
+   */
+  async deleteFromBin(id, dealerId) {
+    const { data } = await api.delete(`/process-upload-photos/bin/${id}`, dealerId ? { params: { dealerId } } : undefined)
     return unwrap(data)
   },
 

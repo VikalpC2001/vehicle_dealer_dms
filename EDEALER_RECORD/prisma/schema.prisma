@@ -765,20 +765,21 @@ model VehicleProcess {
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  vehicle             Vehicle?             @relation(fields: [vehicleId], references: [vehicleId])
-  dealer              Dealer?              @relation(fields: [dealerId], references: [dealerId])
-  agentStatus         AgentStatus?         @relation(fields: [agentStatusId], references: [statusId], onDelete: SetNull)
-  persons             Person[]
-  processReferences   ProcessReference[]
-  processUploadImages ProcessUploadImage[]
-  processUploadPhotos ProcessUploadPhoto[]
-  processTasks        ProcessTask[]
-  processAssignments  ProcessAssignment[]
-  processExpenses     ProcessExpense[]
-  processComments     ProcessComment[]
-  processTags         ProcessTag[]
-  processPayments     ProcessPayment[]
-  financeBank         DealerBank?          @relation(fields: [financeBankId], references: [bankId], onDelete: Restrict)
+  vehicle               Vehicle?                @relation(fields: [vehicleId], references: [vehicleId])
+  dealer                Dealer?                 @relation(fields: [dealerId], references: [dealerId])
+  agentStatus           AgentStatus?            @relation(fields: [agentStatusId], references: [statusId], onDelete: SetNull)
+  persons               Person[]
+  processReferences     ProcessReference[]
+  processUploadImages   ProcessUploadImage[]
+  processUploadPhotos   ProcessUploadPhoto[]
+  processUploadPhotoBin ProcessUploadPhotoBin[]
+  processTasks          ProcessTask[]
+  processAssignments    ProcessAssignment[]
+  processExpenses       ProcessExpense[]
+  processComments       ProcessComment[]
+  processTags           ProcessTag[]
+  processPayments       ProcessPayment[]
+  financeBank           DealerBank?             @relation(fields: [financeBankId], references: [bankId], onDelete: Restrict)
 
   @@index([vehicleId])
   @@index([financeBankId])
@@ -948,6 +949,31 @@ model ProcessUploadPhoto {
   @@map("process_upload_photo")
 }
 
+/// A deleted process photo — a document scan or a vehicle photo — kept in the process's Bin for 7 days
+/// so it can be restored, then purged together with its file. Deleting moves the row here (same id, its
+/// file stays where it is); restoring moves it back into `process_upload_photo` with the same id and its
+/// original `createdAt`, so it returns to its old place in the list.
+model ProcessUploadPhotoBin {
+  processUploadPhotoId String           @id @map("process_upload_photo_id") @db.Uuid
+  processId            String           @map("process_id") @db.Uuid
+  category             String           @map("category") @db.VarChar(255)
+  imageName            String           @map("image_name") @db.VarChar(255)
+  kind                 ProcessPhotoKind @map("kind")
+  // Buyer ID photos keep their owner so a restore links them back; nulled if the person is removed.
+  personId             String?          @map("person_id") @db.Uuid
+  originalCreatedAt    DateTime         @map("original_created_at") @db.Timestamp(6)
+  deletedAt            DateTime         @default(now()) @map("deleted_at") @db.Timestamp(6)
+
+  process VehicleProcess @relation(fields: [processId], references: [processId], onDelete: Cascade)
+  person  Person?        @relation(fields: [personId], references: [personId], onDelete: SetNull)
+
+  @@index([processId, deletedAt])
+  @@index([deletedAt])
+  @@index([imageName])
+  @@index([personId])
+  @@map("process_upload_photo_bin")
+}
+
 /// Task row for a vehicle process; optional assignee (`User`).
 model ProcessTask {
   processTaskId String    @id @default(dbgenerated("gen_random_uuid()")) @map("process_task_id") @db.Uuid
@@ -1032,8 +1058,9 @@ model Person {
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  process      VehicleProcess       @relation(fields: [processId], references: [processId], onDelete: Cascade)
-  uploadPhotos ProcessUploadPhoto[]
+  process            VehicleProcess          @relation(fields: [processId], references: [processId], onDelete: Cascade)
+  uploadPhotos       ProcessUploadPhoto[]
+  binnedUploadPhotos ProcessUploadPhotoBin[]
 
   @@index([processId])
   @@map("persons")

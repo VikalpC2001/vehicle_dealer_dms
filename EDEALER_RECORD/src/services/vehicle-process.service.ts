@@ -19,6 +19,7 @@ import * as vehicleRepository from '../repositories/vehicle.repository';
 import * as dealerRepository from '../repositories/dealer.repository';
 import * as agentStatusRepository from '../repositories/agent-status.repository';
 import * as processUploadPhotoRepository from '../repositories/process-upload-photo.repository';
+import * as processUploadPhotoBinRepository from '../repositories/process-upload-photo-bin.repository';
 import * as processUploadImageRepository from '../repositories/process-upload-image.repository';
 import { uploadService } from './upload.service';
 import type { CreateVehicleInput } from './vehicle.service';
@@ -856,15 +857,17 @@ const basenameOfUploadValue = (value: string): string => {
 
 /**
  * Builds the set of upload keys still referenced by ANY DB row, so the orphan-root-upload sweep never
- * deletes a live file. Reads the only four upload-key columns — `ProcessUploadPhoto.imageName`,
+ * deletes a live file. Reads the only five upload-key columns — `ProcessUploadPhoto.imageName`,
+ * `ProcessUploadPhotoBin.imageName` (a photo in a process's Bin still owns its file),
  * `VehicleProcess.receiptImageName`, and the legacy `ProcessUploadImage.imageName` + `imageLink` — with
  * NO `deletedAt` filter (soft-deleted processes still own their files). For every non-null value it adds
  * BOTH the raw value AND its {@link basenameOfUploadValue basename}, so a flat root key matches whether
  * it is stored raw, folder-scoped, or embedded in a full URL.
  */
 async function buildReferencedUploadKeySet(): Promise<Set<string>> {
-  const [photoImageNames, receiptImageNames, uploadImageRows] = await Promise.all([
+  const [photoImageNames, binImageNames, receiptImageNames, uploadImageRows] = await Promise.all([
     processUploadPhotoRepository.findAllImageNames(),
+    processUploadPhotoBinRepository.findAllBinImageNames(),
     vehicleProcessRepository.findAllReceiptImageNames(),
     processUploadImageRepository.findAllUploadImageKeys(),
   ]);
@@ -877,6 +880,7 @@ async function buildReferencedUploadKeySet(): Promise<Set<string>> {
     referenced.add(basenameOfUploadValue(value));
   };
   photoImageNames.forEach(add);
+  binImageNames.forEach(add);
   receiptImageNames.forEach(add);
   uploadImageRows.forEach((row) => {
     add(row.imageName);

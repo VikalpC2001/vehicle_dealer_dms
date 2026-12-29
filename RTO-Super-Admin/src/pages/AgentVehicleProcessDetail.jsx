@@ -25,6 +25,7 @@ import { TasksPanel } from '@/components/vehicle-process/TasksPanel'
 import { RtoReceiptPanel } from '@/components/vehicle-process/RtoReceiptPanel'
 import { DocumentsPanel } from '@/components/vehicle-process/DocumentsPanel'
 import { VehiclePhotosPanel } from '@/components/vehicle-process/VehiclePhotosPanel'
+import { PhotoBinPanel } from '@/components/vehicle-process/PhotoBinPanel'
 import { CommentsWidget } from '@/components/vehicle-process/CommentsWidget'
 import { VehicleEditDialog } from '@/components/vehicle-process/VehicleEditDialog'
 import { TagPicker } from '@/components/vehicle-process/TagPicker'
@@ -46,6 +47,7 @@ const TABS = [
   { value: 'documents', label: t('Documents') },
   { value: 'vehicle-photos', label: t('Vehicle Photos') },
   { value: 'rto', label: t('RTO & RC Book') },
+  { value: 'bin', label: t('Bin') },
 ]
 
 /**
@@ -313,6 +315,11 @@ export default function AgentVehicleProcessDetail() {
               canEdit
               invalidateKeys={[['vehicle-process', id, 'details']]}
             />
+          </AnimatedTabPanel>
+
+          {/* Tab 8 — Bin: deleted documents / vehicle photos, restorable for 7 days */}
+          <AnimatedTabPanel value="bin">
+            <PhotoBinPanel processId={id} dealerId={dealerId} documentNames={photos.map((photo) => photo.category)} />
           </AnimatedTabPanel>
         </Tabs>
       )}

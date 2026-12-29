@@ -50,6 +50,7 @@ Dealer-scoped models carry a `dealerId` and **must be filtered by it** in querie
 - **`ProcessReference`** (`process_references`) — `processReferenceId` PK · `processId?` FK→VehicleProcess · `referenceId?` FK→DealerReference · `dealerId?` FK→Dealer · `referenceType?` (BUY/SELL).
 - **`ProcessUploadImage`** (`process_upload_image`) — `processUploadImageId` PK · `imageName` · `imageLink` (Text) · `processId` FK→VehicleProcess (cascade) · `dwucId` FK→DealerWiseUploadCategory (cascade) · `@@index([processId])` `@@index([dwucId])`.
 - **`ProcessUploadPhoto`** (`process_upload_photo`) — `processUploadPhotoId` PK · `processId` FK→VehicleProcess (cascade) · `category` · `imageName` · `@@index([processId])`.
+- **`ProcessUploadPhotoBin`** (`process_upload_photo_bin`) — a deleted process photo (document or vehicle photo) kept for 7 days so it can be restored, then purged with its file. `processUploadPhotoId` PK (the original photo id) · `processId` FK→VehicleProcess (cascade) · `category` · `imageName` · `kind` · `personId?` FK→Person (set null) · `originalCreatedAt` · `deletedAt`. Deleting a photo moves its row here in one transaction; restoring moves it back with the same id. A binned row still counts as a reference to its file.
 - **`ProcessTask`** (`process_task`) — `processTaskId` PK · `processId` FK→VehicleProcess (cascade) · `taskName` · `taskDate` · `assignUserId?` FK→User (setNull) · `@@index([processId])` `@@index([assignUserId])`.
 
 ## RBAC

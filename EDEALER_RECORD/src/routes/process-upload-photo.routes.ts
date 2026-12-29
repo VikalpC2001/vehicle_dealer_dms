@@ -10,6 +10,9 @@ import {
   updateProcessUploadPhotoHandler,
   setStarredVehiclePhotoHandler,
   deleteProcessUploadPhotoHandler,
+  listPhotoBinHandler,
+  restorePhotoFromBinHandler,
+  deletePhotoFromBinHandler,
 } from '../controllers/process-upload-photo.controller';
 import {
   createProcessUploadPhotoSchema,
@@ -19,6 +22,9 @@ import {
   updateProcessUploadPhotoSchema,
   starProcessUploadPhotoSchema,
   deleteProcessUploadPhotoSchema,
+  listPhotoBinSchema,
+  restorePhotoFromBinSchema,
+  deletePhotoFromBinSchema,
 } from '../validations/process-upload-photo.validation';
 
 const router = Router();
@@ -26,6 +32,22 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/', validate(listProcessUploadPhotosSchema), asyncHandler(listProcessUploadPhotosHandler));
+
+// Photo Bin (deleted documents / vehicle photos, restorable for 7 days). Registered BEFORE `/:id` so
+// `GET /bin` is not read as a photo id.
+router.get('/bin', validate(listPhotoBinSchema), asyncHandler(listPhotoBinHandler));
+
+router.post(
+  '/bin/:id/restore',
+  validate(restorePhotoFromBinSchema),
+  asyncHandler(restorePhotoFromBinHandler),
+);
+
+router.delete(
+  '/bin/:id',
+  validate(deletePhotoFromBinSchema),
+  asyncHandler(deletePhotoFromBinHandler),
+);
 
 router.post(
   '/bulk',

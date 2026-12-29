@@ -3,6 +3,7 @@ import { logger } from './utils/logger';
 import { prisma } from './config/prisma';
 import app from './app';
 import { purgeExpiredBinProcesses, purgeOrphanRootUploads } from './services/vehicle-process.service';
+import { purgeExpiredPhotoBin } from './services/process-photo-bin.service';
 
 /** One day in milliseconds — the interval between recycle-bin purge sweeps. */
 const BIN_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -22,6 +23,14 @@ const runBinPurgeSweep = (): void => {
       }
     })
     .catch((err) => logger.error('Recycle-bin purge sweep failed', err));
+  // Same daily cadence for the per-process photo Bins (deleted documents / vehicle photos).
+  void purgeExpiredPhotoBin()
+    .then((count) => {
+      if (count > 0) {
+        logger.info(`Photo-bin sweep purged ${count} expired photo(s)`);
+      }
+    })
+    .catch((err) => logger.error('Photo-bin purge sweep failed', err));
 };
 
 /**

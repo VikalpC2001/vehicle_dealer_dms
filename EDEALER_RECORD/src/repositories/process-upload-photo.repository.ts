@@ -132,15 +132,50 @@ export async function ensureStarredVehiclePhoto(processId: string): Promise<void
 }
 
 /**
- * Counts rows that reference the same stored image key (any process). Used to guard a best-effort
- * file delete: only remove the underlying bytes when no other row still points at them.
+ * Counts rows that reference the same stored image key (any process) — live photos AND photos in a
+ * Bin (a binned photo still owns its file until it is purged). Used to guard a best-effort file
+ * delete: only remove the underlying bytes when no row at all still points at them.
  *
  * @param imageName - Stored (folder-scoped) object key.
  */
 export async function countByImageName(imageName: string): Promise<number> {
-  return prisma.processUploadPhoto.count({
-    where: { imageName },
-  });
+  const [live, binned] = await Promise.all([
+    prisma.processUploadPhoto.count({ where: { imageName } }),
+    prisma.processUploadPhotoBin.count({ where: { imageName } }),
+  ]);
+  return live + binned;
+}
+
+/**
+ * The document names shown in a process's Documents tab: `DOCUMENT`-kind photos (except a cancelled
+ * buyer's ID photos, which show under that buyer) plus legacy upload images' category names. Used to
+ * refuse restoring a binned document under a name that is already taken.
+ *
+ * @param processId - Vehicle process UUID.
+ */
+export async function findVisibleDocumentNames(processId: string): Promise<string[]> {
+  const [photos, images] = await Promise.all([
+    prisma.processUploadPhoto.findMany({
+      where: {
+        processId,
+        kind: 'DOCUMENT',
+        OR: [{ personId: null }, { person: { status: { not: 'CANCELLED' } } }],
+      },
+      select: { category: true },
+    }),
+    prisma.processUploadImage.findMany({
+      where: { processId },
+      select: {
+        dealerWiseUploadCategory: {
+          select: { uploadCategory: { select: { categoryName: true } } },
+        },
+      },
+    }),
+  ]);
+  return [
+    ...photos.map((photo) => photo.category),
+    ...images.map((image) => image.dealerWiseUploadCategory.uploadCategory.categoryName),
+  ];
 }
 
 /**
@@ -207,19 +242,6 @@ export async function updateProcessUploadPhoto(
       category: data.category,
       imageName: data.imageName,
     },
-  });
-}
-
-/**
- * Deletes a row by id.
- *
- * @param processUploadPhotoId - Primary key.
- */
-export async function deleteProcessUploadPhoto(
-  processUploadPhotoId: string,
-): Promise<ProcessUploadPhoto> {
-  return prisma.processUploadPhoto.delete({
-    where: { processUploadPhotoId },
   });
 }
 
