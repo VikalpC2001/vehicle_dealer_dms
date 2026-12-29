@@ -4,6 +4,7 @@ import { AppError } from '../utils/app-error';
 import { StatusCodes } from 'http-status-codes';
 import type { User } from '@prisma/client';
 import * as userRepository from '../repositories/user.repository';
+import { isSessionVersionCurrent, recordSessionVersion } from './session-version.service';
 
 /**
  * Hashes a plain-text password using bcrypt.
@@ -65,12 +66,27 @@ export async function registerUser(input: RegisterUserInput): Promise<User> {
 }
 
 /**
- * Sets a new password for an authenticated user (e.g. after password-reset JWT).
+ * Sets a new password with a password-reset JWT, and signs the user out everywhere (the session
+ * version goes up in the same update, so every older access/refresh token stops working).
+ *
+ * The reset token carries the session version it was issued at, so it works once: after the
+ * reset (or any other password change) the version has moved on and the same token is refused
+ * with `401`/`4016`.
  *
  * @param userId - User id from JWT `sub`.
  * @param newPassword - Plain password (min length enforced by route validation).
+ * @param tokenVersion - The reset token's `tv` claim (missing in tokens issued before this check).
  */
-export async function resetPasswordForUser(userId: string, newPassword: string): Promise<void> {
+export async function resetPasswordForUser(
+  userId: string,
+  newPassword: string,
+  tokenVersion: number | undefined,
+): Promise<void> {
+  const user = await userRepository.findUserById(userId);
+  if (!user || !isSessionVersionCurrent(tokenVersion, user.tokenVersion)) {
+    throw new AppError('Invalid or expired password reset session', StatusCodes.UNAUTHORIZED, 4016);
+  }
   const hashed = await hashPassword(newPassword);
-  await userRepository.updateUserPassword(userId, hashed);
+  const updated = await userRepository.updateUserPasswordAndEndSessions(userId, hashed);
+  recordSessionVersion(userId, updated.tokenVersion);
 }

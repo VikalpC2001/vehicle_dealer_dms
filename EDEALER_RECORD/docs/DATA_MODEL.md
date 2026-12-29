@@ -22,7 +22,7 @@ Dealer-scoped models carry a `dealerId` and **must be filtered by it** in querie
 
 ## Users & Auth
 
-- **`User`** (`users`) — `userId` PK · `userName` · `password` · `emailId` unique · `mobileNo` · `gender?` · `emailVerified` · uses `creationDate`/`modificationDate`. Relations: `passkeys`, `userRoles`, `emailOtps`, `dealerWiseUsers`, `assignedProcessTasks` (`ProcessTask` via `ProcessTaskAssignee`).
+- **`User`** (`users`) — `userId` PK · `userName` · `password` · `emailId` unique · `mobileNo` · `gender?` · `emailVerified` · `isSuperAdmin` · `tokenVersion` (session version, the JWT `tv` claim; a password change/reset increments it → every older token is rejected, i.e. sign out everywhere) · uses `creationDate`/`modificationDate`. Relations: `passkeys`, `userRoles`, `emailOtps`, `dealerWiseUsers`, `assignedProcessTasks` (`ProcessTask` via `ProcessTaskAssignee`).
 - **`EmailOtp`** (`email_otps`) — `emailOtpId` PK · `email` · `userId` FK→User (cascade) · `purpose` (OtpPurpose) · `otpHash` · `expiresAt` · `@@index([email, purpose])`.
 - **`Passkey`** (`passkeys`) — `id` PK · `userId` FK→User (cascade) · `credentialId` unique · `credentialPublicKey` Bytes · `counter` · `transports?` · `deviceType?` · `backedUp`.
 

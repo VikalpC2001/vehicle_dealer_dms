@@ -40,6 +40,11 @@ export interface JwtPayload {
    * access; `PENDING`/`REJECTED` self-registrations are blocked from non-auth routes until approved.
    */
   readonly approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  /**
+   * Session version (`User.tokenVersion` when the token was issued). A password change or reset
+   * bumps the user's version, so older tokens are rejected. Absent on older tokens = version 0.
+   */
+  readonly tv?: number;
   /** `ACCESS` for normal API use; `PASSWORD_RESET` only for POST /auth/reset-password; `REFRESH` only for POST /auth/refresh. */
   readonly purpose?: 'ACCESS' | 'PASSWORD_RESET' | 'REFRESH';
   readonly iat?: number;

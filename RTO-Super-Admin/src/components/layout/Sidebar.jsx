@@ -1,4 +1,4 @@
-import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   LayoutDashboard, Users, FileText, CreditCard, Bell, Activity, Settings, LogOut, Shield, ShieldCheck, Store, MapPin, Car, UserCog, BookOpen, LayoutGrid, ClipboardList, History, Inbox, FileStack, CheckCheck, Trash2, FileDown, Wallet, Landmark,
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { NAV_ITEMS, NAV_ITEMS_DEALER, NAV_ITEMS_AGENT, APP_NAME } from '@/lib/constants'
 import { useAuth } from '@/context/AuthContext'
+import { useLogoutConfirm } from '@/hooks/useLogoutConfirm'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { getInitials } from '@/lib/utils'
 import { cn } from '@/lib/utils'
@@ -18,9 +19,9 @@ const iconMap = {
 }
 
 export function Sidebar({ collapsed, onClose }) {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
+  const { askToLogout, logoutDialog } = useLogoutConfirm()
   const { can } = useCapabilities()
-  const navigate = useNavigate()
   const { pathname } = useLocation()
 
   const role = user?.role
@@ -29,11 +30,6 @@ export function Sidebar({ collapsed, onClose }) {
   // permissive while capabilities load, so the nav never flickers or locks out.
   const navItems = role === 'dealer' ? baseNavItems.filter((item) => can(item.capability)) : baseNavItems
   const panelLabel = role === 'agent' ? t('Agent Panel') : role === 'dealer' ? t('Dealer Panel') : t('Super Admin Panel')
-
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login')
-  }
 
   return (
     <motion.aside
@@ -98,10 +94,11 @@ export function Sidebar({ collapsed, onClose }) {
             <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
           </div>
         </div>
-        <Button variant="ghost" className="mt-2 w-full justify-start text-muted-foreground hover:text-destructive" onClick={handleLogout}>
+        <Button variant="ghost" className="mt-2 w-full justify-start text-muted-foreground hover:text-destructive" onClick={askToLogout}>
           <LogOut className="mr-2 h-4 w-4" />
           {t('Logout')}
         </Button>
+        {logoutDialog}
       </div>
     </motion.aside>
   )

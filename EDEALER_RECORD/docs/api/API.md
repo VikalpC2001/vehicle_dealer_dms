@@ -234,7 +234,7 @@ Exchange a valid **refresh token** for a fresh access token and a **rotated** re
 
 **Response (200):** `data` = `{ "token": "<new access token>", "refreshToken": "<rotated refresh token>" }`. The client should replace both stored tokens.
 
-**Error codes:** `4017` — invalid or expired refresh token (bad signature, expired, wrong `purpose`, or unknown user). Note an **access** token is rejected here (wrong `purpose`), and a **refresh** token is rejected by `authenticate` on normal API routes (**`4015`**). `4022` (**403**) — the refresh token is valid but the user's dealer/agent firm is **paused**; no new tokens are issued, so the client must sign the user out instead of retrying.
+**Error codes:** `4017` — invalid or expired refresh token (bad signature, expired, wrong `purpose`, unknown user, or the password was changed/reset since the token was issued — see **Sign out everywhere** under [Using the JWT](#using-the-jwt)). Note an **access** token is rejected here (wrong `purpose`), and a **refresh** token is rejected by `authenticate` on normal API routes (**`4015`**). `4022` (**403**) — the refresh token is valid but the user's dealer/agent firm is **paused**; no new tokens are issued, so the client must sign the user out instead of retrying.
 
 ---
 
@@ -320,9 +320,9 @@ Set a new password after verifying the password-reset OTP. Requires the **`reset
 |----------|--------|----------|
 | password | string | Yes (min 8) |
 
-**Response (200):** Success message; `data` is `{}`.
+**Response (200):** Success message; `data` is `{}`. The reset **signs the user out on every device** — every access and refresh token issued before it stops working (see **Sign out everywhere** under [Using the JWT](#using-the-jwt)). The user signs in again with the new password.
 
-**Error codes:** `4016` — missing or invalid reset session; validation errors for weak password.
+**Error codes:** `4016` — missing or invalid reset session, or a reset token that was **already used** (the reset token carries the session version, so it works once; any password change since it was issued also voids it); validation errors for weak password.
 
 ---
 
@@ -358,7 +358,17 @@ The signed-in user changes their password. The current password is required.
 | currentPassword | string | Yes |
 | newPassword     | string | Yes (min 8) |
 
-**Response (200):** `{ "message": "Password changed", "data": {} }`. Tokens already issued (on this or other devices) stay valid until they expire — refresh tokens are not tracked server-side.
+**Response (200):** this device gets a fresh token pair, so it stays signed in:
+
+```json
+{
+  "statusCode": 200,
+  "message": "Password changed",
+  "data": { "token": "<new access JWT>", "refreshToken": "<new refresh JWT>" }
+}
+```
+
+**Signs out everywhere else.** Every access and refresh token issued before the change — on this and every other device — stops working: an old access token gets **401 `4014`** on its next request and an old refresh token gets **401 `4017`** (see **Sign out everywhere** under [Using the JWT](#using-the-jwt)). The client must replace its stored tokens with the ones in this response.
 
 **Error codes:** `4018` (**400**) — current password is incorrect; `4019` (**400**) — the new password is the same as the current one; `4220` — validation failed (e.g. new password under 8 characters). These are 400, not 401, so clients don't treat a wrong password as an expired session.
 
@@ -518,9 +528,17 @@ For protected endpoints, send the token in the header:
 Authorization: Bearer <token>
 ```
 
-Token payload includes `sub` (userId), `email`, `role`, **`dealerId`** (UUID or `null` — the dealer linked in `dealer_wise_user`, if any), **`agentId`** (UUID or `null` — the agent linked in `agent_wise_user`; a user is linked to at most one of dealer/agent), **`isSuperAdmin`** (boolean — from `User.isSuperAdmin`; the only privilege signal since `role` is always `USER`), and **`purpose`** (`ACCESS`). Password-reset tokens omit these. After a user’s dealer/agent assignment or admin flag changes, they must sign in again (or refresh) so the access token picks up the new claims.
+Token payload includes `sub` (userId), `email`, `role`, **`dealerId`** (UUID or `null` — the dealer linked in `dealer_wise_user`, if any), **`agentId`** (UUID or `null` — the agent linked in `agent_wise_user`; a user is linked to at most one of dealer/agent), **`isSuperAdmin`** (boolean — from `User.isSuperAdmin`; the only privilege signal since `role` is always `USER`), **`tv`** (number — the user's session version, see **Sign out everywhere** below) and **`purpose`** (`ACCESS`). Password-reset tokens omit the firm/admin claims (they keep `sub`, `email`, `role` and `tv`). After a user’s dealer/agent assignment or admin flag changes, they must sign in again (or refresh) so the access token picks up the new claims.
 
 **Access + refresh tokens.** Login/verify-otp/passkey return an **access token** (`purpose: ACCESS`, `JWT_ACCESS_EXPIRES_IN`, default `1h`) and a **refresh token** (`purpose: REFRESH`, `JWT_REFRESH_EXPIRES_IN`, default `30d`). Send the access token as `Authorization: Bearer`; on a `401`, exchange the refresh token at **`POST /auth/refresh`** for a new access token + rotated refresh token, then retry — the user stays logged in. `authenticate` accepts only `ACCESS` tokens (a `REFRESH` or `PASSWORD_RESET` token is rejected with **`4015`**); `/auth/refresh` accepts only `REFRESH` tokens (**`4017`** otherwise).
+
+**Sign out everywhere (`401` / `4014`).** Every access, refresh and password-reset token carries the user's session version as the **`tv`** claim (`User.tokenVersion`; a token without `tv` counts as `0`). `POST /auth/change-password` and `POST /auth/reset-password` raise the version, which ends **every** session issued before — on all devices:
+
+- **Old access tokens** — `authenticate` returns **401 `4014`** (`Your session has ended. Please sign in again.`) on every route it guards, `/auth` included. This is a live lookup (cached in-process for ~5 seconds, and updated at once on the instance that changed the password), so it applies on the next request, not when the token expires. A token whose user no longer exists gets the same error.
+- **Old refresh tokens** — `POST /auth/refresh` returns **401 `4017`**, so the client clears the session and shows the sign-in page.
+- **Old reset tokens** — `POST /auth/reset-password` returns **401 `4016`** (a reset token works once).
+
+`POST /auth/change-password` returns a new token pair for the device that made the change, so that device stays signed in.
 
 **Paused firms (`403` / `4022`).** A super-admin can pause a dealer or agent firm (`isActive: false`, see `PATCH /dealers/:id/access` and `PATCH /agents/:id/access`). While paused:
 

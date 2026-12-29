@@ -58,9 +58,10 @@ List endpoints accept `?page=&limit=` (query). `parsePagination` clamps to **pag
 | `4009` | 400 | Upload: empty body | upload |
 | `4010` | 400 | Upload: bytes don't match declared type | upload |
 | `4011` | 400 | Upload: body not raw buffer | upload |
+| `4014` | 401 | Session ended by a password change/reset (the token's `tv` is older than `User.tokenVersion`), or the user no longer exists | auth.middleware (`authenticate`, via session-version) |
 | `4015` | 401 | Wrong token type for resource | auth.middleware |
-| `4016` | 401 | Password-reset session required/invalid | auth.middleware |
-| `4017` | 401 | Invalid/expired refresh token (bad signature, expired, wrong `purpose`, or unknown user) | auth (`POST /auth/refresh`) |
+| `4016` | 401 | Password-reset session required/invalid, or the reset token was already used | auth.middleware, password-auth (`POST /auth/reset-password`) |
+| `4017` | 401 | Invalid/expired refresh token (bad signature, expired, wrong `purpose`, unknown user, or a password change/reset since it was issued) | auth (`POST /auth/refresh`) |
 | `4018` | 400 | Current password is incorrect | account (`POST /auth/change-password`) |
 | `4019` | 400 | New password is the same as the current password | account (`POST /auth/change-password`) |
 | `4020` | 402 | Agent subscription required for independent management (own placeholder dealers) | managed-dealer-scope (`assertAgentSubscribed`) |

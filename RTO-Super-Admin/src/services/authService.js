@@ -7,6 +7,7 @@ import {
   getAccessToken,
   readStoredUser,
   storeSession,
+  storeTokens,
   storeUser,
 } from '@/lib/sessionStore'
 import { t } from '@/i18n'
@@ -116,10 +117,18 @@ export const authService = {
    * POST /auth/change-password — needs the current password. Errors: 400/4018 wrong current password,
    * 400/4019 new password same as current.
    *
+   * The server signs out every other session (all devices) and returns a fresh token pair for this
+   * one, which is stored right away so this tab stays signed in.
+   *
    * @param {{ currentPassword: string, newPassword: string }} body
    */
   async changePassword(body) {
-    await api.post('/auth/change-password', body)
+    const response = await api.post('/auth/change-password', body)
+    const data = unwrapData(response)
+    storeTokens({
+      token: data?.token ?? data?.accessToken,
+      refreshToken: data?.refreshToken ?? data?.refresh_token,
+    })
   },
 
   /**

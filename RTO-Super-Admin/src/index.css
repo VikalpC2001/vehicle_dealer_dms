@@ -34,6 +34,7 @@
   --animate-toast-in-top: toast-in-top 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   --animate-toast-in-bottom: toast-in-bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   --animate-toast-out: toast-out 0.2s ease-in forwards;
+  --animate-exit-nudge: exit-nudge 1.6s ease-in-out infinite;
 
   @keyframes caret-blink {
     0%, 70%, 100% { opacity: 1; }
@@ -60,6 +61,11 @@
   @keyframes toast-out {
     from { opacity: 1; transform: translateX(0); }
     to { opacity: 0; transform: translateX(calc(100% + 1rem)); }
+  }
+  /* Log-out illustration: the exit badge leans toward the way out. */
+  @keyframes exit-nudge {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(5px); }
   }
 }
 

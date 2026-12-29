@@ -3,17 +3,24 @@ import { StatusCodes } from 'http-status-codes';
 import { verifyToken } from '../utils/jwt';
 import { AppError } from '../utils/app-error';
 import { buildFirmAccessPausedError, isFirmAccessPaused } from '../services/firm-access.service';
+import {
+  buildSessionEndedError,
+  getSessionVersion,
+  isSessionVersionCurrent,
+} from '../services/session-version.service';
 import type { JwtPayload, Role } from '../types';
 
 /**
  * Middleware that verifies the Bearer token in the `Authorization` header
  * and attaches the decoded JWT payload to `req.user`.
  *
- * For a token linked to a dealer/agent firm it also checks — live, not from a JWT claim — that the
- * firm's access is not paused by the super-admin, so a pause takes effect on the user's very next
- * request. That check applies to every guarded route, `/auth` included.
+ * Every token is also checked — live, through a short-lived cache — against the user's session
+ * version, so a password change or reset signs the user out everywhere on their next request. For a
+ * token linked to a dealer/agent firm it also checks that the firm's access is not paused by the
+ * super-admin. Both checks apply to every guarded route, `/auth` included.
  *
  * @throws `AppError` with 401 when the token is missing or invalid.
+ * @throws `AppError` with 401 (4014) when a password change/reset ended the token's session.
  * @throws `AppError` with 403 (4022) when the token's linked firm is paused.
  * @throws `AppError` with 403 (4021) when the linked firm is not approved (non-`/auth` routes).
  */
@@ -69,17 +76,25 @@ export const authenticate: RequestHandler = (
     next();
   };
 
-  // Super-admins and users with no firm link are never paused — stay synchronous for them.
-  if (payload.isSuperAdmin || (!payload.dealerId && !payload.agentId)) {
-    return admit();
-  }
+  // Super-admins and users with no firm link are never paused.
+  const checkPaused = !payload.isSuperAdmin && Boolean(payload.dealerId || payload.agentId);
 
-  // Paused firm (super-admin access switch): rejected on EVERY guarded route, `/auth` included.
-  // Express 4 does not catch rejected promises, so both outcomes are handled right here: resolve →
-  // 4022 or `admit()`; reject → `next(err)`. Fail closed — a failed lookup never admits the
-  // request, and it surfaces as a 5xx (a 401 would make the client refresh and sign the user out).
-  isFirmAccessPaused(payload.dealerId, payload.agentId).then(
-    (paused) => (paused ? next(buildFirmAccessPausedError()) : admit()),
+  // Session version (sign out everywhere after a password change) for every token, and the paused
+  // firm switch for firm users — both on EVERY guarded route, `/auth` included. Express 4 does not
+  // catch rejected promises, so both outcomes are handled right here: resolve → 4014 / 4022 /
+  // `admit()`; reject → `next(err)`. Fail closed — a failed lookup never admits the request, and it
+  // surfaces as a 5xx (a 401 would make the client refresh and sign the user out).
+  Promise.all([
+    getSessionVersion(payload.sub),
+    checkPaused ? isFirmAccessPaused(payload.dealerId, payload.agentId) : Promise.resolve(false),
+  ]).then(
+    ([currentVersion, paused]) => {
+      if (!isSessionVersionCurrent(payload.tv, currentVersion)) {
+        return next(buildSessionEndedError());
+      }
+      if (paused) return next(buildFirmAccessPausedError());
+      return admit();
+    },
     (err: unknown) =>
       next(err instanceof Error ? err : new AppError('Unable to verify account access')),
   );

@@ -78,7 +78,11 @@ export function AdminSecurityPanel() {
     }),
     onSuccess: () => {
       reset(EMPTY)
-      toast({ title: t('Password changed'), description: t('Use your new password the next time you sign in.'), variant: 'success' })
+      toast({
+        title: t('Password changed'),
+        description: t('You stay signed in here. Every other device has been signed out.'),
+        variant: 'success',
+      })
     },
     onError: (err) => {
       const code = err?.response?.data?.code
@@ -92,7 +96,10 @@ export function AdminSecurityPanel() {
     <Card className="max-w-xl">
       <CardHeader>
         <CardTitle className="text-base">{t('Change Password')}</CardTitle>
-        <CardDescription>{t('Enter your current password, then choose a new one (at least 8 characters).')}</CardDescription>
+        <CardDescription>
+          {t('Enter your current password, then choose a new one (at least 8 characters).')}{' '}
+          {t('This signs you out on every other device.')}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit((values) => mutation.mutate(values))} className="space-y-4" noValidate>

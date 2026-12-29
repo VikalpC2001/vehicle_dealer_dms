@@ -51,6 +51,20 @@ export function storeSession({ token, refreshToken, user }, { remember }) {
   storage.setItem(USER_KEY, JSON.stringify(user))
 }
 
+/**
+ * Replaces the tokens of this tab's sign-in, in the storage it already lives in (the profile stays).
+ * Used after a password change, whose response carries a fresh pair because every older token was
+ * ended on the server. Does nothing when this tab is no longer signed in.
+ *
+ * @param {{ token: string, refreshToken?: string }} tokens
+ */
+export function storeTokens({ token, refreshToken }) {
+  const storage = getSessionArea()
+  if (!storage || !token) return
+  storage.setItem(TOKEN_KEY, token)
+  if (refreshToken) storage.setItem(REFRESH_TOKEN_KEY, refreshToken)
+}
+
 /** The stored profile (JSON text) of this tab's sign-in. Older sign-ins kept it in localStorage only. */
 export function readStoredUser() {
   return getSessionArea()?.getItem(USER_KEY) ?? localStorage.getItem(USER_KEY)

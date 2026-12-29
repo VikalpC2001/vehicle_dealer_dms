@@ -130,15 +130,30 @@ export async function updateUserProfile(
 }
 
 /**
- * Updates password hash for a user.
+ * Reads only the user's session version (`tokenVersion`); `null` when the user doesn't exist.
+ * Used by `authenticate` on every request (through a short-lived cache).
  *
  * @param userId - User id.
- * @param hashedPassword - Bcrypt hash.
  */
-export async function updateUserPassword(userId: string, hashedPassword: string): Promise<User> {
+export async function findUserTokenVersion(userId: string): Promise<number | null> {
+  const row = await prisma.user.findUnique({ where: { userId }, select: { tokenVersion: true } });
+  return row?.tokenVersion ?? null;
+}
+
+/**
+ * Sets a new password hash AND bumps the session version in one update, which ends every session
+ * issued before (all devices). Returns the updated user (with the new `tokenVersion`).
+ *
+ * @param userId - User id.
+ * @param hashedPassword - Bcrypt hash of the new password.
+ */
+export async function updateUserPasswordAndEndSessions(
+  userId: string,
+  hashedPassword: string,
+): Promise<User> {
   return prisma.user.update({
     where: { userId },
-    data: { password: hashedPassword },
+    data: { password: hashedPassword, tokenVersion: { increment: 1 } },
   });
 }
 

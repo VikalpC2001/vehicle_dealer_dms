@@ -36,12 +36,13 @@ export const signPasswordResetToken = (
  * Signs a JWT refresh token for the given subject.
  *
  * @param sub - The user ID to embed as the subject claim.
+ * @param tokenVersion - The user's current session version (`User.tokenVersion`), as the `tv` claim.
  * @returns A signed JWT refresh token string.
  */
-export const signRefreshToken = (sub: string): string => {
+export const signRefreshToken = (sub: string, tokenVersion: number): string => {
   const options: SignOptions = { expiresIn: config.JWT_REFRESH_EXPIRES_IN as SignOptions['expiresIn'] };
   // `purpose: REFRESH` lets `authenticate` reject it as an access token and `/auth/refresh` accept only it.
-  return jwt.sign({ sub, purpose: 'REFRESH' }, config.JWT_SECRET, options);
+  return jwt.sign({ sub, purpose: 'REFRESH', tv: tokenVersion }, config.JWT_SECRET, options);
 };
 
 /**

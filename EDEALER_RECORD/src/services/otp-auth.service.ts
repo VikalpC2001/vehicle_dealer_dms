@@ -161,6 +161,8 @@ export const verifyPasswordResetOtp = async (
     sub: user.userId,
     email: user.emailId,
     role: Role.USER,
+    // The reset bumps the version, so this token can't be used a second time.
+    tv: user.tokenVersion,
   });
 
   return { resetToken };

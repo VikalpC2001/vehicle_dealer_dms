@@ -353,7 +353,9 @@ export default {
   'Current password': 'હાલનો પાસવર્ડ',
   'Enter your current password': 'તમારો હાલનો પાસવર્ડ લખો',
   'Password changed': 'પાસવર્ડ બદલાઈ ગયો',
-  'Use your new password the next time you sign in.': 'હવે પછી લૉગિન કરો ત્યારે નવો પાસવર્ડ વાપરો.',
+  'You stay signed in here. Every other device has been signed out.':
+    'આ ડિવાઇસ પર તમે લૉગિન જ રહેશો. બીજા બધા ડિવાઇસમાંથી લૉગઆઉટ થઈ ગયું છે.',
+  'This signs you out on every other device.': 'આનાથી બીજા બધા ડિવાઇસમાંથી તમે લૉગઆઉટ થઈ જશો.',
   'Could not change password': 'પાસવર્ડ બદલી શકાયો નહીં',
   'Forgot your current password? Log out and use “Forgot password” on the sign-in page.':
     'હાલનો પાસવર્ડ ભૂલી ગયા છો? લૉગઆઉટ કરો અને લૉગિન પેજ પર “પાસવર્ડ ભૂલી ગયા” વાપરો.',

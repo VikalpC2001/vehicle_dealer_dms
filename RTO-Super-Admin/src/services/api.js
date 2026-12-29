@@ -71,7 +71,13 @@ export function refreshSession() {
       ;({ data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: 15000 }))
     } catch (err) {
       const status = err?.response?.status
-      if (status === 400 || status === 401) throw sessionEndedError(err)
+      if (status === 400 || status === 401) {
+        // New tokens were stored while this call was out (a password change on this tab ends the
+        // old refresh token and hands back a new pair, or another sign-in happened): keep those.
+        const current = getAccessToken()
+        if (storage.getItem(REFRESH_TOKEN_KEY) !== refreshToken && current) return current
+        throw sessionEndedError(err)
+      }
       throw err
     }
     const payload = data?.data ?? data

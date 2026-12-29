@@ -120,7 +120,7 @@ export interface AcceptAgentProfile {
 /** Result of accepting an invitation. */
 export interface AcceptInvitationResult {
   agentId: string;
-  user: Pick<User, 'userId' | 'emailId' | 'userName' | 'emailVerified'>;
+  user: Pick<User, 'userId' | 'emailId' | 'userName' | 'emailVerified' | 'tokenVersion'>;
   granted: boolean;
 }
 
@@ -238,6 +238,7 @@ export async function acceptInvitationTx(params: {
         emailId: user.emailId,
         userName: user.userName,
         emailVerified: user.emailVerified,
+        tokenVersion: user.tokenVersion,
       },
       granted,
     };

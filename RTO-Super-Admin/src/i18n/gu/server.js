@@ -38,6 +38,7 @@ export default {
   'Password reset session token is required': 'પાસવર્ડ રીસેટ સત્રનું ટોકન જરૂરી છે',
   'Password reset session required': 'પાસવર્ડ રીસેટ સત્ર જરૂરી છે',
   'Invalid or expired password reset session': 'પાસવર્ડ રીસેટ સત્ર અમાન્ય છે અથવા તેની મુદત પૂરી થઈ ગઈ છે',
+  'Your session has ended. Please sign in again.': 'તમારું લૉગિન પૂરું થઈ ગયું છે. કૃપા કરી ફરીથી લૉગિન કરો.',
   'An account with this email already exists': 'આ ઈમેલથી એકાઉન્ટ પહેલેથી બનેલું છે',
   'An account with this email already exists. Please sign in instead.':
     'આ ઈમેલથી એકાઉન્ટ પહેલેથી બનેલું છે. કૃપા કરી લૉગિન કરો.',

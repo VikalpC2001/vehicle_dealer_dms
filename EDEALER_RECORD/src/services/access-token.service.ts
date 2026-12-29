@@ -84,5 +84,6 @@ export async function issueUserAccessToken(params: {
     // Only meaningful for dealer users; a non-dealer link resolves to false.
     isDealerOwner: dealerId ? isDealerOwner : false,
     approvalStatus,
+    tv: user?.tokenVersion ?? 0,
   });
 }

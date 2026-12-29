@@ -30,6 +30,7 @@ import { Role } from '../types';
 import { getPrimaryDealerIdForUser } from '../services/dealer-wise-user.service';
 import { getPrimaryAgentIdForUser } from '../services/agent-wise-user.service';
 import { updateOwnProfile, changeOwnPassword } from '../services/account.service';
+import { isSessionVersionCurrent } from '../services/session-version.service';
 import type {
   LoginBody,
   RegisterBody,
@@ -124,12 +125,19 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
 /**
  * POST /auth/change-password
  * The signed-in user changes their password; the current password is required (400/4018 if wrong,
- * 400/4019 if the new one is the same).
+ * 400/4019 if the new one is the same). Every other session (all devices) is signed out; this
+ * device gets a fresh `token` + `refreshToken` in the response so it stays signed in.
  */
 export async function changePassword(req: Request, res: Response): Promise<void> {
   const { currentPassword, newPassword } = req.body as ChangePasswordBody;
-  await changeOwnPassword(req.user.sub, currentPassword, newPassword);
-  sendSuccess(res, 'Password changed', {});
+  const user = await changeOwnPassword(req.user.sub, currentPassword, newPassword);
+  const token = await issueUserAccessToken({
+    userId: user.userId,
+    email: user.emailId,
+    role: req.user.role,
+  });
+  const refreshToken = signRefreshToken(user.userId, user.tokenVersion);
+  sendSuccess(res, 'Password changed', { token, refreshToken });
 }
 
 /**
@@ -185,7 +193,7 @@ export async function login(req: Request, res: Response): Promise<void> {
     email: user.emailId,
     role: Role.USER,
   });
-  const refreshToken = signRefreshToken(user.userId);
+  const refreshToken = signRefreshToken(user.userId, user.tokenVersion);
   const userPayload = await buildLoginUserPayload(user);
   sendSuccess(res, 'Login successful', {
     user: userPayload,
@@ -204,17 +212,20 @@ export async function login(req: Request, res: Response): Promise<void> {
 export async function refreshAccessToken(req: Request, res: Response): Promise<void> {
   const { refreshToken } = req.body as RefreshBody;
   let userId: string;
+  let tokenVersion: number | undefined;
   try {
     const payload = verifyToken(refreshToken);
     if (payload.purpose !== 'REFRESH') {
       throw new Error('not a refresh token');
     }
     userId = payload.sub;
+    tokenVersion = payload.tv;
   } catch {
     throw new AppError('Invalid or expired refresh token', StatusCodes.UNAUTHORIZED, 4017);
   }
   const user = await findUserById(userId);
-  if (!user) {
+  // A password change/reset since this token was issued ended the session (sign out everywhere).
+  if (!user || !isSessionVersionCurrent(tokenVersion, user.tokenVersion)) {
     throw new AppError('Invalid or expired refresh token', StatusCodes.UNAUTHORIZED, 4017);
   }
   const token = await issueUserAccessToken({
@@ -222,7 +233,7 @@ export async function refreshAccessToken(req: Request, res: Response): Promise<v
     email: user.emailId,
     role: Role.USER,
   });
-  const rotatedRefreshToken = signRefreshToken(user.userId);
+  const rotatedRefreshToken = signRefreshToken(user.userId, user.tokenVersion);
   sendSuccess(res, 'Token refreshed', { token, refreshToken: rotatedRefreshToken });
 }
 
@@ -286,7 +297,7 @@ export async function passkeyLoginVerify(req: Request, res: Response): Promise<v
     email: user.emailId,
     role: Role.USER,
   });
-  const refreshToken = signRefreshToken(user.userId);
+  const refreshToken = signRefreshToken(user.userId, user.tokenVersion);
   const userPayload = await buildLoginUserPayload(user);
   sendSuccess(res, 'Login successful', {
     user: userPayload,
@@ -303,7 +314,7 @@ export async function verifyOtp(req: Request, res: Response): Promise<void> {
   const { email, otp, purpose } = req.body as VerifyOtpBody;
   if (purpose === 'SIGNUP_EMAIL_VERIFICATION') {
     const { user, token } = await verifySignupOtp(email, otp);
-    const refreshToken = signRefreshToken(user.userId);
+    const refreshToken = signRefreshToken(user.userId, user.tokenVersion);
     const userPayload = await buildLoginUserPayload(user);
     sendSuccess(res, 'Email verified successfully', {
       user: userPayload,
@@ -361,9 +372,10 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
 /**
  * POST /auth/reset-password
  * Sets a new password using the Bearer token from OTP verification (`purpose: PASSWORD_RESET`).
+ * Signs the user out on every device; the reset token works once.
  */
 export async function resetPassword(req: Request, res: Response): Promise<void> {
   const { password } = req.body as ResetPasswordBody;
-  await resetPasswordForUser(req.user.sub, password);
+  await resetPasswordForUser(req.user.sub, password, req.user.tv);
   sendSuccess(res, 'Password has been reset. You can log in with your new password.', {});
 }

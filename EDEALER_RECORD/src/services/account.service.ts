@@ -3,6 +3,7 @@ import type { User } from '@prisma/client';
 import * as userRepository from '../repositories/user.repository';
 import type { UpdateUserProfileData } from '../repositories/user.repository';
 import { hashPassword, verifyPassword } from './password-auth.service';
+import { recordSessionVersion } from './session-version.service';
 import { AppError } from '../utils/app-error';
 
 /**
@@ -34,15 +35,20 @@ export async function updateOwnProfile(userId: string, data: UpdateUserProfileDa
  * Throws `400`/`4018` when the current password is wrong and `400`/`4019` when the new one is the
  * same as the current one. (400, not 401, so clients don't treat it as an expired session.)
  *
+ * It also signs the user out everywhere: the session version goes up in the same update, so every
+ * older access/refresh token stops working. The caller issues fresh tokens for this device from
+ * the returned user.
+ *
  * @param userId - User id from the JWT `sub`.
  * @param currentPassword - The password the user signs in with today.
  * @param newPassword - The new password (min length enforced by validation).
+ * @returns The updated user (with the new `tokenVersion`).
  */
 export async function changeOwnPassword(
   userId: string,
   currentPassword: string,
   newPassword: string,
-): Promise<void> {
+): Promise<User> {
   const user = await getUserOrThrow(userId);
   if (!(await verifyPassword(currentPassword, user.password))) {
     throw new AppError('Current password is incorrect', StatusCodes.BAD_REQUEST, 4018);
@@ -54,5 +60,10 @@ export async function changeOwnPassword(
       4019,
     );
   }
-  await userRepository.updateUserPassword(userId, await hashPassword(newPassword));
+  const updated = await userRepository.updateUserPasswordAndEndSessions(
+    userId,
+    await hashPassword(newPassword),
+  );
+  recordSessionVersion(userId, updated.tokenVersion);
+  return updated;
 }

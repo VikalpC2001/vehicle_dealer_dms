@@ -332,7 +332,7 @@ export async function acceptInvitation(
     email: result.user.emailId,
     role: Role.USER,
   });
-  const refreshToken = signRefreshToken(result.user.userId);
+  const refreshToken = signRefreshToken(result.user.userId, result.user.tokenVersion);
 
   return {
     token: accessToken,

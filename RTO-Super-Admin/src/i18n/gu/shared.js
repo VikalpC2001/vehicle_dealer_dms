@@ -17,6 +17,11 @@ export default {
   'Dealer Panel': 'ડીલર પેનલ',
   'Super Admin Panel': 'સુપર એડમિન પેનલ',
   Logout: 'લૉગઆઉટ',
+  // Log-out confirmation
+  'Log out?': 'લૉગઆઉટ કરવું છે?',
+  'You will need to sign in again to use {app}.': '{app} વાપરવા માટે તમારે ફરીથી લૉગિન કરવું પડશે.',
+  'Signed in as {email}': '{email} થી લૉગિન થયેલ છે',
+  'Yes, log out': 'હા, લૉગઆઉટ કરો',
 
   // Tables (DataTable, TablePagination, TableLoadingSkeleton, EmptyState)
   'No data found': 'કોઈ માહિતી મળી નથી',

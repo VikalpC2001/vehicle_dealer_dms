@@ -1,7 +1,7 @@
-import { useNavigate } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/AuthContext'
+import { useLogoutConfirm } from '@/hooks/useLogoutConfirm'
 import { t, tn } from '@/i18n'
 
 /**
@@ -10,13 +10,8 @@ import { t, tn } from '@/i18n'
  * route group so `homeForRole('none')` lands here without a redirect loop.
  */
 export default function NoAccess() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-
-  const handleSignOut = async () => {
-    await logout()
-    navigate('/login', { replace: true })
-  }
+  const { user } = useAuth()
+  const { askToLogout, logoutDialog } = useLogoutConfirm()
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -35,9 +30,10 @@ export default function NoAccess() {
         <p className="mt-2 text-sm text-muted-foreground">
           {t('Ask your administrator to link your account, or sign in with a different one.')}
         </p>
-        <Button className="mt-6 w-full" onClick={handleSignOut}>
+        <Button className="mt-6 w-full" onClick={askToLogout}>
           {t('Sign out')}
         </Button>
+        {logoutDialog}
       </div>
     </div>
   )

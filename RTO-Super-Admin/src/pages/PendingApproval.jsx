@@ -5,6 +5,7 @@ import { Shield, Loader2, Clock, XCircle, RefreshCw, LogOut } from 'lucide-react
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { useAuth } from '@/context/AuthContext'
+import { useLogoutConfirm } from '@/hooks/useLogoutConfirm'
 import { homeForRole, APP_NAME } from '@/lib/constants'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
@@ -15,7 +16,8 @@ import { t } from '@/i18n'
  * state with the super-admin's reason. Super-admins never see this (routed home).
  */
 export default function PendingApproval() {
-  const { user, refreshUser, logout } = useAuth()
+  const { user, refreshUser } = useAuth()
+  const { askToLogout, logoutDialog } = useLogoutConfirm()
   const navigate = useNavigate()
   const [checking, setChecking] = useState(false)
 
@@ -53,11 +55,6 @@ export default function PendingApproval() {
     const id = setInterval(() => check(false), 20000)
     return () => clearInterval(id)
   }, [status, check])
-
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login', { replace: true })
-  }
 
   // Super-admins (or an already-approved user) shouldn't be here.
   if (user && user.role !== 'dealer' && user.role !== 'agent') {
@@ -129,9 +126,10 @@ export default function PendingApproval() {
               </Button>
             )}
 
-            <Button variant="outline" className="w-full" onClick={handleLogout}>
+            <Button variant="outline" className="w-full" onClick={askToLogout}>
               <LogOut className="mr-2 h-4 w-4" /> {t('Sign out')}
             </Button>
+            {logoutDialog}
           </CardContent>
         </Card>
       </motion.div>
