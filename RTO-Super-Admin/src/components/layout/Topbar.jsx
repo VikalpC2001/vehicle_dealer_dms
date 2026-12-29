@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Menu, Sun, Moon, X } from 'lucide-react'
+import { Search, Menu, Sun, Moon, X, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -12,12 +12,16 @@ import { LanguageSelect } from '@/components/common/LanguageSelect'
 import { t } from '@/i18n'
 import { useTheme } from '@/context/ThemeContext'
 import { useAuth } from '@/context/AuthContext'
+import { useLogoutConfirm } from '@/hooks/useLogoutConfirm'
 import { accountRoutesForRole } from '@/lib/constants'
 import { getInitials } from '@/lib/utils'
 
 export function Topbar({ onMenuClick, sidebarOpen }) {
   const { toggleTheme, isDark } = useTheme()
   const { user } = useAuth()
+  const { askToLogout, logoutDialog } = useLogoutConfirm()
+  // Set when "Logout" is picked in the account menu, so the closing menu leaves focus to the dialog.
+  const logoutPickedRef = useRef(false)
   const navigate = useNavigate()
   const [searchOpen, setSearchOpen] = useState(false)
 
@@ -87,7 +91,17 @@ export function Topbar({ onMenuClick, sidebarOpen }) {
               </Avatar>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
+          {/* After "Logout" the menu must not hand focus back to the avatar: that would pull it out of
+              the log-out dialog that is opening. Otherwise focus returns to the avatar as usual. */}
+          <DropdownMenuContent
+            align="end"
+            className="w-56"
+            onCloseAutoFocus={(event) => {
+              if (!logoutPickedRef.current) return
+              logoutPickedRef.current = false
+              event.preventDefault()
+            }}
+          >
             <DropdownMenuLabel>
               <p className="font-semibold">{user?.name}</p>
               <p className="text-xs text-muted-foreground font-normal">{user?.email}</p>
@@ -99,8 +113,20 @@ export function Topbar({ onMenuClick, sidebarOpen }) {
                 <DropdownMenuItem onClick={() => navigate(accountRoutes.settings)} className="cursor-pointer">{t('Settings')}</DropdownMenuItem>
               </>
             )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => {
+                logoutPickedRef.current = true
+                askToLogout()
+              }}
+              className="cursor-pointer text-destructive focus:text-destructive"
+            >
+              <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t('Logout')}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {logoutDialog}
       </div>
     </header>
   )
