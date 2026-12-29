@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Loader2, ScanLine, FileText, X, Check } from 'lucide-react'
+import { Loader2, Check } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -23,20 +23,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { parseValidationErrors, getErrorMessage } from '@/lib/authErrors'
-import { ImageCropperDialog } from './ImageCropperDialog'
+import { parseValidationErrors } from '@/lib/authErrors'
 import { IdScanOverlay } from './IdScanOverlay'
-import { uploadService, validateImageFile } from '@/services/uploadService'
-import { aiService } from '@/services/aiService'
-import {
-  DOCUMENT_MIME_TYPES,
-  SAME_AS_MOBILE_MESSAGE,
-  isPdfFile,
-  isSameAsMobile,
-  mapIdProofToPerson,
-  toAlternateMobile,
-} from '@/lib/vehicleProcess'
-import { toast } from '@/hooks/use-toast'
+import { IdProofField } from './IdProofField'
+import { useIdProofCapture } from '@/hooks/useIdProofCapture'
+import { SAME_AS_MOBILE_MESSAGE, isSameAsMobile, toAlternateMobile } from '@/lib/vehicleProcess'
 import { mobileField, normalizeMobile, optionalMobileField } from '@/lib/inputMasks'
 import { t } from '@/i18n'
 
@@ -126,92 +117,16 @@ export function PersonFormDialog({
   const personType = watch('personType')
   const isSeller = personType === 'SELLER'
 
-  // ID-proof upload (kept fresh per open via the parent's remount key).
-  const [idImageName, setIdImageName] = useState('')
-  const [idFileName, setIdFileName] = useState('')
-  const [busy, setBusy] = useState(false) // OCR/upload in progress
-  const [scanState, setScanState] = useState(null) // 'scanning' | 'failed' → ID-scan overlay
-  const [cropFile, setCropFile] = useState(null)
-  const fileRef = useRef(null)
-  // Set when the user bails to manual entry mid-scan, so a late OCR result doesn't clobber their
-  // typing or re-show the overlay.
-  const scanDismissedRef = useRef(false)
-
-  const dismissScan = () => {
-    scanDismissedRef.current = true
-    setScanState(null)
-  }
-
-  const handleIdFile = (e) => {
-    const file = e.target.files?.[0]
-    if (fileRef.current) fileRef.current.value = ''
-    if (!file) return
-    const check = validateImageFile(file)
-    if (!check.ok) {
-      toast({ title: t('Invalid file'), description: check.error, variant: 'destructive' })
-      return
-    }
-    if (isPdfFile(file)) {
-      void storeId(file, file.name) // PDF: store as ID, no OCR
-    } else {
-      setCropFile(file) // image: crop → OCR + store
-    }
-  }
-
-  // Store a file as the person's ID (final image, or a PDF).
-  const storeId = async (file, name) => {
-    setBusy(true)
-    try {
-      const { fileKey } = await uploadService.uploadImage(file)
-      setIdImageName(fileKey)
-      setIdFileName(name)
-    } catch (err) {
-      toast({ title: t('ID upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  // After cropping an image: run ID OCR (best-effort auto-fill) AND store it as the person's ID.
-  const handleCropped = async (cropped) => {
-    setCropFile(null)
-    setBusy(true)
-    scanDismissedRef.current = false
-    setScanState('scanning') // show the ID-scan animation while OCR runs
-    try {
-      try {
-        const data = await aiService.analyzeIdProof(cropped)
-        const fields = mapIdProofToPerson(data)
-        if (scanDismissedRef.current) {
-          // User already bailed to manual entry — don't overwrite what they're typing.
-        } else if (fields.name || fields.address) {
-          if (fields.name) setValue('personName', fields.name, { shouldDirty: true })
-          if (fields.address) setValue('address', fields.address, { shouldDirty: true })
-          setScanState(null) // got something → hide the animation and let the user review/continue
-          toast({ title: t('Details captured from ID'), variant: 'success' })
-        } else {
-          // The backend returns 200 with all-null fields for an unreadable ID (not an error), so an
-          // empty result means nothing was read → offer manual entry instead of a false "captured".
-          setScanState('failed')
-        }
-      } catch {
-        // OCR is best-effort — keep the file; the overlay offers manual entry.
-        if (!scanDismissedRef.current) setScanState('failed')
-      }
-      const { fileKey } = await uploadService.uploadImage(cropped)
-      setIdImageName(fileKey)
-      setIdFileName('id-proof.webp')
-    } catch (err) {
-      toast({ title: t('ID upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const removeId = () => {
-    setIdImageName('')
-    setIdFileName('')
-  }
+  // ID-proof upload (kept fresh per open via the parent's remount key). OCR fills name & address; a
+  // two-sided ID category ("Buyer ID" with "Capture both sides") asks for front + back, combined.
+  const idCapture = useIdProofCapture({
+    personType,
+    onFields: (fields) => {
+      if (fields.name) setValue('personName', fields.name, { shouldDirty: true })
+      if (fields.address) setValue('address', fields.address, { shouldDirty: true })
+    },
+  })
+  const { busy, idImageName } = idCapture
 
   // When successView is on, a resolved submit swaps the body to a success animation (same dialog).
   const [submitted, setSubmitted] = useState(false)
@@ -253,47 +168,17 @@ export function PersonFormDialog({
             aria-hidden={showSuccess || undefined}
             style={showSuccess ? { pointerEvents: 'none' } : undefined}
           >
-            <div className="space-y-2">
-              <Label>
-                {isSeller
+            <IdProofField
+              capture={idCapture}
+              idPrefix="person-id"
+              label={
+                isSeller
                   ? t('Seller ID (optional — auto-fills from an image)')
-                  : t('Buyer ID (optional — auto-fills from an image)')}
-              </Label>
-              {idImageName ? (
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{idFileName || t('ID uploaded')}</span>
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-                      {t('Replace')}
-                    </Button>
-                    <Button type="button" variant="ghost" size="icon" aria-label={t('Remove ID')} disabled={busy} onClick={removeId}>
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-                  {busy ? (
-                    <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Processing…')}</>
-                  ) : (
-                    <><ScanLine className="mr-1.5 h-4 w-4" /> {isSeller ? t('Upload Seller ID (PDF/image)') : t('Upload Buyer ID (PDF/image)')}</>
-                  )}
-                </Button>
-              )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept={DOCUMENT_MIME_TYPES.join(',')}
-                className="hidden"
-                onChange={handleIdFile}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("Image IDs are auto-read to fill name & address and stored as this person's ID; PDFs are stored as-is.")}
-              </p>
-            </div>
+                  : t('Buyer ID (optional — auto-fills from an image)')
+              }
+              uploadLabel={isSeller ? t('Upload Seller ID (PDF/image)') : t('Upload Buyer ID (PDF/image)')}
+              helpText={t("Image IDs are auto-read to fill name & address and stored as this person's ID; PDFs are stored as-is.")}
+            />
 
             <div className="space-y-2">
               <Label htmlFor="personType">{t('Type')}</Label>
@@ -338,7 +223,7 @@ export function PersonFormDialog({
           </form>
 
           {/* ID-scan animation while an uploaded ID is OCR-read; offers manual entry on failure. */}
-          <IdScanOverlay status={scanState} onManual={dismissScan} />
+          <IdScanOverlay status={idCapture.scanState} onManual={idCapture.dismissScan} />
 
           {/* Success animation — overlays the (still-mounted) form so the dialog keeps its size. */}
           <AnimatePresence>
@@ -381,14 +266,6 @@ export function PersonFormDialog({
           </div>
         </DialogContent>
       </Dialog>
-
-      <ImageCropperDialog
-        open={Boolean(cropFile)}
-        file={cropFile}
-        fileName="id-proof.webp"
-        onCancel={() => setCropFile(null)}
-        onCropped={handleCropped}
-      />
     </>
   )
 }

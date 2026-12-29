@@ -18,6 +18,7 @@ import { uploadService } from '@/services/uploadService'
 import { processUploadPhotoService } from '@/services/processUploadPhotoService'
 import { dealerWiseUploadCategoryService } from '@/services/dealerWiseUploadCategoryService'
 import { agentWiseUploadCategoryService } from '@/services/agentWiseUploadCategoryService'
+import { uploadCategoryService } from '@/services/uploadCategoryService'
 import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { printDocument, shareDocument } from '@/lib/printShare'
 import { getErrorMessage } from '@/lib/authErrors'
@@ -56,24 +57,33 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ['vehicle-process', processId, 'details'] })
 
-  // Step-1 document checklist the process was created against (dealer or agent mirror). Used to offer
-  // "add missing document" for categories that were skipped. Only fetched when the panel is editable.
+  // The dealer's (or agent's) whole document list from Settings → Wizard Documents — ALL of it, also
+  // the documents not shown in the wizard — so "Add missing document" offers every one not uploaded
+  // yet. Same query as the Settings screen (its changes show here). Only fetched when editable.
   const categoryService = isAgent ? agentWiseUploadCategoryService : dealerWiseUploadCategoryService
   const { data: checklist = [] } = useQuery({
-    queryKey: [isAgent ? 'agent-wise-upload-categories' : 'dealer-wise-upload-categories', 'view-in-step'],
-    queryFn: () => categoryService.getViewInStep(),
+    queryKey: [isAgent ? 'agent-wise-upload-categories' : 'dealer-wise-upload-categories', 'config'],
+    queryFn: () => categoryService.getAll(),
     enabled: editable,
   })
+  // The master catalog says which categories are two-sided ("Capture both sides").
+  const { data: masterCategories = [] } = useQuery({
+    queryKey: ['upload-categories'],
+    queryFn: () => uploadCategoryService.getAll(),
+    enabled: editable,
+  })
+  const normalize = (value) => (value || '').trim().toLowerCase()
+  const twoSidedNames = new Set(masterCategories.filter((c) => c.bothSide).map((c) => normalize(c.categoryName)))
+  const isTwoSided = (categoryName) => twoSidedNames.has(normalize(categoryName))
 
   // Case-insensitive set of already-uploaded category names; remaining preserves the service's order.
-  const uploaded = new Set(photos.map((p) => (p.category || '').trim().toLowerCase()).filter(Boolean))
-  const remainingCategories = checklist.filter(
-    (c) => !uploaded.has((c.categoryName || '').trim().toLowerCase())
-  )
+  const uploaded = new Set(photos.map((p) => normalize(p.category)).filter(Boolean))
+  const remainingCategories = checklist.filter((c) => !uploaded.has(normalize(c.categoryName)))
   const missingOptions = remainingCategories.map((c) => ({
     value: c.categoryName,
     label: c.categoryName,
     required: c.isRequired,
+    bothSide: isTwoSided(c.categoryName),
   }))
 
   const handlePrint = async (photo) => {
@@ -383,6 +393,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
             onOpenChange={(next) => !next && setEditTarget(null)}
             title={t('Replace document')}
             description={editTarget ? t('Upload a new file for “{name}”.', { name: editTarget.category }) : undefined}
+            bothSide={isTwoSided(editTarget?.category)}
             submitLabel={t('Replace')}
             submitting={updateMutation.isPending}
             onSubmit={(file) =>

@@ -66,6 +66,21 @@ export function isBuyerIdCategory(category) {
   return /\bbuyer\b/.test(name)
 }
 
+/**
+ * The master document category of a person's ID photo: the buyer's ("Buyer ID"), or the seller's
+ * (the vehicle owner: "Seller ID" / "Owner ID"). A name with "ID" in it wins over other matches. Its
+ * `bothSide` ("Capture both sides") decides whether the buyer/seller forms ask for front + back.
+ *
+ * @param {Array<{ categoryName?: string, bothSide?: boolean }>} categories - the master catalog
+ * @param {'BUYER'|'SELLER'} personType
+ * @returns {{ categoryName: string, bothSide: boolean }|null}
+ */
+export function findPersonIdCategory(categories, personType) {
+  const pattern = personType === 'SELLER' ? /\b(seller|owner)\b/i : /\bbuyer\b/i
+  const matches = (categories ?? []).filter((c) => pattern.test(c?.categoryName ?? ''))
+  return matches.find((c) => /\bid\b/i.test(c.categoryName)) ?? matches[0] ?? null
+}
+
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 /**

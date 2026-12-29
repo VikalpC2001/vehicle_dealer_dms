@@ -1,18 +1,15 @@
-import api from '@/services/api'
-import { TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY, OTP_PURPOSE } from '@/lib/constants'
+import api, { refreshSession } from '@/services/api'
+import { OTP_PURPOSE } from '@/lib/constants'
 import { getErrorMessage } from '@/lib/authErrors'
-import { isAccessPausedError } from '@/lib/accessPaused'
+import { forceAccessPausedSignOut, isAccessPausedError } from '@/lib/accessPaused'
+import {
+  clearStoredSession,
+  getAccessToken,
+  readStoredUser,
+  storeSession,
+  storeUser,
+} from '@/lib/sessionStore'
 import { t } from '@/i18n'
-
-function getStorage(rememberMe) {
-  return rememberMe ? localStorage : sessionStorage
-}
-
-function getTokenStorage() {
-  if (localStorage.getItem(TOKEN_KEY)) return localStorage
-  if (sessionStorage.getItem(TOKEN_KEY)) return sessionStorage
-  return null
-}
 
 function unwrapData(response) {
   return response?.data?.data ?? response?.data ?? response
@@ -72,10 +69,6 @@ export const authService = {
       throw new Error(t('Invalid response from server. No token received.'))
     }
 
-    const storage = getStorage(rememberMe)
-    storage.setItem(TOKEN_KEY, token)
-    if (refreshToken) storage.setItem(REFRESH_TOKEN_KEY, refreshToken)
-
     // Fall back to a no-access profile if the server omitted `user`: without the
     // `isSuperAdmin` flag we cannot grant the admin UI, so route to /no-access.
     const userProfile = user ?? {
@@ -86,7 +79,8 @@ export const authService = {
       isSuperAdmin: false,
       role: 'none',
     }
-    localStorage.setItem(USER_KEY, JSON.stringify(userProfile))
+    // Replaces any earlier sign-in in this browser (e.g. another firm that never logged out).
+    storeSession({ token, refreshToken, user: userProfile }, { remember: rememberMe })
 
     return { user: userProfile, token, refreshToken }
   },
@@ -111,22 +105,18 @@ export const authService = {
     const me = await this.getMe()
     if (!me) return null
     if (me.approvalStatus === 'APPROVED') {
-      const refreshToken = getTokenStorage()?.getItem(REFRESH_TOKEN_KEY)
-      if (refreshToken) {
-        try {
-          const { data } = await api.post('/auth/refresh', { refreshToken })
-          const payload = data?.data ?? data
-          const storage = getTokenStorage() ?? localStorage
-          if (payload?.token) storage.setItem(TOKEN_KEY, payload.token)
-          if (payload?.refreshToken) storage.setItem(REFRESH_TOKEN_KEY, payload.refreshToken)
-        } catch (err) {
-          // Paused in the meantime: the interceptor has already wiped the session — don't re-store the user.
-          if (isAccessPausedError(err)) throw err
-          // otherwise keep the current token; app routes will retry via the 401 interceptor
+      try {
+        await refreshSession()
+      } catch (err) {
+        // Paused in the meantime: wipe the session with the popup — and don't re-store the user.
+        if (isAccessPausedError(err)) {
+          forceAccessPausedSignOut(err.response?.data?.message)
+          throw err
         }
+        // otherwise keep the current token; app routes will retry via the 401 interceptor
       }
     }
-    localStorage.setItem(USER_KEY, JSON.stringify(me))
+    storeUser(me)
     return me
   },
 
@@ -143,10 +133,6 @@ export const authService = {
     if (!token) {
       throw new Error(t('Invalid response from server. No token received.'))
     }
-    const storage = getStorage(rememberMe)
-    storage.setItem(TOKEN_KEY, token)
-    if (refreshToken) storage.setItem(REFRESH_TOKEN_KEY, refreshToken)
-
     const userProfile = user ?? {
       name: null,
       email: null,
@@ -155,7 +141,8 @@ export const authService = {
       isSuperAdmin: false,
       role: 'none',
     }
-    localStorage.setItem(USER_KEY, JSON.stringify(userProfile))
+    // Replaces any earlier sign-in in this browser.
+    storeSession({ token, refreshToken, user: userProfile }, { remember: rememberMe })
     return { user: userProfile, token, refreshToken }
   },
 
@@ -200,22 +187,13 @@ export const authService = {
     }
   },
 
+  /** Signs out of this browser. The API keeps no server-side session (tokens are stateless JWTs). */
   async logout() {
-    try {
-      await api.post('/auth/logout')
-    } catch {
-      // Proceed with local cleanup even if logout API fails
-    }
-
-    localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem(REFRESH_TOKEN_KEY)
-    localStorage.removeItem(USER_KEY)
-    sessionStorage.removeItem(TOKEN_KEY)
-    sessionStorage.removeItem(REFRESH_TOKEN_KEY)
+    clearStoredSession()
   },
 
   getCurrentUser() {
-    const stored = localStorage.getItem(USER_KEY)
+    const stored = readStoredUser()
     if (stored) {
       try {
         const user = JSON.parse(stored)
@@ -241,9 +219,8 @@ export const authService = {
   },
 
   isAuthenticated() {
-    return !!(localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY))
+    return Boolean(getAccessToken())
   },
 
-  getTokenStorage,
   getErrorMessage,
 }

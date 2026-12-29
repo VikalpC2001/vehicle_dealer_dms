@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { authService } from '@/services/authService'
+import { USER_KEY } from '@/lib/constants'
+import { getSessionArea } from '@/lib/sessionStore'
 import {
   forceAccessPausedSignOut,
   readAccessPausedNotice,
@@ -56,17 +58,20 @@ export function AuthProvider({ children }) {
     }
   }, [clearPausedNotice, queryClient, sessionHeld])
 
+  // A new sign-in must start from an empty cache: query keys don't carry the firm, and cached data
+  // counts as fresh for minutes, so the previous firm's screens would otherwise show for the next one.
   const login = useCallback(async (credentials) => {
     setLoading(true)
     try {
       const result = await authService.login(credentials)
       clearPausedNotice()
+      queryClient.clear()
       setUser(result.user)
       return result
     } finally {
       setLoading(false)
     }
-  }, [clearPausedNotice])
+  }, [clearPausedNotice, queryClient])
 
   const register = useCallback(async (data) => {
     setLoading(true)
@@ -81,9 +86,10 @@ export function AuthProvider({ children }) {
   const applySession = useCallback((data) => {
     const result = authService.setSession(data)
     clearPausedNotice()
+    queryClient.clear()
     setUser(result.user)
     return result
-  }, [clearPausedNotice])
+  }, [clearPausedNotice, queryClient])
 
   // Re-read the linked firm's approval state (used by the pending-approval screen). Once APPROVED
   // the access token is rotated so app routes unlock. Returns the fresh user.
@@ -96,7 +102,28 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     await authService.logout()
     setUser(null)
-  }, [])
+    queryClient.clear()
+  }, [queryClient])
+
+  // Another tab signed a DIFFERENT account into the shared "Remember me" sign-in: this tab now sends
+  // that account's token, so its screens and cached data belong to the wrong firm — reload. A tab
+  // with its own (sessionStorage) sign-in is not affected, and a sign-out elsewhere is left to the
+  // next request's 401 (or the "Access paused" popup).
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.storageArea !== localStorage || event.key !== USER_KEY || !event.newValue) return
+      if (!wasAuthenticatedRef.current || getSessionArea() !== localStorage) return
+      let nextId
+      try {
+        nextId = JSON.parse(event.newValue)?.id ?? null
+      } catch {
+        return
+      }
+      if (nextId !== (user?.id ?? null)) window.location.reload()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [user?.id])
 
   // Only dealer/agent users belong to a firm the super admin can pause.
   const isFirmUser = user?.role === 'dealer' || user?.role === 'agent'

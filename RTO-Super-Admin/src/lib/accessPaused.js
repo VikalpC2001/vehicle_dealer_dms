@@ -80,8 +80,8 @@ export function forceAccessPausedSignOut(message, { broadcast = true } = {}) {
   for (const storage of [localStorage, sessionStorage]) {
     storage.removeItem(TOKEN_KEY)
     storage.removeItem(REFRESH_TOKEN_KEY)
+    storage.removeItem(USER_KEY)
   }
-  localStorage.removeItem(USER_KEY)
 
   announce(notice, true)
 

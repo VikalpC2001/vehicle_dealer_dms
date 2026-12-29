@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Loader2, ScanLine, FileText, X } from 'lucide-react'
+import { useState } from 'react'
+import { Loader2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -12,20 +12,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { MobileInput } from '@/components/common/MobileInput'
-import { ImageCropperDialog } from './ImageCropperDialog'
 import { IdScanOverlay } from './IdScanOverlay'
-import { uploadService, validateImageFile } from '@/services/uploadService'
-import { aiService } from '@/services/aiService'
-import {
-  DOCUMENT_MIME_TYPES,
-  SAME_AS_MOBILE_MESSAGE,
-  isPdfFile,
-  isSameAsMobile,
-  mapIdProofToPerson,
-  toAlternateMobile,
-} from '@/lib/vehicleProcess'
-import { getErrorMessage } from '@/lib/authErrors'
-import { toast } from '@/hooks/use-toast'
+import { IdProofField } from './IdProofField'
+import { useIdProofCapture } from '@/hooks/useIdProofCapture'
+import { SAME_AS_MOBILE_MESSAGE, isSameAsMobile, toAlternateMobile } from '@/lib/vehicleProcess'
 import { MOBILE_MESSAGE, MOBILE_PATTERN } from '@/lib/inputMasks'
 import { t } from '@/i18n'
 
@@ -39,7 +29,9 @@ const EMPTY = { personName: '', mobileNumber: '', alternateMobile: '', address: 
  *
  * A single "Upload Buyer ID" action does both jobs: for an image it crops → runs ID OCR to auto-fill
  * name & address → and stores that same image as the buyer's ID (`buyerIdImageName`); a PDF is stored
- * as-is (no OCR). Re-uploading replaces the stored ID. The server links the ID to the new buyer.
+ * as-is (no OCR). Re-uploading replaces the stored ID. The server links the ID to the new buyer. When
+ * the "Buyer ID" category captures both sides, front + back are combined into that one image (see
+ * `useIdProofCapture`).
  *
  * The parent remounts this via a changing `key` on each open (see PersonsPanel), so state starts
  * fresh every time — no reset-on-open effect, and an upload abandoned in a prior open can't leak
@@ -53,97 +45,18 @@ const EMPTY = { personName: '', mobileNumber: '', alternateMobile: '', address: 
  */
 export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
   const [form, setForm] = useState(EMPTY)
-  const [busy, setBusy] = useState(false) // OCR/upload in progress
-  const [scanState, setScanState] = useState(null) // 'scanning' | 'failed' → ID-scan overlay
-  const [buyerIdImageName, setBuyerIdImageName] = useState('')
-  const [idFileName, setIdFileName] = useState('')
-  const [cropFile, setCropFile] = useState(null)
-  const fileRef = useRef(null)
-  // Set when the user bails to manual entry mid-scan, so a late OCR result doesn't clobber their
-  // typing or re-show the overlay.
-  const scanDismissedRef = useRef(false)
-
-  const dismissScan = () => {
-    scanDismissedRef.current = true
-    setScanState(null)
-  }
-
-  const applyOcr = (fields) =>
-    setForm((f) => ({
-      ...f,
-      personName: fields.name || f.personName,
-      address: fields.address || f.address,
-    }))
-
-  const handleIdFile = (e) => {
-    const file = e.target.files?.[0]
-    if (fileRef.current) fileRef.current.value = ''
-    if (!file) return
-    const check = validateImageFile(file)
-    if (!check.ok) {
-      toast({ title: t('Invalid file'), description: check.error, variant: 'destructive' })
-      return
-    }
-    if (isPdfFile(file)) {
-      void storeId(file, file.name) // PDF: store as ID, no OCR
-    } else {
-      setCropFile(file) // image: crop → OCR + store
-    }
-  }
-
-  // Store a file as the buyer's ID (final image, or a PDF).
-  const storeId = async (file, name) => {
-    setBusy(true)
-    try {
-      const { fileKey } = await uploadService.uploadImage(file)
-      setBuyerIdImageName(fileKey)
-      setIdFileName(name)
-    } catch (err) {
-      toast({ title: t('ID upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  // After cropping an image: run ID OCR (best-effort auto-fill) AND store it as the buyer's ID.
-  const handleCropped = async (cropped) => {
-    setCropFile(null)
-    setBusy(true)
-    scanDismissedRef.current = false
-    setScanState('scanning') // show the ID-scan animation while OCR runs
-    try {
-      try {
-        const data = await aiService.analyzeIdProof(cropped)
-        const fields = mapIdProofToPerson(data)
-        if (scanDismissedRef.current) {
-          // User already bailed to manual entry — don't overwrite what they're typing.
-        } else if (fields.name || fields.address) {
-          applyOcr(fields)
-          setScanState(null) // got something → hide the animation
-          toast({ title: t('Details captured from ID'), variant: 'success' })
-        } else {
-          // The backend returns 200 with all-null fields for an unreadable ID (not an error), so an
-          // empty result means nothing was read → offer manual entry instead of a false "captured".
-          setScanState('failed')
-        }
-      } catch {
-        // OCR is best-effort — keep the file; the overlay offers manual entry.
-        if (!scanDismissedRef.current) setScanState('failed')
-      }
-      const { fileKey } = await uploadService.uploadImage(cropped)
-      setBuyerIdImageName(fileKey)
-      setIdFileName('buyer-id.webp')
-    } catch (err) {
-      toast({ title: t('ID upload failed'), description: getErrorMessage(err) || err.message, variant: 'destructive' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const removeId = () => {
-    setBuyerIdImageName('')
-    setIdFileName('')
-  }
+  // Optional buyer ID: OCR fills the name & address (a two-sided "Buyer ID": front + back combined).
+  const idCapture = useIdProofCapture({
+    personType: 'BUYER',
+    onFields: (fields) =>
+      setForm((f) => ({
+        ...f,
+        personName: fields.name || f.personName,
+        address: fields.address || f.address,
+      })),
+  })
+  const busy = idCapture.busy
+  const buyerIdImageName = idCapture.idImageName
 
   const mobileInvalid = form.mobileNumber.length > 0 && !MOBILE_PATTERN.test(form.mobileNumber)
   // The optional other number: empty, or 10 digits that differ from the mobile.
@@ -180,50 +93,13 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
           </DialogHeader>
           <div className="relative">
           <form onSubmit={submit} className="space-y-4">
-            <div className="space-y-2">
-              <Label>{t('Buyer ID (auto-fills from an image)')}</Label>
-              {buyerIdImageName ? (
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{idFileName || t('ID uploaded')}</span>
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-                      {t('Replace')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('Remove ID')}
-                      disabled={busy}
-                      onClick={removeId}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-                  {busy ? (
-                    <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Processing…')}</>
-                  ) : (
-                    <><ScanLine className="mr-1.5 h-4 w-4" /> {t('Upload Buyer ID (PDF/image)')}</>
-                  )}
-                </Button>
-              )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept={DOCUMENT_MIME_TYPES.join(',')}
-                className="hidden"
-                onChange={handleIdFile}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('Image IDs are auto-read to fill name & address; PDFs are stored as-is.')}
-              </p>
-            </div>
+            <IdProofField
+              capture={idCapture}
+              idPrefix="cb-buyer-id"
+              label={t('Buyer ID (auto-fills from an image)')}
+              uploadLabel={t('Upload Buyer ID (PDF/image)')}
+              helpText={t('Image IDs are auto-read to fill name & address; PDFs are stored as-is.')}
+            />
 
             <div className="space-y-2">
               <Label htmlFor="cb-name">{t('Name')}</Label>
@@ -270,18 +146,10 @@ export function ChangeBuyerDialog({ open, onOpenChange, onSubmit, loading }) {
             </Button>
           </form>
           {/* ID-scan animation while an uploaded ID is OCR-read; offers manual entry on failure. */}
-          <IdScanOverlay status={scanState} onManual={dismissScan} />
+          <IdScanOverlay status={idCapture.scanState} onManual={idCapture.dismissScan} />
           </div>
         </DialogContent>
       </Dialog>
-
-      <ImageCropperDialog
-        open={Boolean(cropFile)}
-        file={cropFile}
-        fileName="buyer-id.webp"
-        onCancel={() => setCropFile(null)}
-        onCropped={handleCropped}
-      />
     </>
   )
 }
