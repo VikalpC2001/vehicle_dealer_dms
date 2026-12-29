@@ -14,7 +14,7 @@
 - ✅ **Documents & OCR (partial)** — categorized uploads + Gemini extraction service.
 - ✅ **RBAC framework** — Module/Page/PageAction/Role/RolePermission/UserRole, `RoleType DEALER|AGENT`, default-deny, sync endpoints.
 - ✅ **Master data** — states, cities, RTO services, upload categories.
-- ✅ **Super-Admin frontend** — dashboard, dealers, users, requests, subscriptions, state/city, settings (some screens still on mock data — see frontend `FRONTEND_INTEGRATION.md`).
+- ✅ **Super-Admin frontend** — dashboard (live `GET /platform-stats`), registration requests, dealers, agents, RTO services, document categories, state/city, subscriptions, settings. No mock screens remain (the mock Users, Notifications and Activity Logs pages were removed on 2026-12-29).
 
 ---
 
@@ -27,7 +27,7 @@
 - **Depends on:** nothing. Good first enhancement.
 
 ### 2. ❌ Subscription + approval workflow
-- **Today:** only `Dealer.isSubscribe` boolean; the super-admin Subscriptions/Requests screens are **mock**.
+- **Today:** only the `isSubscribe` boolean (dealers and agents, switched on the live Subscriptions page) and the self-registration approval gate (live Requests page). No plans, limits or billing yet.
 - **Work:** add `SubscriptionPlan` (limits: vehicles/employees/agents) and `Subscription` (party, plan, status `PENDING|ACTIVE|EXPIRED|REJECTED`, dates). Sign-up creates a pending request → super admin approves → access granted. Both dealers and agents subscribe.
 - **Layers:** new models + migration; repository/service/controller/routes slice; RBAC pages; frontend Requests/Subscriptions move mock→live.
 - **Depends on:** an explicit Agent identity (item 4) for agent subscriptions.

@@ -4958,3 +4958,32 @@ Success `201`: `{ emailId, registerAs }`. Then verify via `POST /auth/verify-otp
 ### POST /api/v1/registrations/:kind/:id/reject
 
 **Super-admin.** Reject a registration with an optional reason (emailed). Body: `{ reason? }`. Sets `REJECTED`. Errors: `4065`, `4038`.
+
+## Platform stats (super-admin dashboard)
+
+### GET /api/v1/platform-stats
+
+**Super-admin.** Live numbers for the super-admin dashboard. No query parameters. Errors: `4038` (not the super-admin).
+
+Firms counted are **real** dealers/agents the super-admin can see: agent-owned placeholder dealers are left out, and so are abandoned self-registrations (email never verified), the same rule as `GET /registrations`. Vehicle processes in the Bin (`deletedAt` set) are left out. Months are calendar months in the server's time zone (`TZ`, `Asia/Kolkata` in production). A firm counts in the month it was **created** (the approval date is not stored).
+
+Success `200` — `data`:
+
+```json
+{
+  "dealers": { "total": 12, "active": 11, "paused": 1, "subscribed": 10, "pending": 2, "rejected": 1, "newThisMonth": 3, "newLastMonth": 1 },
+  "agents":  { "total": 8,  "active": 8,  "paused": 0, "subscribed": 5,  "pending": 1, "rejected": 0, "newThisMonth": 1, "newLastMonth": 2 },
+  "processes": { "total": 140, "open": 60, "sold": 50, "complete": 25, "scrap": 5, "thisMonth": 18, "lastMonth": 22 },
+  "months": [
+    { "month": "2026-01", "dealers": 1, "agents": 0, "processes": 9, "totalDealers": 4, "totalAgents": 3 }
+  ],
+  "recentRegistrations": [
+    { "kind": "dealer", "id": "<uuid>", "firmName": "Demo Motors", "name": "Ravi Shah", "city": "Ahmedabad", "approvalStatus": "PENDING", "createdAt": "2026-12-28T10:15:00.000Z" }
+  ]
+}
+```
+
+- `dealers` / `agents`: `total` = approved firms; `active` + `paused` split those by the access switch (`isActive`); `subscribed` = approved with `isSubscribe`; `pending` / `rejected` = waiting / refused requests; `newThisMonth` / `newLastMonth` = approved firms created in that month.
+- `processes`: active processes by lifecycle status (`open` = no status yet) and the number created this month / last month.
+- `months`: the last 12 months, oldest first, this month included. `dealers` / `agents` = sign-ups that month (any approval state); `processes` = processes created; `totalDealers` / `totalAgents` = approved firms at the end of that month (running total).
+- `recentRegistrations`: the 6 newest dealers/agents (any approval state), newest first. `name` is the dealer/agent person name.

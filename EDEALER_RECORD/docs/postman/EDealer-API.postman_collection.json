@@ -4687,6 +4687,20 @@
           }
         }
       ]
+    },
+    {
+      "name": "Platform stats",
+      "item": [
+        {
+          "name": "Super-admin dashboard stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/platform-stats",
+            "description": "SUPER-ADMIN. Live dashboard numbers: dealers/agents (approved, active, paused, subscribed, pending, rejected, new this/last month), vehicle processes by status, the last 12 months (sign-ups, running totals, new processes) and the 6 newest sign-ups. Placeholder dealers, abandoned sign-ups and processes in the Bin are left out. 403/4038 for anyone else."
+          }
+        }
+      ]
     }
   ]
 }

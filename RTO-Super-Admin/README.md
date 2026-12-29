@@ -38,12 +38,10 @@ Login endpoint: `POST /auth/login`
 
 - JWT authentication with protected routes
 - Dark / light mode
-- Dashboard with KPI cards and analytics charts
-- User management (dealers, agents, approvals)
-- Request management with approval workflow
-- Subscription monitoring
-- Notification center
-- Activity logs
+- Dashboard with live platform numbers and charts (dealers, agents, requests, subscriptions, vehicle processes)
+- Dealer and agent management
+- Registration requests with an approval workflow
+- Subscription switches for dealers and agents
 - Settings & profile management
 
 ## Environment Variables
@@ -72,7 +70,6 @@ src/
 ├── context/         # Auth & Theme providers
 ├── hooks/           # Custom hooks
 ├── services/        # API service layer
-├── data/            # Mock data
 └── lib/             # Utils & constants
 ```
 

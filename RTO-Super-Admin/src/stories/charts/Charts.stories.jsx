@@ -1,8 +1,8 @@
 import { DealerGrowthChart } from '@/components/charts/DealerGrowthChart'
 import { AgentGrowthChart } from '@/components/charts/AgentGrowthChart'
-import { RevenueChart } from '@/components/charts/RevenueChart'
+import { ProcessChart } from '@/components/charts/ProcessChart'
 import { RegistrationChart } from '@/components/charts/RegistrationChart'
-import { dealerGrowthData, agentGrowthData, revenueData, registrationData } from '@/data/mockData'
+import { dealerGrowthData, agentGrowthData, processData, registrationData } from '@/stories/sampleData'
 
 const meta = {
   title: 'Charts/Analytics',
@@ -19,8 +19,8 @@ export const AgentGrowth = {
   render: () => <div className="w-full max-w-xl"><AgentGrowthChart data={agentGrowthData} /></div>,
 }
 
-export const Revenue = {
-  render: () => <div className="w-full max-w-xl"><RevenueChart data={revenueData} /></div>,
+export const VehicleProcesses = {
+  render: () => <div className="w-full max-w-xl"><ProcessChart data={processData} /></div>,
 }
 
 export const Registrations = {
@@ -32,7 +32,7 @@ export const DashboardGrid = {
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full max-w-5xl">
       <DealerGrowthChart data={dealerGrowthData} />
       <AgentGrowthChart data={agentGrowthData} />
-      <RevenueChart data={revenueData} />
+      <ProcessChart data={processData} />
       <RegistrationChart data={registrationData} />
     </div>
   ),

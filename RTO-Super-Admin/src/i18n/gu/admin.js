@@ -1,25 +1,28 @@
 /** Gujarati entries — see ../README.md. English text (exactly as in the code) → Gujarati. */
 export default {
   // Dashboard
-  'Manage Users': 'યુઝરો મેનેજ કરો',
   'View Requests': 'વિનંતીઓ જુઓ',
   'Total Dealers': 'કુલ ડીલરો',
   'Total Agents': 'કુલ એજન્ટો',
   'Active Subscriptions': 'સક્રિય સબ્સ્ક્રિપ્શન',
   'Pending Requests': 'બાકી વિનંતીઓ',
   'Welcome Back, {name}': 'ફરી સ્વાગત છે, {name}',
-  'Quick Action': 'ઝડપી ક્રિયા',
   'Quick Actions': 'ઝડપી ક્રિયાઓ',
-  'Recent Activity': 'તાજેતરની પ્રવૃત્તિ',
-  '{user} · by {admin}': '{user} · {admin} દ્વારા',
+  'Recent Registrations': 'તાજેતરની નોંધણીઓ',
+  'No dealers or agents yet.': 'હજુ કોઈ ડીલર કે એજન્ટ નથી.',
+  'Could not load the dashboard': 'ડેશબોર્ડ લોડ થઈ શક્યું નહીં',
+  'this month': 'આ મહિને',
+  '{count} last month': 'ગયા મહિને {count}',
+  '{active} active · {paused} paused': '{active} સક્રિય · {paused} અટકાવેલ',
+  'Dealers: {dealers} · Agents: {agents}': 'ડીલર: {dealers} · એજન્ટ: {agents}',
+  'No status set yet': 'હજુ કોઈ સ્ટેટસ નથી',
+  '{count} scrap': '{count} સ્ક્રેપ',
 
   // Charts (titles, axis, tooltip series names)
   'Agent Growth': 'એજન્ટોનો વધારો',
   'Dealer Growth': 'ડીલરોનો વધારો',
   'Monthly Registrations': 'માસિક નોંધણીઓ',
-  'Subscription Revenue': 'સબ્સ્ક્રિપ્શનની આવક',
-  '₹{amount}L': '₹{amount} લાખ',
-  revenue: 'આવક',
+  'New Vehicle Processes': 'નવી વાહન પ્રોસેસ',
 
   // Dealers
   'Dealer added': 'ડીલર ઉમેરાયો',
@@ -101,52 +104,6 @@ export default {
   'Delete Agent': 'એજન્ટ કાઢી નાખો',
   'Pause Agent Access': 'એજન્ટનો ઍક્સેસ અટકાવો',
 
-  // Users (mock list) and user details
-  'All Users': 'બધા યુઝરો',
-  'Pending Approval': 'મંજૂરી બાકી',
-  Suspended: 'સસ્પેન્ડ કરેલ',
-  'User status updated.': 'યુઝરની સ્થિતિ અપડેટ થઈ.',
-  Deleted: 'કાઢી નાખ્યું',
-  'User has been removed.': 'યુઝરને દૂર કરવામાં આવ્યો છે.',
-  'User Name': 'યુઝરનું નામ',
-  Role: 'ભૂમિકા',
-  'Subscription Plan': 'સબ્સ્ક્રિપ્શન પ્લાન',
-  'User Management': 'યુઝર મેનેજમેન્ટ',
-  'Manage dealers, agents, and approvals': 'ડીલરો, એજન્ટો અને મંજૂરીઓનું સંચાલન કરો',
-  'Search users...': 'યુઝરો શોધો...',
-  'No users found': 'કોઈ યુઝર મળ્યો નથી',
-  'Try adjusting your search or tab filter.': 'તમારી શોધ અથવા ટૅબ ફિલ્ટર બદલીને જુઓ.',
-  'Delete User': 'યુઝર કાઢી નાખો',
-  'Suspend User': 'યુઝરને સસ્પેન્ડ કરો',
-  'Are you sure you want to delete {name}? This action will be logged.':
-    'શું તમે ખરેખર {name} ને કાઢી નાખવા માંગો છો? આ ક્રિયાની નોંધ રાખવામાં આવશે.',
-  'Are you sure you want to suspend {name}? This action will be logged.':
-    'શું તમે ખરેખર {name} ને સસ્પેન્ડ કરવા માંગો છો? આ ક્રિયાની નોંધ રાખવામાં આવશે.',
-  Suspend: 'સસ્પેન્ડ કરો',
-  'Back to Users': 'યુઝરો પર પાછા',
-  'Joined {date}': '{date} થી જોડાયેલ',
-  'Are you sure you want to approve {name}?': 'શું તમે ખરેખર {name} ને મંજૂર કરવા માંગો છો?',
-  'Are you sure you want to reject {name}?': 'શું તમે ખરેખર {name} ને નામંજૂર કરવા માંગો છો?',
-  'Are you sure you want to suspend {name}?': 'શું તમે ખરેખર {name} ને સસ્પેન્ડ કરવા માંગો છો?',
-  Activate: 'સક્રિય કરો',
-  'Are you sure you want to activate {name}?': 'શું તમે ખરેખર {name} ને સક્રિય કરવા માંગો છો?',
-  'Personal Details': 'વ્યક્તિગત વિગતો',
-  'Business Details': 'વ્યવસાયની વિગતો',
-  Company: 'કંપની',
-  'GST Number': 'GST નંબર',
-  'License Number': 'લાઇસન્સ નંબર',
-  Subscription: 'સબ્સ્ક્રિપ્શન',
-  'Current Plan': 'હાલનો પ્લાન',
-  'Start Date': 'શરૂઆતની તારીખ',
-  'Expiry Date': 'સમાપ્તિ તારીખ',
-  'Remaining Days': 'બાકી દિવસો',
-  'Subscription Progress': 'સબ્સ્ક્રિપ્શનની પ્રગતિ',
-  'Payment History': 'ચુકવણીનો ઇતિહાસ',
-  '{plan} Plan': '{plan} પ્લાન',
-  'Renew Subscription': 'સબ્સ્ક્રિપ્શન રિન્યૂ કરો',
-  'Are you sure you want to renew subscription {name}?': 'શું તમે ખરેખર {name} નું સબ્સ્ક્રિપ્શન રિન્યૂ કરવા માંગો છો?',
-  'Confirm Action': 'ક્રિયાની પુષ્ટિ કરો',
-
   // Roles & permissions
   "You don't have access to manage roles": 'તમને ભૂમિકાઓ મેનેજ કરવાનો ઍક્સેસ નથી',
   'Ask a dealership owner to grant you the “Manage roles & permissions” capability.':
@@ -214,26 +171,6 @@ export default {
   'View khata/ledger': 'ખાતાવહી જુઓ',
   'View vehicle payments, pending amounts & banks': 'વાહનની ચુકવણીઓ, બાકી રકમ અને બેંકો જુઓ',
   'Record payments, set sale terms & manage banks': 'ચુકવણી નોંધો, વેચાણની શરતો નક્કી કરો અને બેંકો મેનેજ કરો',
-
-  // Requests (mock)
-  'Request Updated': 'વિનંતી અપડેટ થઈ',
-  'The request status has been changed.': 'વિનંતીની સ્થિતિ બદલાઈ ગઈ છે.',
-  'Request ID': 'વિનંતી ID',
-  Priority: 'પ્રાથમિકતા',
-  'Approve Request': 'વિનંતી મંજૂર કરો',
-  'Are you sure you want to approve request {id}?': 'શું તમે ખરેખર વિનંતી {id} મંજૂર કરવા માંગો છો?',
-  'Reject Request': 'વિનંતી નામંજૂર કરો',
-  'Are you sure you want to reject request {id}?': 'શું તમે ખરેખર વિનંતી {id} નામંજૂર કરવા માંગો છો?',
-  'Assign Request': 'વિનંતી સોંપો',
-  'Are you sure you want to assign request {id}?': 'શું તમે ખરેખર વિનંતી {id} સોંપવા માંગો છો?',
-  'Request Management': 'વિનંતી મેનેજમેન્ટ',
-  'Review and process dealer & agent requests': 'ડીલર અને એજન્ટની વિનંતીઓ તપાસો અને આગળ વધારો',
-  'Search requests...': 'વિનંતીઓ શોધો...',
-  'Filter status': 'સ્થિતિ પ્રમાણે ફિલ્ટર',
-  'All Status': 'બધી સ્થિતિ',
-  'In Progress': 'પ્રગતિમાં',
-  'No requests found': 'કોઈ વિનંતી મળી નથી',
-  'Try adjusting your search or status filter.': 'તમારી શોધ અથવા સ્થિતિ ફિલ્ટર બદલીને જુઓ.',
 
   // Registration requests
   'Registration approved': 'નોંધણી મંજૂર થઈ',
@@ -443,23 +380,6 @@ export default {
   'Max Login Attempts': 'લૉગિનના વધુમાં વધુ પ્રયાસ',
   'Data Retention (days)': 'ડેટા સાચવવાનો સમય (દિવસ)',
   'Save Settings': 'સેટિંગ્સ સાચવો',
-
-  // Notifications (mock)
-  'All marked as read': 'બધી સૂચનાઓ વાંચેલી કરી',
-  'Stay updated on platform activity': 'પ્લેટફોર્મની પ્રવૃત્તિથી માહિતગાર રહો',
-  'Mark All Read': 'બધી વાંચેલી કરો',
-  Unread: 'ન વાંચેલી',
-  'No notifications': 'કોઈ સૂચના નથી',
-  "You're all caught up. New alerts will appear here.": 'તમે બધું જોઈ લીધું છે. નવા એલર્ટ અહીં દેખાશે.',
-  'Mark Read': 'વાંચેલી કરો',
-
-  // Activity logs (mock)
-  'Track all admin actions and system events': 'બધી એડમિન ક્રિયાઓ અને સિસ્ટમ ઘટનાઓ પર નજર રાખો',
-  'Search logs...': 'લૉગ શોધો...',
-  'No activity logs found': 'કોઈ પ્રવૃત્તિ લૉગ મળ્યો નથી',
-  'Try a different search term.': 'બીજો શબ્દ શોધી જુઓ.',
-  'Activity will appear here as actions are logged.': 'ક્રિયાઓ નોંધાતી જશે તેમ પ્રવૃત્તિ અહીં દેખાશે.',
-  'User: {user} · Admin: {admin}': 'યુઝર: {user} · એડમિન: {admin}',
 
   // Dealer / agent forms
   'Dealer name is required': 'ડીલરનું નામ જરૂરી છે',

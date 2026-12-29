@@ -43,8 +43,7 @@ src/
   hooks/         useDebounce, use-toast
   services/      <x>Service.js (axios via @/services/api)
   lib/           utils.js (cn, formatters, downloadCSV), constants.js, pagination.js, authErrors.js
-  data/          mockData.js
-  stories/       Storybook stories mirroring components
+  stories/       Storybook stories mirroring components (+ sampleData.js: sample rows for stories only)
 ```
 
 The tree is organized by feature-domain, **not** atomic folders. New **shared/UI** components follow an atomic-design *taxonomy* (see COMPONENT_GUIDE) without renaming the existing tree.
@@ -76,8 +75,8 @@ The whole app runs in English (default) or Gujarati, picked in the top bar or on
 
 ## Service status (live vs mock) — state which you target
 
-- **Live (real API):** `authService`, `dealerService`, `stateService`, `cityService`.
-- **Mock (`src/data/mockData.js`):** `userService`, `dashboardService`, `requestService`, `notificationService`. Migrate these with the `connect-mock-to-live-api` skill once the backend endpoints exist.
+- **Every service is live.** The last mock ones were removed on 2026-12-29: `dashboardService` now reads `GET /platform-stats`; the mock Users, Notifications, Activity Logs and old Requests pages (and `userService`, `notificationService`, `requestService`, `src/data/mockData.js`) were deleted. Registration requests are the live `/requests` page (`registrationService`).
+- Don't add fake/sample data to the app. Sample rows for Storybook live in `src/stories/sampleData.js` only.
 
 ## Storybook & accessibility
 

@@ -1,6 +1,6 @@
 # Frontend Integration Guide
 
-How the app talks to the backend, how server state is managed, which services are still mock, and how role-gated dealer/agent views will be added. Backend contract is in [`../../EDEALER_RECORD/docs/api/API.md`](../../EDEALER_RECORD/docs/api/API.md) and [`API_CONVENTIONS.md`](../../EDEALER_RECORD/docs/API_CONVENTIONS.md).
+How the app talks to the backend, how server state is managed, and how role-gated dealer/agent views will be added. Backend contract is in [`../../EDEALER_RECORD/docs/api/API.md`](../../EDEALER_RECORD/docs/api/API.md) and [`API_CONVENTIONS.md`](../../EDEALER_RECORD/docs/API_CONVENTIONS.md).
 
 ## The axios instance ([`src/services/api.js`](../src/services/api.js))
 
@@ -49,21 +49,9 @@ Why the helpers: the backend wraps payloads in `data`, and lists in `data.data` 
 - **Mutations:** `onSuccess` → `invalidateQueries({ queryKey: ['resource'] })` + success `toast`; `onError` → destructive `toast` with `getErrorMessage(err)`. Map field errors in the **form** via `parseValidationErrors`.
 - Page sizes: `PAGE_SIZE.client` (8), `PAGE_SIZE.crud` (10), `PAGE_SIZE.location` (50) from `@/lib/pagination`.
 
-## Mock → live migration map
+## Live data only
 
-These services currently return data from `src/data/mockData.js`. Migrate each with the `connect-mock-to-live-api` skill once the backend endpoint exists; **keep the existing return shape** so pages don't change.
-
-| Mock service | Becomes live against | Backend status |
-|---|---|---|
-| `dealerService` | `/dealers` (CRUD) | ✅ already live |
-| `stateService` / `cityService` | `/states`, `/cities` | ✅ already live |
-| `authService` | `/auth/*` | ✅ already live |
-| `userService` | `/dealer-wise-users`, `/users` (RBAC user mgmt) | 🟡 partial — confirm endpoints in API.md |
-| `dashboardService` | a stats endpoint (not built) | ❌ backend work first |
-| `requestService` | subscription/approval endpoints | ❌ net-new (ROADMAP item 2) |
-| `notificationService` | notifications endpoints | ❌ net-new (ROADMAP item 6) |
-
-Before migrating a service, **verify the endpoint exists in `API.md`**; if not, the backend slice is a prerequisite (use the backend tooling first).
+Every service calls the real API — there are no mock services left (the last ones were removed on 2026-12-29). The super-admin dashboard reads `GET /platform-stats` through `dashboardService.getPlatformStats()`. Before building a screen, **verify the endpoint exists in `API.md`**; if not, the backend slice comes first (use the backend tooling). Sample rows for Storybook stories live in `src/stories/sampleData.js` and must not be imported by the app.
 
 ## Role-gating plan (dealer / agent views — not built yet)
 

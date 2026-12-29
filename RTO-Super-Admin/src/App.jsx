@@ -16,11 +16,7 @@ import ResetPassword from '@/pages/ResetPassword'
 import StateCity from '@/pages/StateCity'
 import Dealers from '@/pages/Dealers'
 import Dashboard from '@/pages/Dashboard'
-import Users from '@/pages/Users'
-import UserDetails from '@/pages/UserDetails'
 import Subscriptions from '@/pages/Subscriptions'
-import Notifications from '@/pages/Notifications'
-import ActivityLogs from '@/pages/ActivityLogs'
 import Settings from '@/pages/Settings'
 import Profile from '@/pages/Profile'
 import NoAccess from '@/pages/NoAccess'
@@ -96,11 +92,7 @@ export default function App() {
                 <Route path="/rto-services" element={<RtoServices />} />
                 <Route path="/document-categories" element={<DocumentCategories />} />
                 <Route path="/state-city" element={<StateCity />} />
-                <Route path="/users" element={<Users />} />
-                <Route path="/users/:id" element={<UserDetails />} />
                 <Route path="/subscriptions" element={<Subscriptions />} />
-                <Route path="/notifications" element={<Notifications />} />
-                <Route path="/activity" element={<ActivityLogs />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/profile" element={<Profile />} />
               </Route>

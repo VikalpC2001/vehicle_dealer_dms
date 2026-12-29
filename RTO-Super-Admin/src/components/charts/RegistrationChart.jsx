@@ -15,7 +15,7 @@ export function RegistrationChart({ data }) {
             <BarChart data={data}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
               <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} tickFormatter={(v) => localDigits(v)} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} tickFormatter={(v) => localDigits(v)} />
               <Tooltip formatter={(v) => localDigits(v)} contentStyle={{ borderRadius: '8px', border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }} />
               <Legend />
               <Bar dataKey="dealers" fill="#2563EB" radius={[4, 4, 0, 0]} name={t('Dealers')} />

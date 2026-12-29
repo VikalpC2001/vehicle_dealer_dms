@@ -1,15 +1,15 @@
 ---
 name: connect-mock-to-live-api
 description: >-
-  Convert a mock service in RTO-Super-Admin (userService, dashboardService, requestService,
-  notificationService) to call the live backend API, preserving the existing return shape so pages
-  don't break. Use when the user says "connect X service to the API", "make userService real", or
+  Convert a mock service in RTO-Super-Admin to call the live backend API, preserving the existing
+  return shape so pages don't break. (As of 2026-12-29 no mock services remain — use this only if a
+  new one is added.) Use when the user says "connect X service to the API", "make userService real", or
   "replace mock data with the backend".
 ---
 
 # Connect a mock service to the live API (RTO-Super-Admin)
 
-The app has live services (auth, dealer, state, city) and mock ones (`userService`, `dashboardService`, `requestService`, `notificationService`) backed by `src/data/mockData.js`. This skill migrates one mock service to the real API **without changing the shape the pages already consume**.
+As of 2026-12-29 every service is live and `src/data/mockData.js` is gone (the old `userService`, `dashboardService`, `requestService` and `notificationService` mocks were removed or connected). If a new mock service is ever added, this skill migrates one mock service to the real API **without changing the shape the pages already consume**.
 
 ## 0. Read first
 - `RTO-Super-Admin/docs/FRONTEND_INTEGRATION.md` (the mock→live map) and `src/services/dealerService.js` (the live template with `unwrap`/`normalizeListResponse`/`getXId`).

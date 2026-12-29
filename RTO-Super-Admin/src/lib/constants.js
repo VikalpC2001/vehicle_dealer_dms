@@ -76,10 +76,7 @@ export const NAV_ITEMS = [
   { label: t('RTO Services'), path: '/rto-services', icon: 'ClipboardList' },
   { label: t('Document Categories'), path: '/document-categories', icon: 'FileStack' },
   { label: t('State & City'), path: '/state-city', icon: 'MapPin' },
-  { label: t('Users'), path: '/users', icon: 'Users' },
   { label: t('Subscriptions'), path: '/subscriptions', icon: 'CreditCard' },
-  { label: t('Notifications'), path: '/notifications', icon: 'Bell' },
-  { label: t('Activity Logs'), path: '/activity', icon: 'Activity' },
   { label: t('Settings'), path: '/settings', icon: 'Settings' },
 ]
 

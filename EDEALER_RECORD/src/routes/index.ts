@@ -36,6 +36,7 @@ import khataRoutes from './khata.routes';
 import registrationRoutes from './registration.routes';
 import processPaymentRoutes from './process-payment.routes';
 import dealerBankRoutes from './dealer-bank.routes';
+import platformStatsRoutes from './platform-stats.routes';
 
 const router = Router();
 
@@ -82,5 +83,6 @@ router.use('/khata', khataRoutes);
 router.use('/registrations', registrationRoutes);
 router.use('/process-payments', processPaymentRoutes);
 router.use('/dealer-banks', dealerBankRoutes);
+router.use('/platform-stats', platformStatsRoutes);
 
 export default router;
