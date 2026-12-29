@@ -80,6 +80,30 @@ export const resetPasswordBodySchema = z.object({
   }),
 });
 
+/** PATCH /auth/me — the signed-in user edits their own name and/or mobile number (email is fixed). */
+export const updateMeBodySchema = z.object({
+  body: z
+    .object({
+      userName: z.string().trim().min(1, 'Name is required').max(255),
+      mobileNo: z
+        .string()
+        .trim()
+        .regex(/^[0-9]{10}$/, 'Mobile number must be 10 digits'),
+    })
+    .partial()
+    .refine((b) => b.userName !== undefined || b.mobileNo !== undefined, {
+      message: 'Nothing to update',
+    }),
+});
+
+/** POST /auth/change-password — the signed-in user changes their password (current one required). */
+export const changePasswordBodySchema = z.object({
+  body: z.object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: z.string().min(8, 'Password must be at least 8 characters'),
+  }),
+});
+
 export type RegisterBody = z.infer<typeof registerBodySchema>['body'];
 export type LoginBody = z.infer<typeof loginBodySchema>['body'];
 export type RefreshBody = z.infer<typeof refreshBodySchema>['body'];
@@ -91,3 +115,5 @@ export type VerifyOtpBody = z.infer<typeof verifyOtpBodySchema>['body'];
 export type ResendOtpBody = z.infer<typeof resendOtpBodySchema>['body'];
 export type ForgotPasswordBody = z.infer<typeof forgotPasswordBodySchema>['body'];
 export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>['body'];
+export type UpdateMeBody = z.infer<typeof updateMeBodySchema>['body'];
+export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>['body'];

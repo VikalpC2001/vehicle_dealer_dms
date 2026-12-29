@@ -29,6 +29,7 @@ import { AppError } from '../utils/app-error';
 import { Role } from '../types';
 import { getPrimaryDealerIdForUser } from '../services/dealer-wise-user.service';
 import { getPrimaryAgentIdForUser } from '../services/agent-wise-user.service';
+import { updateOwnProfile, changeOwnPassword } from '../services/account.service';
 import type {
   LoginBody,
   RegisterBody,
@@ -41,6 +42,8 @@ import type {
   ForgotPasswordBody,
   ResetPasswordBody,
   RefreshBody,
+  UpdateMeBody,
+  ChangePasswordBody,
 } from '../validations/auth.validation';
 import type { RegistrationResponseJSON } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
@@ -49,11 +52,22 @@ import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
  * Builds the `user` object for password or passkey login, including `dealerId` from `DealerWiseUser` (at most one row per user).
  */
 const buildLoginUserPayload = async (
-  user: Pick<User, 'userId' | 'emailId' | 'userName' | 'emailVerified' | 'isSuperAdmin'>,
+  user: Pick<
+    User,
+    | 'userId'
+    | 'emailId'
+    | 'userName'
+    | 'mobileNo'
+    | 'emailVerified'
+    | 'isSuperAdmin'
+    | 'creationDate'
+  >,
 ): Promise<{
   userId: string;
   emailId: string;
   userName: string;
+  mobileNo: string;
+  createdAt: Date;
   emailVerified: boolean;
   dealerId: string | null;
   agentId: string | null;
@@ -70,6 +84,8 @@ const buildLoginUserPayload = async (
     userId: user.userId,
     emailId: user.emailId,
     userName: user.userName,
+    mobileNo: user.mobileNo,
+    createdAt: user.creationDate,
     emailVerified: user.emailVerified,
     dealerId,
     agentId,
@@ -91,6 +107,29 @@ export async function me(req: Request, res: Response): Promise<void> {
   }
   const userPayload = await buildLoginUserPayload(user);
   sendSuccess(res, 'Current user', { user: userPayload });
+}
+
+/**
+ * PATCH /auth/me
+ * The signed-in user edits their own name and/or mobile number. Returns the same `user` shape as
+ * GET /auth/me.
+ */
+export async function updateMe(req: Request, res: Response): Promise<void> {
+  const body = req.body as UpdateMeBody;
+  const user = await updateOwnProfile(req.user.sub, body);
+  const userPayload = await buildLoginUserPayload(user);
+  sendSuccess(res, 'Profile updated', { user: userPayload });
+}
+
+/**
+ * POST /auth/change-password
+ * The signed-in user changes their password; the current password is required (400/4018 if wrong,
+ * 400/4019 if the new one is the same).
+ */
+export async function changePassword(req: Request, res: Response): Promise<void> {
+  const { currentPassword, newPassword } = req.body as ChangePasswordBody;
+  await changeOwnPassword(req.user.sub, currentPassword, newPassword);
+  sendSuccess(res, 'Password changed', {});
 }
 
 /**

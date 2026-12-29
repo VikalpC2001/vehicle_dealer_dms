@@ -53,6 +53,13 @@ export default {
     'પાસકી નોંધણી અમાન્ય છે અથવા તેની મુદત પૂરી થઈ ગઈ છે. કૃપા કરી ફરી પ્રયાસ કરો',
   'Missing challenge in clientDataJSON': 'પાસકીની માહિતી અધૂરી છે. કૃપા કરી ફરી પ્રયાસ કરો',
 
+  // Your own account (profile and password)
+  'Current password is incorrect': 'હાલનો પાસવર્ડ ખોટો છે',
+  'New password must be different from the current password': 'નવો પાસવર્ડ હાલના પાસવર્ડથી અલગ હોવો જોઈએ',
+  'Current password is required': 'હાલનો પાસવર્ડ જરૂરી છે',
+  'Mobile number must be 10 digits': 'મોબાઇલ નંબર ૧૦ અંકનો હોવો જોઈએ',
+  'Nothing to update': 'બદલવા માટે કંઈ નથી',
+
   // Account approval, access and permissions
   'Your account is pending approval': 'તમારું એકાઉન્ટ મંજૂરી માટે બાકી છે',
   'Your registration was declined': 'તમારી નોંધણી નામંજૂર કરવામાં આવી છે',

@@ -61,6 +61,8 @@ List endpoints accept `?page=&limit=` (query). `parsePagination` clamps to **pag
 | `4015` | 401 | Wrong token type for resource | auth.middleware |
 | `4016` | 401 | Password-reset session required/invalid | auth.middleware |
 | `4017` | 401 | Invalid/expired refresh token (bad signature, expired, wrong `purpose`, or unknown user) | auth (`POST /auth/refresh`) |
+| `4018` | 400 | Current password is incorrect | account (`POST /auth/change-password`) |
+| `4019` | 400 | New password is the same as the current password | account (`POST /auth/change-password`) |
 | `4020` | 402 | Agent subscription required for independent management (own placeholder dealers) | managed-dealer-scope (`assertAgentSubscribed`) |
 | `4022` | 403 | Firm access paused by the super-admin (`Dealer.isActive` / `Agent.isActive` = `false`) — sign-in refused and live sessions rejected on **every** authenticated route, `/auth` included. Message: `Your account access has been paused. Please contact the super admin.` | firm-access service (`issueUserAccessToken` sign-in gate + auth middleware live check) |
 | `4032` | 403 | `dealerId` does not match your session | dealer-scope |

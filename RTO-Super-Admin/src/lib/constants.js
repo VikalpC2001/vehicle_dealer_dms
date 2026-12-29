@@ -7,7 +7,7 @@ export const OTP_PURPOSE = {
 }
 export const TOKEN_KEY = import.meta.env.VITE_TOKEN_KEY || 'rto_admin_token'
 export const REFRESH_TOKEN_KEY = import.meta.env.VITE_REFRESH_TOKEN_KEY || 'rto_admin_refresh_token'
-// The signed-in user's profile. Always in localStorage (the tokens follow "remember me").
+// The signed-in user's profile. Kept in the same storage as the tokens (see lib/sessionStore.js).
 export const USER_KEY = 'rto_admin_user'
 
 export const USER_ROLES = {
@@ -30,14 +30,14 @@ export function homeForRole(role) {
 }
 
 /**
- * Where the header's account menu (Profile / Settings) sends each role. Dealers and agents have no
- * standalone profile page — their profile is a tab of their own Settings page (`?tab=profile`).
+ * Where the header's account menu (Profile / Settings) sends each role. No role has a standalone
+ * profile page — the profile is a tab of the role's own Settings page (`?tab=profile`).
  * Returns null for a user with no workspace.
  */
 export function accountRoutesForRole(role) {
   if (role === 'agent') return { profile: '/agent/settings?tab=profile', settings: '/agent/settings' }
   if (role === 'dealer') return { profile: '/dealer/settings?tab=profile', settings: '/dealer/settings' }
-  if (role === 'super_admin') return { profile: '/profile', settings: '/settings' }
+  if (role === 'super_admin') return { profile: '/settings?tab=profile', settings: '/settings' }
   return null
 }
 

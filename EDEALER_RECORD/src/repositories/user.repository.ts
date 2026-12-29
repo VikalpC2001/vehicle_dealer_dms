@@ -106,6 +106,30 @@ export async function findUserByEmailWithPasskeys(email: string): Promise<UserWi
 }
 
 /**
+ * Fields a signed-in user may change on their own account (email is not one of them).
+ */
+export interface UpdateUserProfileData {
+  userName?: string;
+  mobileNo?: string;
+}
+
+/**
+ * Updates the user's own name and/or mobile number.
+ *
+ * @param userId - User id.
+ * @param data - Fields to change (absent = unchanged).
+ */
+export async function updateUserProfile(
+  userId: string,
+  data: UpdateUserProfileData,
+): Promise<User> {
+  return prisma.user.update({
+    where: { userId },
+    data,
+  });
+}
+
+/**
  * Updates password hash for a user.
  *
  * @param userId - User id.

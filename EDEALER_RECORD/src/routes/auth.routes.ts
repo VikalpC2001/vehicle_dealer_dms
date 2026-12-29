@@ -6,6 +6,8 @@ import {
   register,
   login,
   me,
+  updateMe,
+  changePassword,
   refreshAccessToken,
   verifyOtp,
   resendOtp,
@@ -24,6 +26,8 @@ import {
   resendOtpBodySchema,
   forgotPasswordBodySchema,
   resetPasswordBodySchema,
+  updateMeBodySchema,
+  changePasswordBodySchema,
   passkeyRegisterOptionsBodySchema,
   passkeyRegisterVerifyBodySchema,
   passkeyLoginOptionsBodySchema,
@@ -48,6 +52,17 @@ router.post(
 
 /** Current user with fresh approval state (pending screen polls this). Allowed even when unapproved. */
 router.get('/me', authenticate, asyncHandler(me));
+
+/** The signed-in user edits their own name / mobile number (email is fixed). */
+router.patch('/me', authenticate, validate(updateMeBodySchema), asyncHandler(updateMe));
+
+/** The signed-in user changes their password (current password required). */
+router.post(
+  '/change-password',
+  authenticate,
+  validate(changePasswordBodySchema),
+  asyncHandler(changePassword),
+);
 
 /** Refresh: exchange a valid refresh token for a new access token (+ rotated refresh token) */
 router.post(

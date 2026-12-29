@@ -540,6 +540,42 @@
             "url": "{{baseUrl}}/api/v1/auth/passkey/login/verify",
             "description": "Verify WebAuthn authentication response. Returns user (same shape as password login: dealerId) and JWT."
           }
+        },
+        {
+          "name": "Update my profile (PATCH /auth/me)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"Platform Admin\",\n  \"mobileNo\": \"9876543210\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/me",
+            "description": "AUTH. The signed-in user edits their own name and/or mobile number (10 digits). Email is fixed. Returns the GET /auth/me user shape."
+          }
+        },
+        {
+          "name": "Change password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"OldPassword@1\",\n  \"newPassword\": \"NewPassword@2\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "description": "AUTH. Change your own password. 400/4018 wrong current password; 400/4019 new password same as current; 4220 new password under 8 characters."
+          }
         }
       ]
     },

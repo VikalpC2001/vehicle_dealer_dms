@@ -46,6 +46,8 @@ function normalizeAuthResponse(data) {
         id: raw.userId ?? raw.id ?? null,
         name: raw.userName ?? raw.name ?? raw.fullName ?? (raw.emailId ?? raw.email)?.split('@')[0],
         email: raw.emailId ?? raw.email ?? null,
+        mobileNo: raw.mobileNo ?? null,
+        createdAt: raw.createdAt ?? null,
         dealerId,
         agentId,
         isSuperAdmin,
@@ -95,6 +97,29 @@ export const authService = {
     const { data } = await api.get('/auth/me')
     const { user } = normalizeAuthResponse(data)
     return user
+  },
+
+  /**
+   * PATCH /auth/me — the signed-in user edits their own name and/or mobile number (email is fixed).
+   * Stores and returns the updated user.
+   *
+   * @param {{ userName?: string, mobileNo?: string }} fields
+   */
+  async updateMe(fields) {
+    const { data } = await api.patch('/auth/me', fields)
+    const { user } = normalizeAuthResponse(data)
+    if (user) storeUser(user)
+    return user
+  },
+
+  /**
+   * POST /auth/change-password — needs the current password. Errors: 400/4018 wrong current password,
+   * 400/4019 new password same as current.
+   *
+   * @param {{ currentPassword: string, newPassword: string }} body
+   */
+  async changePassword(body) {
+    await api.post('/auth/change-password', body)
   },
 
   /**

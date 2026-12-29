@@ -99,6 +99,14 @@ export function AuthProvider({ children }) {
     return updated
   }, [])
 
+  // The signed-in user edits their own name / mobile (Settings → Profile). Updates the stored user and
+  // the header straight away. Returns the fresh user.
+  const updateProfile = useCallback(async (fields) => {
+    const updated = await authService.updateMe(fields)
+    if (updated) setUser(updated)
+    return updated
+  }, [])
+
   const logout = useCallback(async () => {
     await authService.logout()
     setUser(null)
@@ -180,7 +188,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{
-        user, loading, login, register, applySession, refreshUser, logout, isAuthenticated,
+        user, loading, login, register, applySession, refreshUser, updateProfile, logout, isAuthenticated,
         pausedNotice, dismissPausedNotice,
       }}
     >

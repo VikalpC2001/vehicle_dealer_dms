@@ -152,13 +152,7 @@ export default {
     'આ સુવિધા યોજનામાં છે અને આવનારા અપડેટમાં ઉપલબ્ધ થશે.',
 
   // Profile
-  'Profile Updated': 'પ્રોફાઇલ અપડેટ થઈ',
-  'Your profile has been saved.': 'તમારી પ્રોફાઇલ સચવાઈ ગઈ છે.',
-  'Manage your admin account': 'તમારું એડમિન એકાઉન્ટ મેનેજ કરો',
-  'Since {year}': '{year} થી',
   'Edit Profile': 'પ્રોફાઇલમાં ફેરફાર કરો',
-  Phone: 'ફોન',
-  Department: 'વિભાગ',
   'Save Changes': 'ફેરફારો સાચવો',
   // Role badge: t(user.role with "_" → " ") — the app roles, shown with CSS capitalize
   'super admin': 'સુપર એડમિન',

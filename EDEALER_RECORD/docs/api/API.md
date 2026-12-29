@@ -188,7 +188,7 @@ Authenticate with email and password. Returns JWT and user info.
 }
 ```
 
-**Response (200):** `data.user` includes `dealerId` from `DealerWiseUser` and `agentId` from `AgentWiseUser` (each `null` if not linked; a user has at most one of the two), plus `isSuperAdmin` from `User.isSuperAdmin`. These three drive the frontend's role routing: `isSuperAdmin` → Super-Admin panel, else `dealerId` → dealer app, else `agentId` → agent app, else no workspace.
+**Response (200):** `data.user` includes `dealerId` from `DealerWiseUser` and `agentId` from `AgentWiseUser` (each `null` if not linked; a user has at most one of the two), plus `isSuperAdmin` from `User.isSuperAdmin`, the user's own `mobileNo` and `createdAt` (when the login was created). `dealerId`, `agentId` and `isSuperAdmin` drive the frontend's role routing: `isSuperAdmin` → Super-Admin panel, else `dealerId` → dealer app, else `agentId` → agent app, else no workspace.
 
 ```json
 {
@@ -199,10 +199,14 @@ Authenticate with email and password. Returns JWT and user info.
       "userId": "uuid",
       "emailId": "user@example.com",
       "userName": "John Doe",
+      "mobileNo": "9876543210",
+      "createdAt": "2026-10-25T09:30:00.000Z",
       "emailVerified": true,
       "dealerId": "99c609b0-a99b-4d66-9011-003c4dba83fe",
       "agentId": null,
-      "isSuperAdmin": false
+      "isSuperAdmin": false,
+      "approvalStatus": "APPROVED",
+      "approvalReason": null
     },
     "token": "eyJhbGciOiJIUzI1NiIs...",
     "refreshToken": "eyJhbGciOiJIUzI1NiIs..."
@@ -319,6 +323,44 @@ Set a new password after verifying the password-reset OTP. Requires the **`reset
 **Response (200):** Success message; `data` is `{}`.
 
 **Error codes:** `4016` — missing or invalid reset session; validation errors for weak password.
+
+---
+
+### PATCH /api/v1/auth/me
+
+The signed-in user edits their **own** name and/or mobile number. The email is the login id and can't be changed here. Used by the super-admin Settings → Profile tab.
+
+**Auth:** Bearer access token (any signed-in user).
+
+**Request body** (send at least one field):
+
+| Field    | Type   | Required | Validation |
+|----------|--------|----------|------------|
+| userName | string | No       | Trimmed, 1–255 characters |
+| mobileNo | string | No       | Exactly 10 digits |
+
+**Response (200):** `{ "user": { … } }` — the same shape as `GET /auth/me` (including the new `mobileNo` and `createdAt`). The access token is not re-issued.
+
+**Error codes:** `4220` — validation failed (empty name, mobile not 10 digits, or an empty body: `Nothing to update`); `4040` — user not found.
+
+---
+
+### POST /api/v1/auth/change-password
+
+The signed-in user changes their password. The current password is required.
+
+**Auth:** Bearer access token (any signed-in user). Counted by the edge rate limit for `POST /auth/*`.
+
+**Request body:**
+
+| Field           | Type   | Required |
+|-----------------|--------|----------|
+| currentPassword | string | Yes |
+| newPassword     | string | Yes (min 8) |
+
+**Response (200):** `{ "message": "Password changed", "data": {} }`. Tokens already issued (on this or other devices) stay valid until they expire — refresh tokens are not tracked server-side.
+
+**Error codes:** `4018` (**400**) — current password is incorrect; `4019` (**400**) — the new password is the same as the current one; `4220` — validation failed (e.g. new password under 8 characters). These are 400, not 401, so clients don't treat a wrong password as an expired session.
 
 ---
 

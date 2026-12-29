@@ -18,7 +18,6 @@ import Dealers from '@/pages/Dealers'
 import Dashboard from '@/pages/Dashboard'
 import Subscriptions from '@/pages/Subscriptions'
 import Settings from '@/pages/Settings'
-import Profile from '@/pages/Profile'
 import NoAccess from '@/pages/NoAccess'
 import NotFound from '@/pages/NotFound'
 import DealerDashboard from '@/pages/DealerDashboard'
@@ -94,7 +93,7 @@ export default function App() {
                 <Route path="/state-city" element={<StateCity />} />
                 <Route path="/subscriptions" element={<Subscriptions />} />
                 <Route path="/settings" element={<Settings />} />
-                <Route path="/profile" element={<Profile />} />
+                <Route path="/profile" element={<Navigate to="/settings?tab=profile" replace />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['dealer']}><DashboardLayout /></ProtectedRoute>}>
