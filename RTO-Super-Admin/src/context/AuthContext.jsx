@@ -12,8 +12,10 @@ import {
 
 const AuthContext = createContext(null)
 
-// How often a signed-in dealer/agent tab re-checks that its firm's access is still on.
-const ACCESS_HEARTBEAT_MS = 20000
+// How often a signed-in dealer/agent tab re-checks that its session still works: the firm is not
+// paused and the person's own access is not turned off. 10 s keeps the sign-out of a turned-off
+// login within 15 s (the server's session cache adds up to 5 s on another API instance).
+const ACCESS_HEARTBEAT_MS = 10000
 
 // The "Access paused" notice left by a forced sign-out survives a reload — unless a live session
 // has since replaced it (e.g. access was resumed and the user signed in again from another tab).
@@ -29,7 +31,8 @@ export function AuthProvider({ children }) {
   const queryClient = useQueryClient()
   const [user, setUser] = useState(() => authService.getCurrentUser())
   const [loading, setLoading] = useState(false)
-  // `{ message }` while the "Access paused" popup must be shown (the firm was paused), else null.
+  // `{ message, code }` while the forced sign-out popup must be shown (firm paused 4022, or this
+  // login's access turned off 4023), else null.
   const [pausedNotice, setPausedNotice] = useState(readInitialPausedNotice)
   // True between a forced sign-out and the user's OK on the popup: the stored session is already
   // wiped, but the page they were on stays on screen behind the popup until they confirm.
@@ -155,19 +158,20 @@ export function AuthProvider({ children }) {
       // "remember me") session — a tab that still holds its own tokens is a separate session.
       onPausedElsewhere: (notice) => {
         if (!isFirmUser || authService.isAuthenticated()) return
-        forceAccessPausedSignOut(notice.message, { broadcast: false })
+        forceAccessPausedSignOut(notice.message, { broadcast: false, code: notice.code })
       },
     })
   }, [isFirmUser])
 
-  // Heartbeat: a pause is only noticed when a request comes back 403/4022, so an idle dealer/agent
-  // tab pings GET /auth/me (skipped while hidden, re-checked as soon as the tab is visible again).
-  // The response interceptor does the actual sign-out — the result is deliberately ignored here.
+  // Heartbeat: a pause or a turned-off login is only noticed when a request comes back 403/4022 or
+  // 403/4023, so an idle dealer/agent tab pings GET /auth/session (skipped while hidden, re-checked
+  // as soon as the tab is visible again). The response interceptor does the actual sign-out — the
+  // result is deliberately ignored here.
   useEffect(() => {
     if (!isFirmUser) return undefined
     const beat = () => {
       if (document.hidden || !authService.isAuthenticated()) return
-      authService.getMe().catch(() => {})
+      authService.checkSession().catch(() => {})
     }
     const intervalId = setInterval(beat, ACCESS_HEARTBEAT_MS)
     document.addEventListener('visibilitychange', beat)

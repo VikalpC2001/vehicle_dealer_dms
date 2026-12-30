@@ -164,4 +164,11 @@ export default {
   'Mobile number is required': 'મોબાઇલ નંબર જરૂરી છે',
   'Your account access has been paused. Please contact the super admin.':
     'તમારા એકાઉન્ટનો ઍક્સેસ અટકાવી દેવામાં આવ્યો છે. કૃપા કરી સુપર એડમિનનો સંપર્ક કરો.',
+  'Email or mobile number': 'ઈમેલ અથવા મોબાઇલ નંબર',
+  '{email} or {mobile}': '{email} અથવા {mobile}',
+  'Enter your email or mobile number': 'તમારો ઈમેલ અથવા મોબાઇલ નંબર નાખો',
+  'Enter a valid email or 10-digit mobile number': 'માન્ય ઈમેલ અથવા ૧૦ અંકનો મોબાઇલ નંબર નાખો',
+  'Your email is not confirmed yet. Log in with your email to get a code.':
+    'તમારો ઈમેલ હજી ચકાસાયો નથી. કોડ મેળવવા તમારા ઈમેલથી લૉગિન કરો.',
+  'Access turned off': 'ઍક્સેસ બંધ કરાયો',
 }

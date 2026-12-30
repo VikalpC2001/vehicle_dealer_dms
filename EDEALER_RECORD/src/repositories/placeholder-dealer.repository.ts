@@ -61,6 +61,29 @@ export async function createPlaceholderDealer(
 }
 
 /**
+ * Of the given dealer ids, the ones that are placeholder dealers owned by the agent (one query).
+ *
+ * @param agentId - The owning agent's id.
+ * @param dealerIds - Dealer ids to check (duplicates allowed).
+ * @returns The owned placeholder ids.
+ */
+export async function findOwnedPlaceholderIds(
+  agentId: string,
+  dealerIds: readonly string[],
+): Promise<Set<string>> {
+  if (dealerIds.length === 0) return new Set();
+  const rows = await prisma.dealer.findMany({
+    where: {
+      dealerId: { in: [...new Set(dealerIds)] },
+      isPlaceholder: true,
+      ownerAgentId: agentId,
+    },
+    select: { dealerId: true },
+  });
+  return new Set(rows.map((row) => row.dealerId));
+}
+
+/**
  * Lists all placeholder dealers owned by the given agent, newest first, including
  * a summary of the connected real dealer when present.
  *

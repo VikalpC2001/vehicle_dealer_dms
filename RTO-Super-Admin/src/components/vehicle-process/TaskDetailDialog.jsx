@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { TaskCommentsPanel } from '@/components/vehicle-process/TaskCommentsPanel'
 import { TagChip } from '@/components/vehicle-process/TagChip'
 import { processTaskService } from '@/services/processTaskService'
+import { useAccess } from '@/hooks/useAccess'
 import { cn, formatDate } from '@/lib/utils'
 import { t, localDigits } from '@/i18n'
 
@@ -31,6 +32,8 @@ function Detail({ label, children }) {
  * the task's key details (vehicle, status, assignee, dates) with a shortcut to the parent vehicle
  * process, and hosts the shared per-task comment thread. A right-hand side panel lists ALL tasks on
  * the same vehicle (regardless of the board's filters); clicking one switches the ticket to it.
+ * "Open vehicle" shows only when the user may open vehicle details (`vehicles` `view`); the comment
+ * thread hides its composer without the comment permission.
  *
  * @param {object} props
  * @param {boolean} props.open
@@ -50,6 +53,7 @@ export function TaskDetailDialog({
   dealerId,
 }) {
   const navigate = useNavigate()
+  const { can } = useAccess()
 
   // All tasks on this vehicle/process — independent of the board's assignee/status filters.
   const { data: siblings = [] } = useQuery({
@@ -108,13 +112,15 @@ export function TaskDetailDialog({
               </div>
             )}
 
-            <div>
-              <Button variant="outline" size="sm" onClick={openVehicle}>
-                <Car className="mr-2 h-4 w-4" />
-                {t('Open vehicle')}
-                <ExternalLink className="ml-2 h-3.5 w-3.5" />
-              </Button>
-            </div>
+            {can('vehicles', 'view') && (
+              <div>
+                <Button variant="outline" size="sm" onClick={openVehicle}>
+                  <Car className="mr-2 h-4 w-4" />
+                  {t('Open vehicle')}
+                  <ExternalLink className="ml-2 h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
           </DialogHeader>
 
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

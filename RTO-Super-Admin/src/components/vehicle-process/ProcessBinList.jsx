@@ -10,6 +10,7 @@ import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessSe
 import { getErrorMessage } from '@/lib/authErrors'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { formatDate } from '@/lib/utils'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t, tc } from '@/i18n'
 
@@ -24,7 +25,9 @@ function timeLeftLabel(daysLeft) {
 
 /**
  * Recycle-bin list for soft-deleted vehicle processes, shared by the dealer and agent Bin pages.
- * Server-paginated (mirrors the Dealers page pattern); rows expose Restore and Delete-forever actions.
+ * Server-paginated (mirrors the Dealers page pattern); rows expose Restore and Delete-forever actions,
+ * each shown only with its `bin` permission (`restore` / `delete-forever`); with neither, the rows
+ * are read-only and cannot be selected.
  *
  * Restore and permanent-delete both invalidate this page's `binQueryKey` AND the active
  * `['vehicle-processes']` list (a restored process reappears there; a purged one is gone for good).
@@ -44,6 +47,9 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
   // Bumped on every successful bulk op to force-remount DataTable (see the bulk mutations below).
   const [tableKey, setTableKey] = useState(0)
   const queryClient = useQueryClient()
+  const { can } = useAccess()
+  const canRestore = can('bin', 'restore')
+  const canDeleteForever = can('bin', 'delete-forever')
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: [...binQueryKey, page, BIN_PAGE_SIZE],
@@ -171,33 +177,41 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
           return <Badge variant={variant}>{timeLeftLabel(d)}</Badge>
         },
       },
-      {
-        label: t('Actions'),
-        render: (row) => (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => restoreMutation.mutate(getProcessId(row))}
-              disabled={restoreMutation.isPending}
-            >
-              <RotateCcw className="mr-1.5 h-4 w-4" /> {t('Restore')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setDeleteTarget(row)}
-              aria-label={t('Delete forever')}
-              title={t('Delete forever')}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          </div>
-        ),
-      },
+      ...(canRestore || canDeleteForever
+        ? [
+            {
+              label: t('Actions'),
+              render: (row) => (
+                <div className="flex items-center gap-1">
+                  {canRestore && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => restoreMutation.mutate(getProcessId(row))}
+                      disabled={restoreMutation.isPending}
+                    >
+                      <RotateCcw className="mr-1.5 h-4 w-4" /> {t('Restore')}
+                    </Button>
+                  )}
+                  {canDeleteForever && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setDeleteTarget(row)}
+                      aria-label={t('Delete forever')}
+                      title={t('Delete forever')}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
+                </div>
+              ),
+            },
+          ]
+        : []),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [restoreMutation.isPending]
+    [restoreMutation.isPending, canRestore, canDeleteForever]
   )
 
   return (
@@ -223,30 +237,34 @@ export function ProcessBinList({ title, description, binQueryKey, loadBin }) {
         emptyTitle={t('Bin is empty')}
         emptyDescription={t('Deleted processes appear here for {days} days.', { days: 7 })}
         showExport={false}
-        selectable
+        selectable={canRestore || canDeleteForever}
         getRowId={getProcessId}
         bulkActions={(selectedIds) => (
           <>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => bulkRestoreMutation.mutate(selectedIds)}
-              disabled={bulkBusy}
-            >
-              <RotateCcw className="mr-1.5 h-4 w-4" /> {t('Restore selected')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              onClick={() => {
-                setBulkDeleteIds(selectedIds)
-                setBulkDeleteOpen(true)
-              }}
-              disabled={bulkBusy}
-            >
-              <Trash2 className="mr-1.5 h-4 w-4" /> {t('Delete forever')}
-            </Button>
+            {canRestore && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => bulkRestoreMutation.mutate(selectedIds)}
+                disabled={bulkBusy}
+              >
+                <RotateCcw className="mr-1.5 h-4 w-4" /> {t('Restore selected')}
+              </Button>
+            )}
+            {canDeleteForever && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => {
+                  setBulkDeleteIds(selectedIds)
+                  setBulkDeleteOpen(true)
+                }}
+                disabled={bulkBusy}
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" /> {t('Delete forever')}
+              </Button>
+            )}
           </>
         )}
       />

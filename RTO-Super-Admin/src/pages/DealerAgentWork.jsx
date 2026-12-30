@@ -14,6 +14,7 @@ import { TagChip } from '@/components/vehicle-process/TagChip'
 import { AgentStatusPill } from '@/components/vehicle-process/AgentStatusPill'
 import { processAssignmentService } from '@/services/processAssignmentService'
 import { useDebounce } from '@/hooks/useDebounce'
+import { useAccess, useMoneyVisibility } from '@/hooks/useAccess'
 import { getErrorCode, getErrorMessage } from '@/lib/authErrors'
 import { PROCESS_STATUS_COLOUR, PROCESS_STATUS_LABEL } from '@/lib/processStatus'
 import { cn, formatDate } from '@/lib/utils'
@@ -82,11 +83,16 @@ function SummaryTile({ icon: Icon, label, value, loading, index, className }) {
  * Dealer view of ONE agent: every vehicle process the dealer has assigned to that agent, with the
  * work (RTO service), its cost, the agent's own status for it and the process details. Opened by
  * clicking an agent on "My Agents". Read-only: jobs are changed from the vehicle process itself.
+ * The cost column and total show only with the agent-cost money switch (the API sends null
+ * otherwise); opening a process needs the vehicle details permission.
  */
 export default function DealerAgentWork() {
   const { agentId } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { can } = useAccess()
+  const { agentCost: showCost } = useMoneyVisibility()
+  const canOpen = can('vehicles', 'view')
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [statusFilter, setStatusFilter] = useState(ALL_STATUSES)
@@ -214,19 +220,23 @@ export default function DealerAgentWork() {
         </div>
       ),
     },
-    {
-      key: 'cost',
-      label: t('Cost'),
-      render: (row) =>
-        row.cost ? (
-          <div className="whitespace-nowrap">
-            <p className="font-medium">{formatMoney(row.cost.amount)}</p>
-            {row.cost.entryDate && <p className="text-xs text-muted-foreground">{formatDate(row.cost.entryDate)}</p>}
-          </div>
-        ) : (
-          <span className="text-xs text-muted-foreground">{t('No cost')}</span>
-        ),
-    },
+    ...(showCost
+      ? [
+          {
+            key: 'cost',
+            label: t('Cost'),
+            render: (row) =>
+              row.cost ? (
+                <div className="whitespace-nowrap">
+                  <p className="font-medium">{formatMoney(row.cost.amount)}</p>
+                  {row.cost.entryDate && <p className="text-xs text-muted-foreground">{formatDate(row.cost.entryDate)}</p>}
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground">{t('No cost')}</span>
+              ),
+          },
+        ]
+      : []),
     {
       key: 'rcBook',
       label: t('RC book'),
@@ -250,26 +260,30 @@ export default function DealerAgentWork() {
         )
       },
     },
-    {
-      label: t('Action'),
-      render: (row) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={(e) => {
-            e.stopPropagation()
-            openProcess(row)
-          }}
-          aria-label={
-            row.process?.vehicle?.registrationNumber
-              ? t('Open vehicle process {number}', { number: row.process.vehicle.registrationNumber })
-              : t('Open vehicle process')
-          }
-        >
-          <Eye className="h-4 w-4" />
-        </Button>
-      ),
-    },
+    ...(canOpen
+      ? [
+          {
+            label: t('Action'),
+            render: (row) => (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  openProcess(row)
+                }}
+                aria-label={
+                  row.process?.vehicle?.registrationNumber
+                    ? t('Open vehicle process {number}', { number: row.process.vehicle.registrationNumber })
+                    : t('Open vehicle process')
+                }
+              >
+                <Eye className="h-4 w-4" />
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ]
 
   const backButton = (
@@ -313,7 +327,11 @@ export default function DealerAgentWork() {
               {summary?.grantStatus === 'ACTIVE' && <Badge variant="success">{t('Active')}</Badge>}
               {summary?.grantStatus === 'REVOKED' && <Badge variant="secondary">{t('Removed')}</Badge>}
             </div>
-            <p className="mt-1 text-muted-foreground">{t("Vehicle processes you have assigned to this agent, with the work, cost and the agent's status.")}</p>
+            <p className="mt-1 text-muted-foreground">
+              {showCost
+                ? t("Vehicle processes you have assigned to this agent, with the work, cost and the agent's status.")
+                : t("Vehicle processes you have assigned to this agent, with the work and the agent's status.")}
+            </p>
             {agent && (
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 {agent.agentName && <span className="min-w-0 break-words">{agent.agentName}</span>}
@@ -343,17 +361,19 @@ export default function DealerAgentWork() {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', showCost && 'xl:grid-cols-3')}>
         <SummaryTile index={0} icon={Car} label={t('Vehicle processes')} value={totals?.processes ?? 0} loading={summaryQuery.isPending} />
         <SummaryTile index={1} icon={ClipboardList} label={t('Works assigned')} value={totals?.assignments ?? 0} loading={summaryQuery.isPending} />
-        <SummaryTile
-          index={2}
-          icon={Wallet}
-          label={t('Total cost')}
-          value={formatMoney(totals?.totalCost)}
-          loading={summaryQuery.isPending}
-          className="sm:col-span-2 xl:col-span-1"
-        />
+        {showCost && (
+          <SummaryTile
+            index={2}
+            icon={Wallet}
+            label={t('Total cost')}
+            value={formatMoney(totals?.totalCost)}
+            loading={summaryQuery.isPending}
+            className="sm:col-span-2 xl:col-span-1"
+          />
+        )}
       </div>
 
       {statusChips.length > 0 && (
@@ -410,7 +430,7 @@ export default function DealerAgentWork() {
           isFetching={listQuery.isFetching}
           itemLabel="works"
           getRowId={(row) => row.assignmentId}
-          onRowClick={openProcess}
+          onRowClick={canOpen ? openProcess : undefined}
           showExport={false}
           emptyTitle={filtered ? t('No matching work') : t('No work assigned yet')}
           emptyDescription={

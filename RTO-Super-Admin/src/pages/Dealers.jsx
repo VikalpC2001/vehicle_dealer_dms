@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { Plus, Edit, Trash2, Store, UserCog } from 'lucide-react'
+import { Plus, Edit, Trash2, Store, UserCog, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { ConfirmModal } from '@/components/modals/ConfirmModal'
 import { DealerFormDialog } from '@/components/dealers/DealerFormDialog'
 import { AgentSlotsDialog } from '@/components/dealers/AgentSlotsDialog'
+import { FirmTeamDialog } from '@/components/access/FirmTeamDialog'
 import { DataTable } from '@/components/tables/DataTable'
 import { dealerService, getDealerId } from '@/services/dealerService'
 import { getErrorMessage } from '@/lib/authErrors'
@@ -42,6 +43,7 @@ export default function Dealers() {
   const [formOpen, setFormOpen] = useState(false)
   const [editDealer, setEditDealer] = useState(null)
   const [slotsDealer, setSlotsDealer] = useState(null)
+  const [teamFirm, setTeamFirm] = useState(null) // the dealer whose logins and owners are open
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [pauseTarget, setPauseTarget] = useState(null) // dealer awaiting the "pause access" confirmation
   const queryClient = useQueryClient()
@@ -181,6 +183,18 @@ export default function Dealers() {
             <Button variant="ghost" size="icon" onClick={() => openEdit(row)} aria-label={t('Edit dealer')}>
               <Edit className="h-4 w-4" />
             </Button>
+            {/* An agent's own (placeholder) dealer has no logins. */}
+            {!row.isPlaceholder && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setTeamFirm({ kind: 'dealer', firmId: getDealerId(row), firmName: row.firmName })}
+                aria-label={t('Logins and owners')}
+                title={t('Logins and owners')}
+              >
+                <Users className="h-4 w-4" />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -281,6 +295,8 @@ export default function Dealers() {
         onOpenChange={(open) => !open && setSlotsDealer(null)}
         dealer={slotsDealer}
       />
+
+      <FirmTeamDialog firm={teamFirm} onClose={() => setTeamFirm(null)} />
 
       <ConfirmModal
         open={!!deleteTarget}

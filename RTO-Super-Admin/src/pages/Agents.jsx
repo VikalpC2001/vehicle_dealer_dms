@@ -1,30 +1,24 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { Plus, Edit, Trash2, UserCog, KeyRound, Loader2 } from 'lucide-react'
+import { Plus, Edit, Trash2, UserCog, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
 import { ConfirmModal } from '@/components/modals/ConfirmModal'
 import { AgentFormDialog } from '@/components/agents/AgentFormDialog'
+import { FirmTeamDialog } from '@/components/access/FirmTeamDialog'
 import { DataTable } from '@/components/tables/DataTable'
 import { agentService, getAgentId } from '@/services/agentService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { toast } from '@/hooks/use-toast'
 import { defaultAgentValues } from '@/components/forms/AgentForm'
-import { MobileInput } from '@/components/common/MobileInput'
-import { MOBILE_MESSAGE, MOBILE_PATTERN, normalizeMobile } from '@/lib/inputMasks'
+import { normalizeMobile } from '@/lib/inputMasks'
 import { t, localDigits } from '@/i18n'
 
 const AGENT_PAGE_SIZE = PAGE_SIZE.crud
-const EMPTY_USER = { userName: '', emailId: '', mobileNo: '', password: '' }
 
 function mapAgentToForm(agent) {
   if (!agent) return defaultAgentValues
@@ -49,8 +43,7 @@ export default function Agents() {
   const [editAgent, setEditAgent] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [pauseTarget, setPauseTarget] = useState(null) // agent awaiting the "pause access" confirmation
-  const [userTarget, setUserTarget] = useState(null)
-  const [userForm, setUserForm] = useState(EMPTY_USER)
+  const [teamFirm, setTeamFirm] = useState(null) // the agent whose logins and owners are open
   const queryClient = useQueryClient()
 
   const { data, isLoading, isFetching } = useQuery({
@@ -120,18 +113,6 @@ export default function Agents() {
     },
   })
 
-  const createUserMutation = useMutation({
-    mutationFn: () => agentService.createUser({ agentId: getAgentId(userTarget), ...userForm }),
-    onSuccess: () => {
-      toast({ title: t('Login user created'), description: t('The agent can now log in with the password you set.'), variant: 'success' })
-      setUserTarget(null)
-      setUserForm(EMPTY_USER)
-    },
-    onError: (err) => {
-      toast({ title: t('Could not create login user'), description: getErrorMessage(err), variant: 'destructive' })
-    },
-  })
-
   const handleCreate = async (values) => {
     await createMutation.mutateAsync(values)
   }
@@ -150,15 +131,6 @@ export default function Agents() {
       setEditAgent(agent)
     }
   }
-
-  const openUserDialog = (agent) => {
-    setUserForm(EMPTY_USER)
-    setUserTarget(agent)
-  }
-
-  const canSaveUser =
-    userForm.userName.trim() && userForm.emailId.trim() && MOBILE_PATTERN.test(userForm.mobileNo) && userForm.password.length >= 8
-  const userMobileInvalid = userForm.mobileNo.length > 0 && !MOBILE_PATTERN.test(userForm.mobileNo)
 
   const columns = useMemo(
     () => [
@@ -204,8 +176,14 @@ export default function Agents() {
         label: t('Actions'),
         render: (row) => (
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={() => openUserDialog(row)} aria-label={t('Add login user')}>
-              <KeyRound className="h-4 w-4" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setTeamFirm({ kind: 'agent', firmId: getAgentId(row), firmName: row.firmName })}
+              aria-label={t('Logins and owners')}
+              title={t('Logins and owners')}
+            >
+              <Users className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="icon" onClick={() => openEdit(row)} aria-label={t('Edit agent')}>
               <Edit className="h-4 w-4" />
@@ -296,72 +274,7 @@ export default function Agents() {
         submitLabel={t('Save Changes')}
       />
 
-      <Dialog open={!!userTarget} onOpenChange={(open) => !open && setUserTarget(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('Add Login User')}</DialogTitle>
-            <DialogDescription>
-              {t('Creates the owner login for {name}. They can log in immediately.', { name: userTarget?.firmName ?? t('this agent') })}
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (canSaveUser) createUserMutation.mutate()
-            }}
-            className="space-y-4"
-          >
-            <div className="space-y-2">
-              <Label htmlFor="agentUserName">{t('Name')}</Label>
-              <Input
-                id="agentUserName"
-                value={userForm.userName}
-                onChange={(e) => setUserForm((f) => ({ ...f, userName: e.target.value }))}
-                placeholder={t('Owner name')}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="agentUserEmail">{t('Email')}</Label>
-              <Input
-                id="agentUserEmail"
-                type="email"
-                value={userForm.emailId}
-                onChange={(e) => setUserForm((f) => ({ ...f, emailId: e.target.value }))}
-                placeholder="owner@example.com"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="agentUserMobile">{t('Mobile')}</Label>
-              <MobileInput
-                id="agentUserMobile"
-                value={userForm.mobileNo}
-                onChange={(e) => setUserForm((f) => ({ ...f, mobileNo: e.target.value }))}
-              />
-              {userMobileInvalid && <p className="text-sm text-destructive">{MOBILE_MESSAGE}.</p>}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="agentUserPassword">{t('Password')}</Label>
-              <Input
-                id="agentUserPassword"
-                type="password"
-                value={userForm.password}
-                onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}
-                placeholder={t('At least 8 characters')}
-              />
-              {userForm.password.length > 0 && userForm.password.length < 8 && (
-                <p className="text-sm text-destructive">{t('Password must be at least 8 characters.')}</p>
-              )}
-            </div>
-            <Button type="submit" className="w-full" disabled={!canSaveUser || createUserMutation.isPending}>
-              {createUserMutation.isPending ? (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Creating…')}</>
-              ) : (
-                t('Create login user')
-              )}
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <FirmTeamDialog firm={teamFirm} onClose={() => setTeamFirm(null)} />
 
       <ConfirmModal
         open={!!deleteTarget}

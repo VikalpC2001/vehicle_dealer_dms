@@ -70,11 +70,15 @@
       "value": ""
     },
     {
-      "key": "moduleId",
+      "key": "pageId",
       "value": ""
     },
     {
-      "key": "pageId",
+      "key": "actionId",
+      "value": ""
+    },
+    {
+      "key": "memberId",
       "value": ""
     },
     {
@@ -158,10 +162,6 @@
       "value": ""
     },
     {
-      "key": "dealerRoleId",
-      "value": ""
-    },
-    {
       "key": "paymentId",
       "value": ""
     },
@@ -175,6 +175,14 @@
     },
     {
       "key": "processId2",
+      "value": ""
+    },
+    {
+      "key": "memberEmail",
+      "value": "new.member@example.com"
+    },
+    {
+      "key": "emailToken",
       "value": ""
     }
   ],
@@ -314,10 +322,10 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"securePassword123\"\n}"
+              "raw": "{\n  \"identifier\": \"user@example.com\",\n  \"password\": \"securePassword123\"\n}"
             },
             "url": "{{baseUrl}}/api/v1/auth/login",
-            "description": "Authenticate with email and password. Returns user (dealerId from DealerWiseUser) and JWT. Access token payload includes dealerId (null if unlinked). dealerId is saved to collection variable when present. Dealer-scoped APIs use the token; optional dealerId in query/body must match the token for non-ADMIN users."
+            "description": "Log in with the email OR the 10-digit mobile number in `identifier` (spaces, dashes and +91 are fine). The older `email` field still works. Errors: 4010 wrong login name or password; 4024 (409) the mobile number and password fit more than one account — use the email; 4023 (403) this login's access was turned off by an owner; 4022 (403) the firm is paused."
           }
         },
         {
@@ -337,6 +345,32 @@
             "url": "{{baseUrl}}/api/v1/auth/refresh",
             "description": "Exchange a valid refresh token for a new access token + rotated refresh token. No Authorization header. 4017 when the refresh token is invalid/expired/wrong-purpose."
           }
+        },
+        {
+          "name": "Session heartbeat (GET /auth/session)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/session",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "session"
+              ]
+            },
+            "description": "Open screens call this every 10 seconds. 200 { active: true } while the session works; 401/4014 session ended, 403/4023 access turned off, 403/4022 firm paused — clear the session and show the message."
+          },
+          "response": []
         },
         {
           "name": "Verify OTP (signup)",
@@ -936,58 +970,6 @@
       },
       "item": [
         {
-          "name": "Create dealer-wise user",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "  const json = pm.response.json();",
-                  "  if (json.data && json.data.dwuId) {",
-                  "    pm.collectionVariables.set('dealerWiseUserDwuId', json.data.dwuId);",
-                  "  }",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"{{userId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/dealer-wise-users",
-            "description": "Each userId can only be linked once (single dealer for that user)."
-          }
-        },
-        {
-          "name": "Create user + assign",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userName\": \"New Employee\",\n  \"emailId\": \"employee@example.com\",\n  \"mobileNo\": \"9876543210\",\n  \"password\": \"Passw0rd!\"\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/dealer-wise-users/with-user",
-            "description": "Creates a verified user (emailVerified=true) and links them to the dealer in one call. ADMIN must add \"dealerId\" to the body."
-          }
-        },
-        {
           "name": "List by dealer",
           "request": {
             "method": "GET",
@@ -1006,36 +988,19 @@
           }
         },
         {
-          "name": "Update dealer-wise user",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"{{userId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/dealer-wise-users/{{dealerWiseUserDwuId}}",
-            "description": "Replace userId; dealerId unchanged."
-          }
-        },
-        {
           "name": "Delete dealer-wise user",
           "request": {
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/api/v1/dealer-wise-users/{{dealerWiseUserDwuId}}",
-            "description": "Delete by dwuId."
+            "description": "Delete by dwuId. Needs team.remove-member. An owner's link cannot be removed: take away owner access first (403/4256); you cannot remove yourself (403/4260)."
           }
         }
       ]
     },
     {
-      "name": "Dealer Roles & Permissions",
+      "name": "Access (roles & permissions)",
+      "description": "Roles and permissions inside a dealer or agent firm. The pages and actions come from code (src/config/access-catalog.ts). Owners and the super admin pass every check; everyone else gets their role defaults plus one-off overrides (default deny). A denied request gets 403/4250. The firm endpoints refuse the super admin with 400/4259; the /admin endpoints are super-admin only (4038). See docs/database/RBAC.md.",
       "auth": {
         "type": "bearer",
         "bearer": [
@@ -1048,21 +1013,37 @@
       },
       "item": [
         {
-          "name": "Get capability catalog",
+          "name": "My access",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/dealer-roles/capabilities",
-            "description": "Curated capability catalog for the FE checklist. Any authenticated dealer user."
+            "url": "{{baseUrl}}/api/v1/access/me",
+            "description": "The caller's resolved rights: { app, fullAccess, version, member, routes, pages }. Any signed-in user (super admin gets app ADMIN, fullAccess true). No permission needed."
           }
         },
         {
-          "name": "My effective capabilities",
+          "name": "Catalog (my app)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  const page = (json.data || []).flatMap((m) => m.pages || [])[0];",
+                  "  if (page) pm.collectionVariables.set('pageId', page.pageId);",
+                  "  if (page && page.actions && page.actions[0]) pm.collectionVariables.set('actionId', page.actions[0].actionId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/dealer-roles/me",
-            "description": "{ isOwner, capabilities } resolved fresh for the caller. Any authenticated dealer user."
+            "url": "{{baseUrl}}/api/v1/access/catalog",
+            "description": "Switched-on modules -> pages -> actions of the caller's app, for the role matrix and the member editor. Needs team.view. Saves the first page's pageId and its first actionId."
           }
         },
         {
@@ -1074,10 +1055,8 @@
                 "exec": [
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "  const json = pm.response.json();",
-                  "  const role = json.data && (Array.isArray(json.data) ? json.data[0] : json.data);",
-                  "  if (role && role.roleId) {",
-                  "    pm.collectionVariables.set('dealerRoleId', role.roleId);",
-                  "  }",
+                  "  const role = (json.data || [])[0];",
+                  "  if (role && role.roleId) pm.collectionVariables.set('roleId', role.roleId);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -1087,8 +1066,8 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/dealer-roles",
-            "description": "Dealer's roles with member counts. Gated by roles.manage (owner passes). Optional ?dealerId= for super-admin."
+            "url": "{{baseUrl}}/api/v1/access/roles",
+            "description": "The firm's roles (the built-in role first; it is created if missing) with memberCount, pageCount, actionCount and version. Needs team.view."
           }
         },
         {
@@ -1100,10 +1079,7 @@
                 "exec": [
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "  const json = pm.response.json();",
-                  "  const role = json.data && (Array.isArray(json.data) ? json.data[0] : json.data);",
-                  "  if (role && role.roleId) {",
-                  "    pm.collectionVariables.set('dealerRoleId', role.roleId);",
-                  "  }",
+                  "  if (json.data && json.data.roleId) pm.collectionVariables.set('roleId', json.data.roleId);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -1120,10 +1096,19 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"roleName\": \"Front Desk\",\n  \"capabilities\": [\n    \"processes.view\",\n    \"tasks.viewAll\"\n  ]\n}"
+              "raw": "{\n  \"roleName\": \"Accountant\",\n  \"description\": \"Payments and banks\",\n  \"copyFromRoleId\": null\n}"
             },
-            "url": "{{baseUrl}}/api/v1/dealer-roles",
-            "description": "Create a role. Gated by roles.manage. capabilities[] must be catalog keys. Duplicate roleName -> 4090."
+            "url": "{{baseUrl}}/api/v1/access/roles",
+            "description": "Creates a role. roleName required (unique per firm, 4258); description optional; copyFromRoleId copies that role's matrix (else the role starts with no access). Needs team.manage-roles."
+          }
+        },
+        {
+          "name": "Get role",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/access/roles/{{roleId}}",
+            "description": "One role with its matrix (pages -> actions). Needs team.view. 4254 when not in your firm."
           }
         },
         {
@@ -1138,16 +1123,16 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"roleName\": \"Front Desk (Sr.)\",\n  \"capabilities\": [\n    \"processes.view\",\n    \"processes.manage\",\n    \"tasks.viewAll\"\n  ]\n}"
+              "raw": "{\n  \"roleName\": \"Accounts\",\n  \"description\": null,\n  \"isActive\": true\n}"
             },
-            "url": "{{baseUrl}}/api/v1/dealer-roles/{{dealerRoleId}}",
-            "description": "Update roleName and/or capabilities. Gated by roles.manage."
+            "url": "{{baseUrl}}/api/v1/access/roles/{{roleId}}",
+            "description": "Rename, change the description, or switch the role on/off (at least one field). The built-in role cannot be switched off (409/4253). Needs team.manage-roles."
           }
         },
         {
-          "name": "Assign role to user",
+          "name": "Save role matrix",
           "request": {
-            "method": "POST",
+            "method": "PUT",
             "header": [
               {
                 "key": "Content-Type",
@@ -1156,10 +1141,10 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"roleId\": \"{{dealerRoleId}}\"\n}"
+              "raw": "{\n  \"version\": 1,\n  \"pages\": [\n    {\n      \"pageId\": \"{{pageId}}\",\n      \"canAccess\": true,\n      \"actions\": [\n        {\n          \"actionId\": \"{{actionId}}\",\n          \"allowed\": true\n        }\n      ]\n    }\n  ]\n}"
             },
-            "url": "{{baseUrl}}/api/v1/dealer-roles/assign",
-            "description": "Set a dealer employee's roleId (roleId:null clears to the read-only default). Gated by roles.manage."
+            "url": "{{baseUrl}}/api/v1/access/roles/{{roleId}}/matrix",
+            "description": "Replaces the role's grants. Send version from Get role (stale -> 409/4251) and every page the role should grant with all its actions; a page left out is no longer granted. Only switched-on rows are replaced. A member cannot change the role they hold (403/4260). Needs team.manage-roles."
           }
         },
         {
@@ -1167,8 +1152,341 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/dealer-roles/{{dealerRoleId}}",
-            "description": "Delete a role. Members drop to the read-only default (roleId -> null). Gated by roles.manage."
+            "url": "{{baseUrl}}/api/v1/access/roles/{{roleId}}",
+            "description": "Deletes a role. Refused for the built-in role (409/4253) and while members hold it (409/4252). Needs team.manage-roles."
+          }
+        },
+        {
+          "name": "List team members",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  const member = (json.data || []).find((m) => !m.isOwner);",
+                  "  if (member) pm.collectionVariables.set('memberId', member.memberId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/access/members",
+            "description": "The firm's team, owner first, with each member's role, overrideCount and isYou. Needs team.view. Saves the first member who is not the owner as memberId."
+          }
+        },
+        {
+          "name": "Get team member",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/access/members/{{memberId}}",
+            "description": "{ member, overrides, effective } - one member, their one-off permissions and their resolved rights. Needs team.view. 4257 when not in your firm."
+          }
+        },
+        {
+          "name": "Give member a role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleId\": \"{{roleId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/access/members/{{memberId}}/role",
+            "description": "roleId = a role of your firm, or null for the built-in role. A real change clears the member's overrides. Owner -> 400/4256; yourself -> 403/4260; switched-off role -> 409/4262. Needs team.assign-roles."
+          }
+        },
+        {
+          "name": "Save member overrides",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overrides\": [\n    {\n      \"actionId\": \"{{actionId}}\",\n      \"allowed\": true\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/access/members/{{memberId}}/overrides",
+            "description": "Send only the changes: allowed true = always allow, false = always deny, null = back to the role default. Owner -> 400/4256; yourself -> 403/4260; unknown action -> 400/4255. Needs team.assign-roles."
+          }
+        },
+        {
+          "name": "Send code to new member's email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/access/members/email-code",
+            "description": "Step 1 of adding a member: emails a 6-digit code to the new member. Needs team.add-member (or super admin). Existing login -> 409/4091; within 30 s -> 429/4266.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailId\": \"{{memberEmail}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify new member's email code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/access/members/email-code/verify",
+            "description": "Step 2: the code the member read out. Returns emailToken (30 min; not a login token). Wrong/expired -> 400/4006; 5th wrong -> 400/4267. Saves emailToken.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailId\": \"{{memberEmail}}\",\n  \"code\": \"123456\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('emailToken', pm.response.json().data.emailToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add team member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/access/members",
+            "description": "Step 3: new login + firm link. roleId null/missing = built-in role (another role needs team.assign-roles); isOwner true = owner (owners only, 403/4263). Bad emailToken -> 400/4265. Saves memberId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"New Member\",\n  \"emailId\": \"{{memberEmail}}\",\n  \"mobileNo\": \"9876500000\",\n  \"password\": \"Password@123\",\n  \"emailToken\": \"{{emailToken}}\",\n  \"roleId\": null,\n  \"isOwner\": false\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('memberId', pm.response.json().data.memberId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Make member an owner (or take it away)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/access/members/{{memberId}}/owner",
+            "description": "Owners only (403/4263). isOwner false = back to the built-in role. Yourself -> 403/4260; last owner -> 409/4264. Clears the member's role and overrides.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isOwner\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Turn a member's access off (or on)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/access/members/{{memberId}}/active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "access",
+                "members",
+                "{{memberId}}",
+                "active"
+              ]
+            },
+            "description": "Owners only (4269). Off: the person cannot log in (email or mobile) and every session ends on all devices (403/4023); turning it back on lets them log in again. Not yourself (4260). A firm keeps at least one owner whose access is on (4264).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  const page = (json.data || []).flatMap((m) => m.pages || [])[0];",
+                  "  if (page) pm.collectionVariables.set('pageId', page.pageId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/access/admin/catalog?app=DEALER",
+            "description": "Super admin only (4038). The whole catalog of one app (app = DEALER default, or AGENT), switched-off rows included, with roleCount per page. Saves the first pageId."
+          }
+        },
+        {
+          "name": "Admin rename or switch off a catalog row",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Stock\",\n  \"isActive\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/access/admin/catalog/page/{{pageId}}",
+            "description": "Super admin only (4038). kind = module | page | action. label (null or blank = back to the code label) and/or isActive. A switched-off row is hidden from everyone, owners included; grants are kept. 4261 when not found."
+          }
+        },
+        {
+          "name": "Admin: firm logins and owners",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/access/admin/firms/dealer/{{dealerId}}/members",
+            "description": "Super admin only (4038). kind = dealer | agent. Unknown firm -> 404/4043 (4044); placeholder dealer -> 400/4268."
+          }
+        },
+        {
+          "name": "Admin: add a login to a firm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/access/admin/firms/dealer/{{dealerId}}/members",
+            "description": "Super admin only. Confirm the email first with 'Send code…' and 'Verify…' as the super admin. isOwner true = owner, false = built-in role.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"Second Owner\",\n  \"emailId\": \"{{memberEmail}}\",\n  \"mobileNo\": \"9876500001\",\n  \"password\": \"Password@123\",\n  \"emailToken\": \"{{emailToken}}\",\n  \"isOwner\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('memberId', pm.response.json().data.memberId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: make a login an owner (or take it away)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/access/admin/firms/dealer/{{dealerId}}/members/{{memberId}}/owner",
+            "description": "Super admin only. The firm keeps at least one owner (409/4264).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isOwner\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin: turn a login's access off (or on)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/access/admin/firms/dealer/{{dealerId}}/members/{{memberId}}/active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "access",
+                "admin",
+                "firms",
+                "dealer",
+                "{{dealerId}}",
+                "members",
+                "{{memberId}}",
+                "active"
+              ]
+            },
+            "description": "Super admin only. Same as PUT /access/members/:memberId/active for any firm (kind = dealer | agent). 4264 when it is the last owner whose access is on.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}"
+            }
           }
         }
       ]
@@ -2782,7 +3100,7 @@
                 }
               ]
             },
-            "description": "Dealer-wide completed-task history across all processes. All-time (not the 15-day board window), paginated, newest completion first. Optional filters: dealerId (ADMIN/managing agent), assignUserId, mine (true = the caller's tasks). A non-owner dealer user without tasks.viewAll is forced to mine=true."
+            "description": "Dealer-wide completed-task history across all processes. All-time (not the 15-day board window), paginated, newest completion first. Optional filters: dealerId (ADMIN/managing agent), assignUserId, mine (true = the caller's tasks). A dealer member without task-board.view-all is forced to mine=true."
           }
         },
         {
@@ -2879,6 +3197,7 @@
     },
     {
       "name": "Process Expenses",
+      "description": "Costs booked against a vehicle process. Needs vehicle-expenses.view / create / update / delete. An agent on a real dealer gets amount: null and its writes are refused (403/4250); an agent never sees or changes a real dealer's money.",
       "item": [
         {
           "name": "List Process Expenses",
@@ -2970,7 +3289,7 @@
     },
     {
       "name": "Process Payments",
-      "description": "Paid / received / pending money per vehicle process. Needs payments.view (reads) or payments.manage (writes).",
+      "description": "Paid / received / pending money per vehicle process. Dealer-only page: needs payments.view (reads), payments.record, payments.void or payments.edit-deal (writes). Agents get 403/4250. Amounts here are not hidden by the vehicles.show-* switches.",
       "item": [
         {
           "name": "Get Process Payments",
@@ -3200,7 +3519,7 @@
     },
     {
       "name": "Dealer Banks",
-      "description": "Banks / finance companies of a dealer, their loans and bank payments (one payment can cover several vehicles, fully or partly).",
+      "description": "Banks / finance companies of a dealer, their loans and bank payments (one payment can cover several vehicles, fully or partly). Dealer-only page: needs banks.list / view / create / update / delete / settle / void (see API.md). Agents get 403/4250.",
       "item": [
         {
           "name": "List Banks",
@@ -3344,169 +3663,6 @@
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Wrong vehicle\"\n}"
             }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Roles",
-      "auth": {
-        "type": "bearer",
-        "bearer": [
-          {
-            "key": "token",
-            "value": "{{token}}",
-            "type": "string"
-          }
-        ]
-      },
-      "item": [
-        {
-          "name": "Create Role",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"roleName\": \"Sales Manager\",\n  \"roleType\": \"DEALER\",\n  \"typeId\": \"{{dealerId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/roles",
-            "description": "Create a role. roleName must be unique per typeId."
-          }
-        },
-        {
-          "name": "List Roles",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/v1/roles?typeId={{dealerId}}&page=1&limit=20",
-            "description": "List roles for a tenant (typeId required). Optional roleType=DEALER|AGENT."
-          }
-        },
-        {
-          "name": "Get Role By ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/v1/roles/{{roleId}}",
-            "description": "Get a role by roleId."
-          }
-        },
-        {
-          "name": "Update Role",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"roleName\": \"Sales Manager\",\n  \"roleType\": \"DEALER\",\n  \"typeId\": \"{{dealerId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/roles/{{roleId}}",
-            "description": "Update role (all body fields required)."
-          }
-        },
-        {
-          "name": "Delete Role",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{baseUrl}}/api/v1/roles/{{roleId}}",
-            "description": "Delete a role by id."
-          }
-        }
-      ]
-    },
-    {
-      "name": "RBAC Navigation",
-      "item": [
-        {
-          "name": "Get Catalog",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/v1/rbac/catalog?moduleType=DEALER",
-            "description": "Modules with nested pages and actions for DEALER or AGENT."
-          }
-        },
-        {
-          "name": "Sync Modules",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"moduleType\": \"DEALER\",\n  \"modules\": [\n    {\n      \"moduleName\": \"Vehicles\",\n      \"description\": \"Vehicle management\"\n    }\n  ]\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/rbac/modules/sync",
-            "description": "Full replace for moduleType: create/update by moduleId; omit id to create; missing rows deleted."
-          }
-        },
-        {
-          "name": "Sync Pages",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"moduleId\": \"{{moduleId}}\",\n  \"pages\": [\n    {\n      \"pageName\": \"List\",\n      \"slug\": \"list\",\n      \"description\": \"Vehicle list\"\n    }\n  ]\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/rbac/pages/sync",
-            "description": "Full replace under moduleId; set collection variable moduleId from catalog."
-          }
-        },
-        {
-          "name": "Sync Page Actions",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"pageId\": \"{{pageId}}\",\n  \"actions\": [\n    {\n      \"actionName\": \"VIEW\",\n      \"label\": \"View\"\n    },\n    {\n      \"actionName\": \"CREATE\",\n      \"label\": \"Create\"\n    }\n  ]\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/rbac/page-actions/sync",
-            "description": "Full replace under pageId; set pageId from catalog."
           }
         }
       ]
@@ -3700,58 +3856,6 @@
       },
       "item": [
         {
-          "name": "Create agent user",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "  const json = pm.response.json();",
-                  "  if (json.data && json.data.awuId) {",
-                  "    pm.collectionVariables.set('awuId', json.data.awuId);",
-                  "  }",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"{{userId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/agent-wise-users",
-            "description": "Agent-scoped. agentId from JWT (ADMIN must add agentId). Each userId links to one agent only; a dealer-linked user is rejected (4097)."
-          }
-        },
-        {
-          "name": "Create user + assign",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userName\": \"Agent Staff\",\n  \"emailId\": \"staff@agent.example.com\",\n  \"mobileNo\": \"9876522222\",\n  \"password\": \"Passw0rd!\"\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/agent-wise-users/with-user",
-            "description": "Creates a verified user and links them to the agent. agentId from JWT (ADMIN must add agentId)."
-          }
-        },
-        {
           "name": "List agent users",
           "request": {
             "method": "GET",
@@ -3770,30 +3874,12 @@
           }
         },
         {
-          "name": "Update agent user",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"{{userId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/api/v1/agent-wise-users/{{awuId}}",
-            "description": "Replace userId; agentId unchanged."
-          }
-        },
-        {
           "name": "Delete agent user",
           "request": {
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/api/v1/agent-wise-users/{{awuId}}",
-            "description": "Delete by awuId."
+            "description": "Delete by awuId. Needs team.remove-member. An owner's link cannot be removed: take away owner access first (403/4256); you cannot remove yourself (403/4260)."
           }
         }
       ]

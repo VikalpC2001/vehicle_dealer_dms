@@ -9,6 +9,11 @@ import {
 } from '../services/process-expense.service';
 import { sendSuccess } from '../utils/api-response';
 import { resolveManagedDealerId } from '../utils/managed-dealer-scope';
+import {
+  assertCanChangeDealerMoney,
+  getMoneyVisibilityForDealer,
+  redactExpenseMoney,
+} from '../utils/money-visibility';
 import type {
   CreateProcessExpenseBody,
   UpdateProcessExpenseBody,
@@ -21,6 +26,8 @@ import type {
 export async function createProcessExpenseHandler(req: Request, res: Response): Promise<void> {
   const body = req.body as CreateProcessExpenseBody;
   const dealerId = await resolveManagedDealerId(req, body.dealerId, { gateSubscription: false });
+  // An agent never changes a real dealer's money (only its own placeholder dealers').
+  await assertCanChangeDealerMoney(req, dealerId);
   const expense = await createProcessExpense(dealerId, {
     processId: body.processId,
     label: body.label,
@@ -37,7 +44,13 @@ export async function listProcessExpensesHandler(req: Request, res: Response): P
   const q = req.query as { processId: string; dealerId?: string };
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
   const items = await listProcessExpensesByProcess(dealerId, q.processId);
-  sendSuccess(res, 'Expenses retrieved', items);
+  // An agent reading a real dealer's process gets the rows without the amounts.
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  sendSuccess(
+    res,
+    'Expenses retrieved',
+    items.map((item) => redactExpenseMoney(item, money)),
+  );
 }
 
 /**
@@ -48,7 +61,8 @@ export async function getProcessExpenseByIdHandler(req: Request, res: Response):
   const q = req.query as { dealerId?: string };
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
   const expense = await getProcessExpenseById(dealerId, id);
-  sendSuccess(res, 'Expense retrieved', expense);
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  sendSuccess(res, 'Expense retrieved', redactExpenseMoney(expense, money));
 }
 
 /**
@@ -58,6 +72,7 @@ export async function updateProcessExpenseHandler(req: Request, res: Response): 
   const { id } = req.params as unknown as ProcessExpenseIdParams;
   const body = req.body as UpdateProcessExpenseBody;
   const dealerId = await resolveManagedDealerId(req, body.dealerId, { gateSubscription: false });
+  await assertCanChangeDealerMoney(req, dealerId);
   const expense = await updateProcessExpense(dealerId, id, {
     label: body.label,
     amount: body.amount,
@@ -73,6 +88,7 @@ export async function deleteProcessExpenseHandler(req: Request, res: Response): 
   const { id } = req.params as unknown as ProcessExpenseIdParams;
   const q = req.query as { dealerId?: string };
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
+  await assertCanChangeDealerMoney(req, dealerId);
   await deleteProcessExpense(dealerId, id);
   sendSuccess(res, 'Expense deleted', {});
 }

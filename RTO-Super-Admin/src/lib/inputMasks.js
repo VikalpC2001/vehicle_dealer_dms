@@ -29,6 +29,32 @@ export function normalizeMobile(value) {
   return digits.slice(0, MOBILE_LENGTH)
 }
 
+/**
+ * A login name typed as a mobile number → its 10 digits, or `null` when it is not one. Spaces,
+ * dashes, dots, brackets and a leading `+91` / `91` / `0` are allowed (same rule as the API).
+ *
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+export function parseLoginMobile(value) {
+  let digits = String(value ?? '').trim().replace(/[\s\-.()]/g, '')
+  if (digits.startsWith('+')) digits = digits.slice(1)
+  if (!/^\d+$/.test(digits)) return null
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2)
+  else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1)
+  return MOBILE_PATTERN.test(digits) ? digits : null
+}
+
+/** Login name (zod): an email or a 10-digit mobile number. */
+export const loginNameField = z
+  .string()
+  .trim()
+  .min(1, t('Enter your email or mobile number'))
+  .refine(
+    (v) => (v.includes('@') ? z.string().email().safeParse(v).success : parseLoginMobile(v) !== null),
+    t('Enter a valid email or 10-digit mobile number')
+  )
+
 /** Required mobile number (zod): exactly 10 digits. */
 export const mobileField = z
   .string({ required_error: t('Mobile number is required') })

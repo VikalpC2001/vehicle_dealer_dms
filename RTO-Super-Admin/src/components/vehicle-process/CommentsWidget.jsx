@@ -6,6 +6,7 @@ import { MessageSquare, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CommentsPanel } from './CommentsPanel'
 import { commentsService } from '@/services/commentsService'
+import { useAccess } from '@/hooks/useAccess'
 import { t, localDigits } from '@/i18n'
 
 /**
@@ -13,6 +14,7 @@ import { t, localDigits } from '@/i18n'
  * anchors to the viewport (not a transformed ancestor). The button toggles the panel and shows a
  * count badge; the panel slides up from the button and hosts the shared `CommentsPanel` (chat view).
  * Escape closes it (unless focus is in a field). Used on the dealer and agent vehicle-detail pages.
+ * Hidden for users whose role may not read comments (`vehicle-comments` `view`).
  *
  * @param {object} props
  * @param {string} props.processId
@@ -20,12 +22,14 @@ import { t, localDigits } from '@/i18n'
 export function CommentsWidget({ processId }) {
   const reduceMotion = useReducedMotion()
   const [open, setOpen] = useState(false)
+  const { can } = useAccess()
+  const canView = can('vehicle-comments', 'view')
 
   // Drives the count badge; same query key as CommentsPanel → one shared fetch.
   const { data: comments = [] } = useQuery({
     queryKey: ['process-comments', processId],
     queryFn: () => commentsService.list(processId),
-    enabled: Boolean(processId),
+    enabled: Boolean(processId) && canView,
   })
 
   // Escape closes the widget — but not while typing (the composer/edit textareas keep Escape).
@@ -41,7 +45,7 @@ export function CommentsWidget({ processId }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
-  if (!processId) return null
+  if (!processId || !canView) return null
 
   return createPortal(
     <>

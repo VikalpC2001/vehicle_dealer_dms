@@ -29,12 +29,20 @@ import { ConfirmModal } from '@/components/modals/ConfirmModal'
 import { placeholderDealerService } from '@/services/placeholderDealerService'
 import { dealerService } from '@/services/dealerService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
 export default function AgentDealers() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  // Each button follows its `dealers` permission; "Vehicles" needs the vehicle list.
+  const { can } = useAccess()
+  const canCreate = can('dealers', 'create')
+  const canRename = can('dealers', 'update')
+  const canDelete = can('dealers', 'delete')
+  const canConnect = can('dealers', 'connect')
+  const canOpenVehicles = can('vehicles', 'list')
 
   const { data: placeholders = [], isLoading } = useQuery({
     queryKey: ['placeholder-dealers'],
@@ -116,9 +124,11 @@ export default function AgentDealers() {
             {t('Placeholder dealers for firms not yet on the platform. Connect one to a real dealer when they join.')}
           </p>
         </div>
-        <Button onClick={() => { setAddFirmName(''); setAddOpen(true) }}>
-          <Plus className="mr-2 h-4 w-4" /> {t('Add placeholder')}
-        </Button>
+        {canCreate && (
+          <Button onClick={() => { setAddFirmName(''); setAddOpen(true) }}>
+            <Plus className="mr-2 h-4 w-4" /> {t('Add placeholder')}
+          </Button>
+        )}
       </motion.div>
 
       <Card>
@@ -153,17 +163,19 @@ export default function AgentDealers() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          navigate(`/agent/dealers/${ph.dealerId}/vehicles`, {
-                            state: { dealerName: ph.firmName },
-                          })
-                        }
-                      >
-                        <Car className="mr-1.5 h-4 w-4" /> {t('Vehicles')}
-                      </Button>
+                      {canOpenVehicles && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            navigate(`/agent/dealers/${ph.dealerId}/vehicles`, {
+                              state: { dealerName: ph.firmName },
+                            })
+                          }
+                        >
+                          <Car className="mr-1.5 h-4 w-4" /> {t('Vehicles')}
+                        </Button>
+                      )}
                       {ph.connectedDealerId ? (
                         <>
                           <Badge variant="success">
@@ -171,40 +183,48 @@ export default function AgentDealers() {
                               ? t('Connected → {name}', { name: connectedName })
                               : t('Connected → dealer')}
                           </Badge>
+                          {canConnect && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => disconnectMutation.mutate(ph.dealerId)}
+                              disabled={disconnectMutation.isPending}
+                            >
+                              <Unlink className="mr-1.5 h-4 w-4" /> {t('Disconnect')}
+                            </Button>
+                          )}
+                        </>
+                      ) : (
+                        canConnect && (
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => disconnectMutation.mutate(ph.dealerId)}
-                            disabled={disconnectMutation.isPending}
+                            onClick={() => { setConnectDealerId(''); setConnectTarget(ph) }}
                           >
-                            <Unlink className="mr-1.5 h-4 w-4" /> {t('Disconnect')}
+                            <Link2 className="mr-1.5 h-4 w-4" /> {t('Connect')}
                           </Button>
-                        </>
-                      ) : (
+                        )
+                      )}
+                      {canRename && (
                         <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => { setConnectDealerId(''); setConnectTarget(ph) }}
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => { setRenameValue(ph.firmName ?? ''); setRenameTarget(ph) }}
+                          aria-label={t('Rename placeholder')}
                         >
-                          <Link2 className="mr-1.5 h-4 w-4" /> {t('Connect')}
+                          <Pencil className="h-4 w-4" />
                         </Button>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => { setRenameValue(ph.firmName ?? ''); setRenameTarget(ph) }}
-                        aria-label={t('Rename placeholder')}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteTarget(ph)}
-                        aria-label={t('Delete placeholder')}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {canDelete && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeleteTarget(ph)}
+                          aria-label={t('Delete placeholder')}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 )

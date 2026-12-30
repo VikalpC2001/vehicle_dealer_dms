@@ -18,8 +18,9 @@ const UNSORTED = '__unsorted__'
  * @param {Array<{statusId,statusName,colour,statusRank,isDone}>} props.statuses - Task-board columns.
  * @param {(card: object, newStatusName: string) => void} props.onMove
  * @param {(card: object) => void} [props.onCardClick]
+ * @param {boolean} [props.canMove] - False: cards cannot be dragged (no permission to edit tasks).
  */
-export function TaskKanbanBoard({ tasks, statuses, onMove, onCardClick }) {
+export function TaskKanbanBoard({ tasks, statuses, onMove, onCardClick, canMove = true }) {
   const [dragOverCol, setDragOverCol] = useState(null)
 
   const names = statuses.map((s) => s.statusName)
@@ -65,7 +66,7 @@ export function TaskKanbanBoard({ tasks, statuses, onMove, onCardClick }) {
     const id = e.dataTransfer.getData('text/plain')
     const card = tasks.find((task) => task.processTaskId === id)
     // Allow moving a task to ANY status — including a completed task back to an open one.
-    if (card && statusName && card.status !== statusName) onMove(card, statusName)
+    if (canMove && card && statusName && card.status !== statusName) onMove(card, statusName)
   }
 
   const columns = [
@@ -115,6 +116,7 @@ export function TaskKanbanBoard({ tasks, statuses, onMove, onCardClick }) {
                 card={task}
                 onDragStart={handleDragStart}
                 onClick={onCardClick}
+                movable={canMove}
               />
             ))}
             {groups[col.key].length === 0 && (

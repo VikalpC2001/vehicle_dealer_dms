@@ -21,7 +21,13 @@ import {
   mapRcOcrToForm,
   mapIdProofToPerson,
 } from '@/lib/vehicleProcess'
-import { vehicleProcessSchema, defaultVehicleProcessValues } from '@/lib/vehicleProcessForm'
+import {
+  vehicleProcessSchema,
+  defaultVehicleProcessValues,
+  visiblePriceFields,
+  withoutHiddenPrices,
+} from '@/lib/vehicleProcessForm'
+import { useMoneyVisibility } from '@/hooks/useAccess'
 import { StepUploadDocuments } from './StepUploadDocuments'
 import { StepVerifyVehicle } from './StepVerifyVehicle'
 import { StepPersons } from './StepPersons'
@@ -90,8 +96,14 @@ function nonEmpty(obj) {
  * @param {() => void} props.onCancel
  * @param {'dealer'|'agent'} [props.categorySource] Which upload-category config feeds the document
  *   checklist — the dealer's own (default) or the calling agent's (agent-managed processes).
+ * @param {boolean} [props.paymentOptions] - Show how each price is paid (users who may edit the deal).
+ * @param {{purchase: boolean, sale: boolean}} [props.money] - Prices the user may enter for THIS dealer,
+ *   when it differs from the user's own switches (an agent on a real dealer enters none). Defaults to
+ *   the switches. A hidden price has no input, is not validated and is not sent.
  */
-export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categorySource = 'dealer', paymentOptions = false }) {
+export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categorySource = 'dealer', paymentOptions = false, money }) {
+  const ownMoney = useMoneyVisibility()
+  const prices = money ?? ownMoney
   const [step, setStep] = useState(0)
   const [slots, setSlots] = useState({}) // keyed by categoryId
   const [modes, setModes] = useState({}) // categoryId -> 'single' | 'both' (bothSide categories only)
@@ -119,7 +131,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
   const updatePaymentPlan = (side, patch) => setPaymentPlan((p) => ({ ...p, [side]: { ...p[side], ...patch } }))
   /** The plan as `PUT /process-payments/deal` fields (prices are already in the create payload). */
   const planArgs = () => {
-    const v = methods.getValues()
+    const v = withoutHiddenPrices(methods.getValues(), prices)
     return {
       purchasePrice: parsePrice(v.purchasePrice),
       salePrice: v.addBuyer ? parsePrice(v.salePrice) : null,
@@ -175,14 +187,15 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
   // Fields validated when leaving each step. The buyer block is always shown now (a buyer can be
   // added in step 3 even without a step-1 ID), so buyer fields are always validated — they're optional
   // unless partially filled (the schema's superRefine requires name + mobile together).
+  // A price the user may not see has no input, so it is not validated either.
   const fieldsForStep = useMemo(
     () => ({
       [STEP_VEHICLE]: VEHICLE_FIELDS,
       [STEP_PERSONS]: [...SELLER_FIELDS, ...BUYER_FIELDS],
-      [STEP_REFS_PRICE]: REFS_PRICE_FIELDS,
+      [STEP_REFS_PRICE]: visiblePriceFields(REFS_PRICE_FIELDS, { purchase: prices.purchase, sale: prices.sale }),
       [STEP_STATUS]: STATUS_FIELDS,
     }),
-    []
+    [prices.purchase, prices.sale]
   )
 
   // Revoke all object URLs on unmount.
@@ -460,7 +473,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
   }
 
   const handleConfirm = async () => {
-    const payload = assembleStartPayload(methods.getValues(), Object.values(slots))
+    const payload = assembleStartPayload(withoutHiddenPrices(methods.getValues(), prices), Object.values(slots))
     let deal = null
     if (paymentOptions) {
       const body = buildDealBody({ processId: null, ...planArgs(), includePrices: false })
@@ -502,6 +515,8 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
             {step === STEP_REFS_PRICE && (
               <StepReferencesPrices
                 references={references}
+                showPurchasePrice={prices.purchase}
+                showSalePrice={prices.sale}
                 showPayments={paymentOptions}
                 paymentPlan={paymentPlan}
                 onPaymentPlanChange={updatePaymentPlan}
@@ -513,7 +528,7 @@ export function VehicleProcessWizard({ onSubmit, submitting, onCancel, categoryS
         )}
         {step === STEP_REVIEW && (
           <StepReviewSubmit
-            values={methods.getValues()}
+            values={withoutHiddenPrices(methods.getValues(), prices)}
             slots={slots}
             references={references}
             paymentPlan={paymentOptions ? paymentPlan : null}

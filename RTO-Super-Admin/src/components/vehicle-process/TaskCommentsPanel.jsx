@@ -11,6 +11,7 @@ import { useAuth } from '@/context/AuthContext'
 import { taskCommentsService } from '@/services/taskCommentsService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { formatDateTime, cn } from '@/lib/utils'
+import { useTaskAccess } from '@/hooks/useTaskAccess'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
@@ -48,7 +49,9 @@ function wasEdited(c) {
 /**
  * Shared, per-task comment thread — the dealer's team (owner + employees) and the managing/assigned
  * agent read and post to the SAME thread. Anchored on `taskId`; mounted inside the task ticket dialog.
- * Authors can edit/delete their own comments; a super-admin can delete any (moderation).
+ * Authors can edit/delete their own comments; a super-admin can delete any (moderation). Writing,
+ * editing and deleting need the task comment permission (see `useTaskAccess`); without it the
+ * thread is read-only (no composer).
  *
  * @param {object} props
  * @param {string} props.taskId processTaskId the thread is anchored on.
@@ -67,6 +70,7 @@ export function TaskCommentsPanel({ taskId, dealerId, fill = false, className })
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const isSuperAdmin = user?.role === 'super_admin'
+  const { canComment } = useTaskAccess()
 
   const { data: comments = [], isLoading } = useQuery({
     queryKey: ['task-comments', taskId],
@@ -140,7 +144,9 @@ export function TaskCommentsPanel({ taskId, dealerId, fill = false, className })
             <Skeleton className="h-12 w-2/3 rounded-lg" />
           </div>
         ) : comments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('No comments yet. Start the conversation below.')}</p>
+          <p className="text-sm text-muted-foreground">
+            {canComment ? t('No comments yet. Start the conversation below.') : t('No comments yet.')}
+          </p>
         ) : (
           <ul className="space-y-4">
             {comments.map((c) => {
@@ -208,7 +214,7 @@ export function TaskCommentsPanel({ taskId, dealerId, fill = false, className })
                       </div>
                     )}
 
-                    {(mine || isSuperAdmin) && !editing && (
+                    {(mine || isSuperAdmin) && canComment && !editing && (
                       <div className="flex items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
                         {mine && (
                           <Button
@@ -240,28 +246,30 @@ export function TaskCommentsPanel({ taskId, dealerId, fill = false, className })
         )}
         </div>
 
-        <form onSubmit={handleSubmit} className={cn('space-y-2 border-t border-border pt-4', fill && 'shrink-0')}>
-          <Textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={t('Write a comment…')}
-            rows={2}
-            maxLength={2000}
-            onKeyDown={(e) => {
-              // Cmd/Ctrl+Enter to send.
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') handleSubmit(e)
-            }}
-          />
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" disabled={!text.trim() || createMutation.isPending}>
-              {createMutation.isPending ? (
-                <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Posting…')}</>
-              ) : (
-                <><Send className="mr-1.5 h-4 w-4" /> {t('Comment')}</>
-              )}
-            </Button>
-          </div>
-        </form>
+        {canComment && (
+          <form onSubmit={handleSubmit} className={cn('space-y-2 border-t border-border pt-4', fill && 'shrink-0')}>
+            <Textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={t('Write a comment…')}
+              rows={2}
+              maxLength={2000}
+              onKeyDown={(e) => {
+                // Cmd/Ctrl+Enter to send.
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') handleSubmit(e)
+              }}
+            />
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" disabled={!text.trim() || createMutation.isPending}>
+                {createMutation.isPending ? (
+                  <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Posting…')}</>
+                ) : (
+                  <><Send className="mr-1.5 h-4 w-4" /> {t('Comment')}</>
+                )}
+              </Button>
+            </div>
+          </form>
+        )}
       </CardContent>
 
       <ConfirmModal

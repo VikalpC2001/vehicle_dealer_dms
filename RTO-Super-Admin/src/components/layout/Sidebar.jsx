@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator'
 import { NAV_ITEMS, NAV_ITEMS_DEALER, NAV_ITEMS_AGENT, APP_NAME } from '@/lib/constants'
 import { useAuth } from '@/context/AuthContext'
 import { useLogoutConfirm } from '@/hooks/useLogoutConfirm'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { getInitials } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
@@ -21,14 +21,18 @@ const iconMap = {
 export function Sidebar({ collapsed, onClose }) {
   const { user } = useAuth()
   const { askToLogout, logoutDialog } = useLogoutConfirm()
-  const { can } = useCapabilities()
+  const { gated, loaded, isError, canRoute } = useAccess()
   const { pathname } = useLocation()
 
   const role = user?.role
   const baseNavItems = role === 'agent' ? NAV_ITEMS_AGENT : role === 'dealer' ? NAV_ITEMS_DEALER : NAV_ITEMS
-  // Only dealer nav is capability-gated; uncapped items (no `capability`) always show. `can` is
-  // permissive while capabilities load, so the nav never flickers or locks out.
-  const navItems = role === 'dealer' ? baseNavItems.filter((item) => can(item.capability)) : baseNavItems
+  // Dealer and agent menus show only the pages the user's role allows. Until the rights arrive the
+  // menu shows placeholders (so a page the user may not open never flashes). If the rights cannot be
+  // loaded the full menu shows: the server still refuses what is not allowed.
+  const rightsPending = gated && !loaded && !isError
+  const navItems = !gated || isError
+    ? baseNavItems
+    : baseNavItems.filter((item) => canRoute(item.accessRoute ?? item.path))
   const panelLabel = role === 'agent' ? t('Agent Panel') : role === 'dealer' ? t('Dealer Panel') : t('Super Admin Panel')
 
   return (
@@ -53,8 +57,11 @@ export function Sidebar({ collapsed, onClose }) {
 
       <Separator />
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {navItems.map((item) => {
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-busy={rightsPending || undefined}>
+        {rightsPending && Array.from({ length: 6 }, (_, index) => (
+          <div key={index} className="h-10 animate-pulse rounded-lg bg-muted" aria-hidden="true" />
+        ))}
+        {!rightsPending && navItems.map((item) => {
           const Icon = iconMap[item.icon]
           return (
             <NavLink

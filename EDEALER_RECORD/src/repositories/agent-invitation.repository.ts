@@ -206,8 +206,9 @@ export async function acceptInvitationTx(params: {
         emailVerified: true,
       },
     });
+    // The invited agent's first login is the firm's owner (full access, manages roles).
     await tx.agentWiseUser.create({
-      data: { agentId: createdAgent.agentId, userId: user.userId },
+      data: { agentId: createdAgent.agentId, userId: user.userId, isOwner: true },
     });
 
     if (granted) {

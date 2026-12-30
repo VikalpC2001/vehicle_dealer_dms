@@ -183,6 +183,7 @@ export default {
   'This agent is not in your agents list.': 'આ એજન્ટ તમારી એજન્ટ યાદીમાં નથી.',
   Removed: 'દૂર કરેલ',
   "Vehicle processes you have assigned to this agent, with the work, cost and the agent's status.": 'તમે આ એજન્ટને સોંપેલી વાહન પ્રોસેસ, તેના કામ, ખર્ચ અને એજન્ટની સ્થિતિ સાથે.',
+  "Vehicle processes you have assigned to this agent, with the work and the agent's status.": 'તમે આ એજન્ટને સોંપેલી વાહન પ્રોસેસ, તેના કામ અને એજન્ટની સ્થિતિ સાથે.',
   'Vehicle processes': 'વાહન પ્રોસેસ',
   'Works assigned': 'સોંપેલાં કામ',
   'Total cost': 'કુલ ખર્ચ',

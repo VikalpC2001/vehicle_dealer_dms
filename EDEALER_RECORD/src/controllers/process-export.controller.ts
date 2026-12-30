@@ -4,6 +4,7 @@ import { parseExportSections, parseExportStatuses } from '../validations/process
 import type { ExportProcessesQuery } from '../validations/process-export.validation';
 import { resolveManagedDealerId } from '../utils/managed-dealer-scope';
 import { resolveUploadPublicOrigin } from '../utils/request-origin';
+import { getMoneyVisibilityForDealer } from '../utils/money-visibility';
 
 /**
  * GET /vehicle-processes/export — stream an Excel or PDF export of the caller's vehicle processes
@@ -17,6 +18,8 @@ export async function exportProcessesHandler(req: Request, res: Response): Promi
   const sections = parseExportSections(query.sections);
   const statuses = parseExportStatuses(query.statuses);
   const publicOrigin = resolveUploadPublicOrigin(req);
+  // An agent on a real dealer gets no money columns (agents are refused by the gate today).
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
 
   const { buffer, filename, contentType, count, truncated } = await exportProcesses({
     dealerId,
@@ -27,6 +30,7 @@ export async function exportProcessesHandler(req: Request, res: Response): Promi
     statuses,
     sections,
     publicOrigin,
+    money,
   });
 
   res.setHeader('Content-Type', contentType);

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
   createProcessExpenseHandler,
   listProcessExpensesHandler,
@@ -20,10 +21,35 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get('/', validate(listProcessExpensesSchema), asyncHandler(listProcessExpensesHandler));
-router.post('/', validate(createProcessExpenseSchema), asyncHandler(createProcessExpenseHandler));
-router.get('/:id', validate(processExpenseIdSchema), asyncHandler(getProcessExpenseByIdHandler));
-router.patch('/:id', validate(updateProcessExpenseSchema), asyncHandler(updateProcessExpenseHandler));
-router.delete('/:id', validate(processExpenseIdSchema), asyncHandler(deleteProcessExpenseHandler));
+router.get(
+  '/',
+  requireAccess('vehicle-expenses', 'view'),
+  validate(listProcessExpensesSchema),
+  asyncHandler(listProcessExpensesHandler),
+);
+router.post(
+  '/',
+  requireAccess('vehicle-expenses', 'create'),
+  validate(createProcessExpenseSchema),
+  asyncHandler(createProcessExpenseHandler),
+);
+router.get(
+  '/:id',
+  requireAccess('vehicle-expenses', 'view'),
+  validate(processExpenseIdSchema),
+  asyncHandler(getProcessExpenseByIdHandler),
+);
+router.patch(
+  '/:id',
+  requireAccess('vehicle-expenses', 'update'),
+  validate(updateProcessExpenseSchema),
+  asyncHandler(updateProcessExpenseHandler),
+);
+router.delete(
+  '/:id',
+  requireAccess('vehicle-expenses', 'delete'),
+  validate(processExpenseIdSchema),
+  asyncHandler(deleteProcessExpenseHandler),
+);
 
 export default router;

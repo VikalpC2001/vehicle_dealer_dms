@@ -92,13 +92,4 @@ export const agentService = {
     const { data } = await api.delete(`/agents/${id}`)
     return unwrap(data)
   },
-
-  /**
-   * POST /agents/with-user — create the agent's owner/login user.
-   * Body: { agentId, userName, emailId, mobileNo, password }.
-   */
-  async createUser(payload) {
-    const { data } = await api.post('/agents/with-user', payload)
-    return unwrap(data)
-  },
 }

@@ -30,3 +30,10 @@ export const CustomMessage = {
     )
   },
 }
+
+export const AccessTurnedOff = {
+  render: function Render() {
+    const [open, setOpen] = useState(true)
+    return <AccessPausedDialog open={open} code={4023} onConfirm={() => setOpen(false)} />
+  },
+}

@@ -20,6 +20,7 @@ import { processAssignmentService } from '@/services/processAssignmentService'
 import { dealerAgentService } from '@/services/dealerAgentService'
 import { rtoServiceService } from '@/services/rtoServiceService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess, useMoneyVisibility } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t, localDigits, getDateLocale } from '@/i18n'
 
@@ -51,6 +52,10 @@ const isValidAmount = (s) =>
  * (money owed to the agent) in the khata ledger. Shows current assignments with the agent's
  * working status + any recorded cost, and lets the dealer edit the cost or cancel the assignment.
  *
+ * Permissions (`rto-work` page): `view` lists the assignments, `assign` / `cancel` / `edit-cost` show
+ * their buttons (the cost fields of the assign form need `edit-cost` too; the server ignores them
+ * otherwise), and the cost itself shows only with the agent-cost money switch.
+ *
  * @param {object} props
  * @param {string} props.processId
  */
@@ -61,11 +66,17 @@ export function AssignAgentPanel({ processId }) {
   const [cancelTarget, setCancelTarget] = useState(null)
   const [costTarget, setCostTarget] = useState(null)
   const [costForm, setCostForm] = useState({ cost: '', costDate: '', costNote: '' })
+  const { can } = useAccess()
+  const { agentCost: showCost } = useMoneyVisibility()
+  const canView = can('rto-work', 'view')
+  const canAssign = can('rto-work', 'assign')
+  const canCancel = can('rto-work', 'cancel')
+  const canEditCost = can('rto-work', 'edit-cost')
 
   const { data: assignments = [], isLoading } = useQuery({
     queryKey: ['process-assignments', processId],
     queryFn: () => processAssignmentService.listForProcess(processId),
-    enabled: Boolean(processId),
+    enabled: Boolean(processId) && canView,
   })
 
   const { data: dealerAgents } = useQuery({
@@ -95,9 +106,10 @@ export function AssignAgentPanel({ processId }) {
         agentId: form.agentId,
         serviceIds: form.serviceIds,
         note: form.note || undefined,
-        cost: form.cost ? Number(form.cost) : undefined,
-        costDate: form.costDate ? new Date(form.costDate).toISOString() : undefined,
-        costNote: form.costNote || undefined,
+        // The cost fields are shown (and sent) only to users who may set the agent cost.
+        cost: canEditCost && form.cost ? Number(form.cost) : undefined,
+        costDate: canEditCost && form.costDate ? new Date(form.costDate).toISOString() : undefined,
+        costNote: canEditCost ? form.costNote || undefined : undefined,
       }),
     onSuccess: (result) => {
       invalidate()
@@ -165,7 +177,7 @@ export function AssignAgentPanel({ processId }) {
   }
 
   const canSave = form.agentId && form.serviceIds.length > 0
-  const assignCostInvalid = form.cost !== '' && !isValidAmount(form.cost)
+  const assignCostInvalid = canEditCost && form.cost !== '' && !isValidAmount(form.cost)
   const editCostInvalid = costForm.cost !== '' && !isValidAmount(costForm.cost)
 
   return (
@@ -175,12 +187,16 @@ export function AssignAgentPanel({ processId }) {
           <UserCheck className="h-4 w-4 text-muted-foreground" />
           {t('Assign to Agent')}
         </CardTitle>
-        <Button size="sm" onClick={() => { setForm(EMPTY); setOpen(true) }}>
-          {t('Assign')}
-        </Button>
+        {canAssign && (
+          <Button size="sm" onClick={() => { setForm(EMPTY); setOpen(true) }}>
+            {t('Assign')}
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
-        {isLoading ? (
+        {!canView ? (
+          <p className="text-sm text-muted-foreground">{t('Hidden by your role')}</p>
+        ) : isLoading ? (
           <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : assignments.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('Not assigned to any agent yet.')}</p>
@@ -197,7 +213,7 @@ export function AssignAgentPanel({ processId }) {
                       </Badge>
                     )}
                     <AgentStatusPill status={assignment.agentStatus} />
-                    {assignment.cost && (
+                    {showCost && assignment.cost && (
                       <Badge variant="secondary" className="gap-1">
                         <Wallet className="h-3 w-3" />
                         {formatMoney(assignment.cost.amount)}
@@ -209,25 +225,31 @@ export function AssignAgentPanel({ processId }) {
                     <p className="mt-0.5 text-xs text-muted-foreground">{assignment.agent.agentName}</p>
                   )}
                 </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => openCost(assignment)}
-                    aria-label={assignment.cost ? t('Edit agent cost') : t('Add agent cost')}
-                    title={assignment.cost ? t('Edit cost') : t('Add cost')}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setCancelTarget(assignment)}
-                    aria-label={t('Cancel assignment')}
-                  >
-                    <X className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
+                {(canEditCost || canCancel) && (
+                  <div className="flex items-center gap-1">
+                    {canEditCost && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => openCost(assignment)}
+                        aria-label={assignment.cost ? t('Edit agent cost') : t('Add agent cost')}
+                        title={assignment.cost ? t('Edit cost') : t('Add cost')}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    )}
+                    {canCancel && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setCancelTarget(assignment)}
+                        aria-label={t('Cancel assignment')}
+                      >
+                        <X className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -313,39 +335,43 @@ export function AssignAgentPanel({ processId }) {
                 placeholder={t('Any instructions for the agent')}
               />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="assignCost">{t('Amount per service (₹) (optional)')}</Label>
-                <MoneyInput
-                  id="assignCost"
-                  placeholder="0.00"
-                  value={form.cost}
-                  onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="assignCostDate">{t('Cost date (optional)')}</Label>
-                <Input
-                  id="assignCostDate"
-                  type="datetime-local"
-                  value={form.costDate}
-                  onChange={(e) => setForm((f) => ({ ...f, costDate: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="assignCostNote">{t('Cost note (optional)')}</Label>
-              <Input
-                id="assignCostNote"
-                value={form.costNote}
-                onChange={(e) => setForm((f) => ({ ...f, costNote: e.target.value }))}
-                placeholder={t('e.g. Name-transfer fee')}
-              />
-            </div>
-            {assignCostInvalid ? (
-              <p className="text-xs text-destructive">{t('Enter a valid amount (up to 2 decimals).')}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground">{t('Applied to each selected service and recorded in the ledger as money you owe this agent.')}</p>
+            {canEditCost && (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="assignCost">{t('Amount per service (₹) (optional)')}</Label>
+                    <MoneyInput
+                      id="assignCost"
+                      placeholder="0.00"
+                      value={form.cost}
+                      onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="assignCostDate">{t('Cost date (optional)')}</Label>
+                    <Input
+                      id="assignCostDate"
+                      type="datetime-local"
+                      value={form.costDate}
+                      onChange={(e) => setForm((f) => ({ ...f, costDate: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="assignCostNote">{t('Cost note (optional)')}</Label>
+                  <Input
+                    id="assignCostNote"
+                    value={form.costNote}
+                    onChange={(e) => setForm((f) => ({ ...f, costNote: e.target.value }))}
+                    placeholder={t('e.g. Name-transfer fee')}
+                  />
+                </div>
+                {assignCostInvalid ? (
+                  <p className="text-xs text-destructive">{t('Enter a valid amount (up to 2 decimals).')}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t('Applied to each selected service and recorded in the ledger as money you owe this agent.')}</p>
+                )}
+              </>
             )}
             <Button type="submit" className="w-full" disabled={!canSave || assignCostInvalid || createMutation.isPending}>
               {createMutation.isPending ? (

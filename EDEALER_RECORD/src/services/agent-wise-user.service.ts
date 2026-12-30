@@ -1,19 +1,9 @@
 import { StatusCodes } from 'http-status-codes';
 import * as agentWiseUserRepository from '../repositories/agent-wise-user.repository';
 import type { AgentWiseUserWithUser } from '../repositories/agent-wise-user.repository';
-import { findDealerWiseUserByUserId } from '../repositories/dealer-wise-user.repository';
 import * as userRepository from '../repositories/user.repository';
-import { hashPassword } from './password-auth.service';
+import { assertMobileNotTaken, hashPassword } from './password-auth.service';
 import { AppError } from '../utils/app-error';
-
-export interface CreateAgentWiseUserInput {
-  agentId: string;
-  userId: string;
-}
-
-export interface UpdateAgentWiseUserInput {
-  userId: string;
-}
 
 export interface CreateAgentWiseUserWithUserInput {
   agentId: string;
@@ -23,6 +13,11 @@ export interface CreateAgentWiseUserWithUserInput {
   password: string;
   /** Defaults true (admin-created logins skip OTP). Self-registration passes false → verify via OTP. */
   emailVerified?: boolean;
+  /**
+   * Make this login the agent firm's owner (full access, manages roles) — only when the agent has
+   * no owner yet; otherwise it is created as staff. Staff logins leave this unset.
+   */
+  isOwner?: boolean;
 }
 
 /**
@@ -35,15 +30,13 @@ const assertAgentExists = async (agentId: string): Promise<void> => {
   }
 };
 
-/**
- * Ensures the user exists.
- */
-const assertUserExists = async (userId: string): Promise<void> => {
-  const user = await userRepository.findUserById(userId);
-  if (!user) {
-    throw new AppError('User not found', StatusCodes.NOT_FOUND, 4045);
-  }
-};
+/** An owner's link is never removed: take away their owner access first (403/4256). */
+const ownerCannotBeRemoved = (): AppError =>
+  new AppError(
+    'An owner cannot be removed. Take away their owner access first.',
+    StatusCodes.FORBIDDEN,
+    4256,
+  );
 
 /**
  * Returns an agent-wise user row or throws 404.
@@ -54,37 +47,6 @@ export async function getAgentWiseUserById(awuId: string): Promise<AgentWiseUser
     throw new AppError('Agent user assignment not found', StatusCodes.NOT_FOUND, 4053);
   }
   return row;
-}
-
-/**
- * Creates an assignment; each `userId` may appear at most once in the table (one agent only).
- * Enforces the cross-persona rule: a user already linked to a dealer cannot be linked to an agent.
- */
-export async function createAgentWiseUser(
-  input: CreateAgentWiseUserInput,
-): Promise<AgentWiseUserWithUser> {
-  await assertAgentExists(input.agentId);
-  await assertUserExists(input.userId);
-  const existing = await agentWiseUserRepository.findAgentWiseUserByUserId(input.userId);
-  if (existing) {
-    throw new AppError(
-      'This user is already linked to an agent',
-      StatusCodes.CONFLICT,
-      4106,
-    );
-  }
-  const existingDealerLink = await findDealerWiseUserByUserId(input.userId);
-  if (existingDealerLink) {
-    throw new AppError(
-      'This user is already linked to a dealer',
-      StatusCodes.CONFLICT,
-      4097,
-    );
-  }
-  return agentWiseUserRepository.createAgentWiseUser({
-    agentId: input.agentId,
-    userId: input.userId,
-  });
 }
 
 /**
@@ -105,6 +67,7 @@ export async function createAgentWiseUserWithUser(
   if (existingUser) {
     throw new AppError('An account with this email already exists', StatusCodes.CONFLICT, 4091);
   }
+  await assertMobileNotTaken(input.mobileNo);
   const hashedPassword = await hashPassword(input.password);
   const user = await userRepository.createUser({
     emailId: input.emailId,
@@ -118,9 +81,12 @@ export async function createAgentWiseUserWithUser(
   if (existingLink) {
     throw new AppError('This user is already linked to an agent', StatusCodes.CONFLICT, 4106);
   }
+  const isOwner =
+    Boolean(input.isOwner) && !(await agentWiseUserRepository.agentHasOwner(input.agentId));
   return agentWiseUserRepository.createAgentWiseUser({
     agentId: input.agentId,
     userId: user.userId,
+    isOwner,
   });
 }
 
@@ -133,37 +99,18 @@ export async function listAgentWiseUsers(agentId: string): Promise<AgentWiseUser
 }
 
 /**
- * Updates assignment; `userId` must stay globally unique in this table.
+ * Deletes an assignment by `awuId`. The firm owner's link and the caller's own link are refused.
+ *
+ * @param awuId - Assignment to delete.
+ * @param actorUserId - The caller's user id (`req.user.sub`).
+ * @throws AppError 403/4256 for the owner's link, 403/4260 for the caller's own link.
  */
-export async function updateAgentWiseUser(
-  awuId: string,
-  input: UpdateAgentWiseUserInput,
-): Promise<AgentWiseUserWithUser> {
-  const current = await agentWiseUserRepository.findAgentWiseUserById(awuId);
-  if (!current) {
-    throw new AppError('Agent user assignment not found', StatusCodes.NOT_FOUND, 4053);
+export async function deleteAgentWiseUser(awuId: string, actorUserId: string): Promise<void> {
+  const current = await getAgentWiseUserById(awuId);
+  if (current.isOwner) throw ownerCannotBeRemoved();
+  if (current.userId === actorUserId) {
+    throw new AppError('You cannot remove yourself', StatusCodes.FORBIDDEN, 4260);
   }
-  await assertUserExists(input.userId);
-  if (input.userId !== current.userId) {
-    const taken = await agentWiseUserRepository.findAgentWiseUserByUserId(input.userId);
-    if (taken && taken.awuId !== awuId) {
-      throw new AppError(
-        'This user is already linked to an agent',
-        StatusCodes.CONFLICT,
-        4106,
-      );
-    }
-  }
-  return agentWiseUserRepository.updateAgentWiseUser(awuId, {
-    userId: input.userId,
-  });
-}
-
-/**
- * Deletes an assignment by `awuId`.
- */
-export async function deleteAgentWiseUser(awuId: string): Promise<void> {
-  await getAgentWiseUserById(awuId);
   await agentWiseUserRepository.deleteAgentWiseUser(awuId);
 }
 

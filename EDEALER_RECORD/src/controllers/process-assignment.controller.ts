@@ -16,6 +16,13 @@ import { sendSuccess } from '../utils/api-response';
 import { resolveDealerIdFromRequest } from '../utils/dealer-scope';
 import { resolveAgentIdFromRequest, assertAgentMatchesToken } from '../utils/agent-scope';
 import { resolveUploadPublicOrigin } from '../utils/request-origin';
+import { requestCan } from '../middlewares/access.middleware';
+import {
+  getMoneyVisibility,
+  NO_MONEY_VISIBLE,
+  redactAssignmentCost,
+  redactProcessMoney,
+} from '../utils/money-visibility';
 import type {
   CreateAssignmentBody,
   ListAssignmentsQuery,
@@ -37,15 +44,17 @@ import type {
 export async function createAssignmentHandler(req: Request, res: Response): Promise<void> {
   const body = req.body as CreateAssignmentBody;
   const dealerId = resolveDealerIdFromRequest(req);
+  // Without "Set agent cost" the cost input is ignored (the assignment is still created).
+  const canSetCost = await requestCan(req, 'rto-work', 'edit-cost');
   const result = await createAssignments(dealerId, {
     processId: body.processId,
     agentId: body.agentId,
     serviceIds: body.serviceIds,
     note: body.note ?? null,
     assignedByUserId: req.user.sub,
-    cost: body.cost ?? null,
-    costDate: body.costDate ?? null,
-    costNote: body.costNote ?? null,
+    cost: canSetCost ? (body.cost ?? null) : null,
+    costDate: canSetCost ? (body.costDate ?? null) : null,
+    costNote: canSetCost ? (body.costNote ?? null) : null,
   });
   sendSuccess(res, 'Process assignment created', result, StatusCodes.CREATED);
 }
@@ -75,7 +84,12 @@ export async function listAssignmentsHandler(req: Request, res: Response): Promi
   const query = req.query as unknown as ListAssignmentsQuery;
   const dealerId = resolveDealerIdFromRequest(req);
   const assignments = await listAssignmentsForProcess(dealerId, query.processId);
-  sendSuccess(res, 'Process assignments retrieved', assignments);
+  const money = await getMoneyVisibility(req);
+  sendSuccess(
+    res,
+    'Process assignments retrieved',
+    assignments.map((row) => redactAssignmentCost(row, money)),
+  );
 }
 
 /**
@@ -110,7 +124,14 @@ export async function getAssignmentDetailsHandler(req: Request, res: Response): 
   const publicOrigin = resolveUploadPublicOrigin(req);
   const detail = await getAssignmentDetailForAgent(id, publicOrigin);
   assertAgentMatchesToken(req, detail.assignment.agentId);
-  sendSuccess(res, 'Assignment details retrieved', detail);
+  // The vehicle belongs to the dealer: the agent never sees the dealer's prices or sale terms.
+  sendSuccess(
+    res,
+    'Assignment details retrieved',
+    req.user.isSuperAdmin
+      ? detail
+      : { ...detail, process: redactProcessMoney(detail.process, NO_MONEY_VISIBLE) },
+  );
 }
 
 /**
@@ -142,7 +163,11 @@ export async function listDealerAgentAssignmentsHandler(req: Request, res: Respo
     search: query.search?.trim() || null,
     agentStatusId: query.agentStatusId ?? null,
   });
-  sendSuccess(res, 'Agent assignments retrieved', result);
+  const money = await getMoneyVisibility(req);
+  sendSuccess(res, 'Agent assignments retrieved', {
+    ...result,
+    data: result.data.map((row) => redactAssignmentCost(row, money)),
+  });
 }
 
 /**
@@ -157,5 +182,10 @@ export async function getDealerAgentAssignmentSummaryHandler(
   const { agentId } = req.params as unknown as DealerAgentAssignmentsParams;
   const dealerId = resolveDealerIdFromRequest(req);
   const summary = await getDealerAgentAssignmentSummary(dealerId, agentId);
-  sendSuccess(res, 'Agent assignment summary retrieved', summary);
+  const { agentCost } = await getMoneyVisibility(req);
+  sendSuccess(
+    res,
+    'Agent assignment summary retrieved',
+    agentCost ? summary : { ...summary, totals: { ...summary.totals, totalCost: null } },
+  );
 }

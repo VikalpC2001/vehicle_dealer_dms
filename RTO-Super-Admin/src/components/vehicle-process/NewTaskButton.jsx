@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { TaskFormDialog } from './TaskFormDialog'
 import { processTaskService } from '@/services/processTaskService'
 import { dealerUserService } from '@/services/dealerUserService'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
@@ -13,14 +13,14 @@ import { t } from '@/i18n'
 /**
  * "New Task" button + dialog with a VEHICLE PICKER — lets a dealer create a task from anywhere (the
  * task board, the vehicle list), not just inside a specific process. Hidden for users without the
- * `tasks.manage` capability. Invalidates the task queries so the board/list refresh.
+ * task board's `create` permission. Invalidates the task queries so the board/list refresh.
  *
  * @param {object} props
  * @param {string} [props.variant] - Button variant (default 'outline').
  */
 export function NewTaskButton({ variant = 'outline' }) {
   const queryClient = useQueryClient()
-  const { can } = useCapabilities()
+  const { can } = useAccess()
   const [open, setOpen] = useState(false)
 
   // The vehicle picker searches server-side (ProcessSearchSelect), so no need to pre-load processes.
@@ -42,7 +42,7 @@ export function NewTaskButton({ variant = 'outline' }) {
       toast({ title: t('Could not create task'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
-  if (!can('tasks.manage')) return null
+  if (!can('task-board', 'create')) return null
 
   return (
     <>

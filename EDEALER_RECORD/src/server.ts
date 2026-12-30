@@ -3,6 +3,8 @@ import { logger } from './utils/logger';
 import { prisma } from './config/prisma';
 import app from './app';
 import { purgeExpiredBinProcesses, purgeOrphanRootUploads } from './services/vehicle-process.service';
+import { syncAccessCatalog } from './services/access-catalog.service';
+import { convertLegacyDealerRoles } from './services/access-role.service';
 import { purgeExpiredPhotoBin } from './services/process-photo-bin.service';
 
 /** One day in milliseconds — the interval between recycle-bin purge sweeps. */
@@ -51,6 +53,15 @@ const startServer = async (): Promise<void> => {
   try {
     await prisma.$connect();
     logger.info('Database connection established');
+
+    // Roles & permissions: write the code catalog (pages/actions) to the DB before the first request,
+    // then convert any old fixed-capability dealer roles once. A failing sync stops the start-up, so
+    // a release with a broken catalog never goes live.
+    await syncAccessCatalog();
+    const convertedRoles = await convertLegacyDealerRoles();
+    if (convertedRoles > 0) {
+      logger.info(`Converted ${convertedRoles} old dealer role(s) to roles & permissions`);
+    }
 
     const server = app.listen(config.PORT, () => {
       logger.info(

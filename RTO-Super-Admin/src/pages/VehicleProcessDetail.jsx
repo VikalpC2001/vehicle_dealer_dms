@@ -31,8 +31,8 @@ import { VehicleEditDialog } from '@/components/vehicle-process/VehicleEditDialo
 import { TagPicker } from '@/components/vehicle-process/TagPicker'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { personService } from '@/services/personService'
-import { useCapabilities } from '@/hooks/useCapabilities'
-import { PROCESS_STATUSES } from '@/lib/processStatus'
+import { useAccess } from '@/hooks/useAccess'
+import { PROCESS_STATUSES, PROCESS_STATUS_COLOUR, PROCESS_STATUS_LABEL } from '@/lib/processStatus'
 import { VehicleAvatar } from '@/components/vehicle-process/VehicleAvatar'
 import { PhotoGalleryDialog } from '@/components/vehicle-process/PhotoGalleryDialog'
 import { PersonFormDialog } from '@/components/vehicle-process/PersonFormDialog'
@@ -58,18 +58,19 @@ const toDateInput = (value) => {
   return `${y}-${m}-${d}`
 }
 
+// `page` is the permission-catalog page a tab needs (the owner has them all). Overview needs only
+// the vehicle itself, which the route guard already checked.
 const TABS = [
   { value: 'overview', label: t('Overview') },
-  { value: 'persons', label: t('Seller & Buyer') },
-  { value: 'tasks', label: t('Tasks') },
-  { value: 'expenses', label: t('Expenses') },
-  // Only for dealer users whose role can see payments (the owner always can).
-  { value: 'payments', label: t('Payments'), capability: 'payments.view' },
-  { value: 'documents', label: t('Documents') },
-  { value: 'vehicle-photos', label: t('Vehicle Photos') },
-  { value: 'rto', label: t('RTO & Agent') },
-  { value: 'history', label: t('History') },
-  { value: 'bin', label: t('Bin') },
+  { value: 'persons', label: t('Seller & Buyer'), page: 'vehicle-persons' },
+  { value: 'tasks', label: t('Tasks'), page: 'task-board' },
+  { value: 'expenses', label: t('Expenses'), page: 'vehicle-expenses' },
+  { value: 'payments', label: t('Payments'), page: 'payments' },
+  { value: 'documents', label: t('Documents'), page: 'vehicle-documents' },
+  { value: 'vehicle-photos', label: t('Vehicle Photos'), page: 'vehicle-photos' },
+  { value: 'rto', label: t('RTO & Agent'), page: 'rto-work' },
+  { value: 'history', label: t('History'), page: 'vehicle-history' },
+  { value: 'bin', label: t('Bin'), page: 'photo-bin' },
 ]
 
 /**
@@ -102,15 +103,23 @@ export default function VehicleProcessDetail() {
   // A link may ask for a tab through navigation state (the agent-work list opens "RTO & Agent").
   const { state: navState } = useLocation()
   const [tab, setTab] = useState(() => (TABS.some((item) => item.value === navState?.tab) ? navState.tab : 'overview'))
-  // Capability-gated tabs show once the capabilities are known (no flash of a tab that then goes).
-  const { can, isLoading: capabilitiesLoading } = useCapabilities()
-  const canManagePayments = !capabilitiesLoading && can('payments.manage')
+  // Gated tabs show once the rights are known (no flash of a tab that then goes).
+  const { can, canPage, loaded: rightsLoaded } = useAccess()
+  // Step 2 of marking Sold asks for the sale price and how it is paid (saved with the deal).
+  const canEditDeal = rightsLoaded && can('payments', 'edit-deal')
+  // Header actions follow the vehicle permissions (the server refuses the rest anyway).
+  const canChangeStatus = can('vehicles', 'change-status')
+  const canUpdate = can('vehicles', 'update')
+  const canDelete = can('vehicles', 'delete')
+  // Open → Sold without a buyer adds one first; a Sold vehicle with a buyer reopens by revoking it.
+  const canAddBuyer = can('vehicle-persons', 'create')
+  const canRevokeBuyer = can('vehicle-persons', 'revoke-buyer')
   const [saleStepOpen, setSaleStepOpen] = useState(false) // step 2 of marking Sold (sale details)
   const [revokeOpen, setRevokeOpen] = useState(false) // reopening a vehicle that has a buyer
-  const visibleTabs = TABS.filter((item) => !item.capability || (!capabilitiesLoading && can(item.capability)))
+  const visibleTabs = TABS.filter((item) => !item.page || (rightsLoaded && canPage(item.page)))
   // A tab asked for (router state) that this user may not see falls back to Overview.
   const activeTab = visibleTabs.some((item) => item.value === tab) ? tab : 'overview'
-  const showPayments = visibleTabs.some((item) => item.value === 'payments')
+  const tabShown = (value) => visibleTabs.some((item) => item.value === value)
   const [avatarPreviewOpen, setAvatarPreviewOpen] = useState(false)
   const [avatarIndex, setAvatarIndex] = useState(0)
   // OPEN→SOLD flow: when no buyer exists we open a buyer form which, on success, shows the Sold
@@ -255,7 +264,7 @@ export default function VehicleProcessDetail() {
                   <span className="whitespace-nowrap text-xs text-muted-foreground">{t('Deal No: {number}', { number: data.dealNumber })}</span>
                 )}
                 {data?.soldDate &&
-                  (editingSoldDate ? (
+                  (editingSoldDate && canUpdate ? (
                     <span className="inline-flex items-center gap-1">
                       <input
                         type="date"
@@ -285,17 +294,19 @@ export default function VehicleProcessDetail() {
                   ) : (
                     <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-success">
                       {t('Sold {date}', { date: formatDate(data.soldDate) })}
-                      <button
-                        type="button"
-                        aria-label={t('Edit sold date')}
-                        onClick={() => {
-                          setSoldDateDraft(toDateInput(data.soldDate))
-                          setEditingSoldDate(true)
-                        }}
-                        className="text-success/80 hover:text-success"
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </button>
+                      {canUpdate && (
+                        <button
+                          type="button"
+                          aria-label={t('Edit sold date')}
+                          onClick={() => {
+                            setSoldDateDraft(toDateInput(data.soldDate))
+                            setEditingSoldDate(true)
+                          }}
+                          className="text-success/80 hover:text-success"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      )}
                     </span>
                   ))}
               </div>
@@ -304,24 +315,47 @@ export default function VehicleProcessDetail() {
           </div>
           {data && (
             <div className="flex shrink-0 items-center gap-2">
-              <Select
-                value={data.status ?? STATUS_OPEN}
-                onValueChange={handleStatusChange}
-                disabled={statusMutation.isPending}
-              >
-                <SelectTrigger className="w-36" aria-label={t('Process status')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={STATUS_OPEN}>{t('Open')}</SelectItem>
-                  {PROCESS_STATUSES.map((s) => (
-                    <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button variant="outline" size="icon" onClick={() => setConfirmDelete(true)} aria-label={t('Delete process')}>
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
+              {canChangeStatus ? (
+                <Select
+                  value={data.status ?? STATUS_OPEN}
+                  onValueChange={handleStatusChange}
+                  disabled={statusMutation.isPending}
+                >
+                  <SelectTrigger className="w-36" aria-label={t('Process status')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {/* Reopening a vehicle that has a buyer revokes the buyer: hidden without that right. */}
+                    {(!data.status || !data.buyer || canRevokeBuyer) && (
+                      <SelectItem value={STATUS_OPEN}>{t('Open')}</SelectItem>
+                    )}
+                    {PROCESS_STATUSES.filter(
+                      // Selling a vehicle with no buyer adds the buyer first: hidden without that right.
+                      (s) => s.value !== 'SOLD' || data.status === 'SOLD' || data.buyer || canAddBuyer
+                    ).map((s) => (
+                      <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm"
+                  aria-label={t('Process status')}
+                >
+                  {data.status && (
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: PROCESS_STATUS_COLOUR[data.status] }}
+                    />
+                  )}
+                  {data.status ? PROCESS_STATUS_LABEL[data.status] ?? data.status : t('Open')}
+                </span>
+              )}
+              {canDelete && (
+                <Button variant="outline" size="icon" onClick={() => setConfirmDelete(true)} aria-label={t('Delete process')}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -374,7 +408,7 @@ export default function VehicleProcessDetail() {
                     <Car className="h-4 w-4 text-muted-foreground" />
                     <CardTitle className="text-base">{t('Vehicle')}</CardTitle>
                   </div>
-                  {data?.vehicleId && (
+                  {data?.vehicleId && canUpdate && (
                     <Button variant="outline" size="sm" onClick={() => setEditVehicle(true)}>
                       <Pencil className="mr-2 h-4 w-4" /> {t('Edit details')}
                     </Button>
@@ -409,8 +443,8 @@ export default function VehicleProcessDetail() {
               <ExpensesPanel processId={id} />
             </TabPanel>
 
-            {/* Tab 4b — Payments (to the seller, from the buyer / bank) — needs payments.view */}
-            {showPayments && (
+            {/* Tab 4b — Payments (to the seller, from the buyer / bank) */}
+            {tabShown('payments') && (
               <TabPanel value="payments">
                 <PaymentsPanel processId={id} />
               </TabPanel>
@@ -495,19 +529,19 @@ export default function VehicleProcessDetail() {
         key={personNonce}
         open={buyerFormOpen}
         onOpenChange={(next) => !next && setBuyerFormOpen(false)}
-        title={canManagePayments ? t('Mark as Sold · Step {step} of {total}: Add buyer', { step: 1, total: 2 }) : t('Add buyer to mark as Sold')}
+        title={canEditDeal ? t('Mark as Sold · Step {step} of {total}: Add buyer', { step: 1, total: 2 }) : t('Add buyer to mark as Sold')}
         defaultValues={{ personType: 'BUYER' }}
         lockType
-        submitLabel={canManagePayments ? t('Add buyer & continue') : t('Add buyer & mark Sold')}
+        submitLabel={canEditDeal ? t('Add buyer & continue') : t('Add buyer & mark Sold')}
         loading={sellMutation.isPending}
         onSubmit={async (values) => {
           await sellMutation.mutateAsync(values)
-          if (canManagePayments) {
+          if (canEditDeal) {
             setBuyerFormOpen(false)
             setSaleStepOpen(true)
           }
         }}
-        successView={!canManagePayments}
+        successView={!canEditDeal}
         successTitle={t('Marked as Sold')}
         successDescription={t('Buyer added and the vehicle is now Sold.')}
         onDone={() => setBuyerFormOpen(false)}

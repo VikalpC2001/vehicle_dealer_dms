@@ -16,6 +16,7 @@ import {
   type VehicleProcessPhotoDetailDto,
 } from './vehicle-process.service';
 import type { ExportSection } from '../validations/process-export.validation';
+import { redactProcessMoney } from '../utils/money-visibility';
 
 /** Storage reader for pulling stored image bytes to embed (mirrors upload.service's provider wiring). */
 const storage = new LocalStorageProvider(config);
@@ -76,6 +77,18 @@ interface ExportMeta {
   firmMobile: string | null;
 }
 
+/**
+ * Which money columns the caller may see. A hidden figure is left out of the file: its Excel column
+ * is dropped and its PDF field is empty (empty fields are not drawn).
+ */
+export interface ExportMoneyVisibility {
+  purchase: boolean;
+  sale: boolean;
+  profit: boolean;
+  /** `vehicle-expenses.view`. */
+  expenses: boolean;
+}
+
 /** Parameters for an export request (dealer already resolved by the controller). */
 export interface ExportParams {
   dealerId: string | null;
@@ -88,6 +101,8 @@ export interface ExportParams {
   statuses: VehicleProcessStatusFilter[];
   sections: Set<ExportSection>;
   publicOrigin?: string;
+  /** Money columns the caller may see. */
+  money: ExportMoneyVisibility;
 }
 
 /** The generated file plus the headers the controller needs. */
@@ -317,7 +332,7 @@ interface Column {
   value: (record: ProcessExportRecord) => string;
 }
 
-function buildColumns(sections: Set<ExportSection>): Column[] {
+function buildColumns(sections: Set<ExportSection>, money: ExportMoneyVisibility): Column[] {
   const columns: Column[] = [
     { header: 'Reg No', width: 16, value: (r) => r.details.vehicle?.registrationNumber ?? '—' },
     { header: 'Status', width: 11, value: (r) => fmtStatus(r.details.status) },
@@ -370,12 +385,27 @@ function buildColumns(sections: Set<ExportSection>): Column[] {
     );
   }
   if (sections.has('amount')) {
-    columns.push(
-      { header: 'Purchase', width: 14, value: (r) => fmtMoney(r.details.purchasePrice) },
-      { header: 'Sale', width: 14, value: (r) => fmtMoney(r.details.salePrice) },
-      { header: 'Expenses', width: 14, value: (r) => fmtMoney(r.expenseTotal) },
-      { header: 'Profit', width: 14, value: (r) => (r.profit == null ? '' : fmtMoney(r.profit)) },
-    );
+    // Money columns the caller may not see are left out.
+    if (money.purchase) {
+      columns.push({
+        header: 'Purchase',
+        width: 14,
+        value: (r) => fmtMoney(r.details.purchasePrice),
+      });
+    }
+    if (money.sale) {
+      columns.push({ header: 'Sale', width: 14, value: (r) => fmtMoney(r.details.salePrice) });
+    }
+    if (money.expenses) {
+      columns.push({ header: 'Expenses', width: 14, value: (r) => fmtMoney(r.expenseTotal) });
+    }
+    if (money.profit) {
+      columns.push({
+        header: 'Profit',
+        width: 14,
+        value: (r) => (r.profit == null ? '' : fmtMoney(r.profit)),
+      });
+    }
   }
   return columns;
 }
@@ -583,6 +613,7 @@ async function buildExcel(
   sections: Set<ExportSection>,
   meta: ExportMeta,
   plan: ImagePlan,
+  money: ExportMoneyVisibility,
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'EDealer Record';
@@ -590,7 +621,7 @@ async function buildExcel(
   workbook.description = `Range: ${meta.rangeLabel}${meta.truncated ? ' (capped)' : ''}`;
 
   const sheet = workbook.addWorksheet('Vehicle Processes');
-  const columns = buildColumns(sections);
+  const columns = buildColumns(sections, money);
   const scalarCount = columns.length;
 
   // Embeddable (successfully loaded) images per record, for each selected image section. Each image
@@ -1145,6 +1176,22 @@ function resolveRange(
   };
 }
 
+/**
+ * Removes the money the caller may not see from one record before it reaches the generators (the
+ * PDF drops empty fields; the Excel columns are dropped by {@link buildColumns}). Profit is worked
+ * out from the full figures first, then hidden on its own switch.
+ */
+function hideExportMoney(
+  record: ProcessExportRecord,
+  money: ExportMoneyVisibility,
+): ProcessExportRecord {
+  return {
+    details: redactProcessMoney(record.details, money),
+    expenseTotal: money.expenses ? record.expenseTotal : 0,
+    profit: money.profit ? record.profit : null,
+  };
+}
+
 function fileStamp(): string {
   const now = new Date();
   const pad = (n: number): string => String(n).padStart(2, '0');
@@ -1161,7 +1208,7 @@ function fileStamp(): string {
  */
 export async function exportProcesses(params: ExportParams): Promise<ExportResult> {
   const { from, to, label } = resolveRange(params.dateFrom, params.dateTo);
-  const { records, truncated: processTruncated } = await collectRecords(
+  const collected = await collectRecords(
     params.dealerId,
     from,
     to,
@@ -1169,6 +1216,8 @@ export async function exportProcesses(params: ExportParams): Promise<ExportResul
     params.statuses,
     params.publicOrigin,
   );
+  const processTruncated = collected.truncated;
+  const records = collected.records.map((record) => hideExportMoney(record, params.money));
 
   const needsImages = params.sections.has('documents') || params.sections.has('vehicleImages');
   const plan: ImagePlan = needsImages
@@ -1196,7 +1245,7 @@ export async function exportProcesses(params: ExportParams): Promise<ExportResul
 
   const buffer =
     params.format === 'excel'
-      ? await buildExcel(records, params.sections, meta, plan)
+      ? await buildExcel(records, params.sections, meta, plan, params.money)
       : await buildPdf(records, params.sections, meta, plan);
 
   const ext = params.format === 'excel' ? 'xlsx' : 'pdf';

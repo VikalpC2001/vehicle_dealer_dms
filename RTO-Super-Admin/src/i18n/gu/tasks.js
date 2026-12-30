@@ -75,6 +75,7 @@ export default {
   // Comments (process chat + task comments)
   'Comments ({count})': 'ટિપ્પણીઓ ({count})',
   'No comments yet. Start the conversation below.': 'હજુ કોઈ ટિપ્પણી નથી. નીચે વાતચીત શરૂ કરો.',
+  'No comments yet.': 'હજુ કોઈ ટિપ્પણી નથી.',
   You: 'તમે',
   Unknown: 'અજાણ્યું',
   DEALER: 'ડીલર',

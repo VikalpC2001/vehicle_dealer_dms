@@ -105,3 +105,33 @@ export const defaultVehicleProcessValues = {
   statusTouched: false,
   dealNumber: '',
 }
+
+/** Price fields of the wizard form, and the money switch each one needs. */
+const PRICE_FIELDS = { purchasePrice: 'purchase', salePrice: 'sale' }
+
+/**
+ * The wizard values with the prices the user may not see blanked out, so a hidden price is never
+ * shown on the review step or sent with the create call (the server ignores it anyway).
+ *
+ * @param {object} values - Wizard form values.
+ * @param {{purchase: boolean, sale: boolean}} money - Which prices the user may see.
+ * @returns {object} The same values, with each hidden price set to `''`.
+ */
+export function withoutHiddenPrices(values, money) {
+  const out = { ...values }
+  Object.entries(PRICE_FIELDS).forEach(([field, flag]) => {
+    if (!money?.[flag]) out[field] = ''
+  })
+  return out
+}
+
+/**
+ * Drops the price fields the user may not see from a list of fields to validate.
+ *
+ * @param {string[]} fields - Form field names.
+ * @param {{purchase: boolean, sale: boolean}} money - Which prices the user may see.
+ * @returns {string[]}
+ */
+export function visiblePriceFields(fields, money) {
+  return fields.filter((field) => !(field in PRICE_FIELDS) || money?.[PRICE_FIELDS[field]])
+}

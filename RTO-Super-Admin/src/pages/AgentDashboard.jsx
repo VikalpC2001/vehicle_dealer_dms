@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { processAssignmentService } from '@/services/processAssignmentService'
+import { useAccess } from '@/hooks/useAccess'
 import { localDigits, t, tc } from '@/i18n'
 
 function StatTile({ icon: Icon, label, value, index }) {
@@ -42,6 +43,7 @@ function statusNameOf(row) {
 
 export default function AgentDashboard() {
   const navigate = useNavigate()
+  const { canPage } = useAccess()
 
   const { data: assignments = [], isLoading } = useQuery({
     queryKey: ['agent-assignments'],
@@ -90,9 +92,11 @@ export default function AgentDashboard() {
           <h1 className="text-3xl font-bold">{t('Dashboard')}</h1>
           <p className="text-muted-foreground mt-1">{t('Overview of the RTO work assigned to you')}</p>
         </div>
-        <Button onClick={() => navigate('/agent/assignments')}>
-          {t('View assignments')} <ArrowRight className="ml-2 h-4 w-4" />
-        </Button>
+        {canPage('assignments') && (
+          <Button onClick={() => navigate('/agent/assignments')}>
+            {t('View assignments')} <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        )}
       </motion.div>
 
       {isLoading ? (

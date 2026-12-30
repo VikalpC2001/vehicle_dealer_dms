@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2, User as UserIcon, CalendarDays } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import {
   Select,
   SelectContent,
@@ -17,6 +18,7 @@ import { dealerTaskStatusService } from '@/services/dealerTaskStatusService'
 import { dealerUserService } from '@/services/dealerUserService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { formatDate } from '@/lib/utils'
+import { useTaskAccess } from '@/hooks/useTaskAccess'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
@@ -36,7 +38,9 @@ function taskPatch(task, overrides) {
 }
 
 /**
- * Lists and manages tasks for a process (create/assign/status/edit/delete).
+ * Lists and manages tasks for a process (create/assign/status/edit/delete). Add, the status select +
+ * Edit, and Delete follow the task permissions (see `useTaskAccess`); without `update` the status
+ * shows as a plain label.
  *
  * @param {object} props
  * @param {string} props.processId
@@ -47,6 +51,7 @@ export function TasksPanel({ processId, dealerId }) {
   const [addOpen, setAddOpen] = useState(false)
   const [editTask, setEditTask] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const { canCreate, canUpdate, canDelete } = useTaskAccess()
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: ['process-tasks', processId],
@@ -122,9 +127,11 @@ export function TasksPanel({ processId, dealerId }) {
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base">{t('Tasks')}</CardTitle>
-        <Button size="sm" onClick={() => setAddOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Task')}
-        </Button>
+        {canCreate && (
+          <Button size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('Add Task')}
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -150,25 +157,33 @@ export function TasksPanel({ processId, dealerId }) {
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Select value={task.status ?? 'To-Do'} onValueChange={(v) => changeStatus(task, v)}>
-                    <SelectTrigger className="h-8 w-36">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(task.status && !statusNames.includes(task.status)
-                        ? [task.status, ...statusNames]
-                        : statusNames
-                      ).map((s) => (
-                        <SelectItem key={s} value={s}>{s}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button variant="ghost" size="icon" onClick={() => setEditTask(task)} aria-label={t('Edit task')}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(task)} aria-label={t('Delete task')}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {canUpdate ? (
+                    <Select value={task.status ?? 'To-Do'} onValueChange={(v) => changeStatus(task, v)}>
+                      <SelectTrigger className="h-8 w-36">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(task.status && !statusNames.includes(task.status)
+                          ? [task.status, ...statusNames]
+                          : statusNames
+                        ).map((s) => (
+                          <SelectItem key={s} value={s}>{s}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Badge variant="outline" className="font-medium">{task.status ?? 'To-Do'}</Badge>
+                  )}
+                  {canUpdate && (
+                    <Button variant="ghost" size="icon" onClick={() => setEditTask(task)} aria-label={t('Edit task')}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(task)} aria-label={t('Delete task')}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

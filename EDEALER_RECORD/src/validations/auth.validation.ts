@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { looksLikeEmail, normalizeMobile } from '../utils/mobile';
 
 /** OTP flow purpose (matches Prisma `OtpPurpose`). */
 export const otpPurposeSchema = z.enum(['SIGNUP_EMAIL_VERIFICATION', 'PASSWORD_RESET']);
@@ -13,11 +14,35 @@ export const registerBodySchema = z.object({
   }),
 });
 
+/**
+ * POST /auth/login — `identifier` is the email OR the 10-digit mobile number. `email` is the older
+ * name of the same field and still works (sent alone, it must be an email).
+ */
 export const loginBodySchema = z.object({
-  body: z.object({
-    email: z.string().email('Invalid email address'),
-    password: z.string().min(1, 'Password is required'),
-  }),
+  body: z
+    .object({
+      identifier: z
+        .string()
+        .trim()
+        .min(1, 'Enter your email or mobile number')
+        .max(255)
+        .refine(
+          (v) =>
+            looksLikeEmail(v)
+              ? z.string().email().safeParse(v).success
+              : normalizeMobile(v) !== null,
+          {
+            message: 'Enter a valid email or 10-digit mobile number',
+          },
+        )
+        .optional(),
+      email: z.string().trim().email('Invalid email address').optional(),
+      password: z.string().min(1, 'Password is required'),
+    })
+    .refine((b) => b.identifier !== undefined || b.email !== undefined, {
+      message: 'Enter your email or mobile number',
+      path: ['identifier'],
+    }),
 });
 
 export const refreshBodySchema = z.object({

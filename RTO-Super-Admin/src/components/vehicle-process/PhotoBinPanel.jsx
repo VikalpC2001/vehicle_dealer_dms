@@ -15,6 +15,7 @@ import { processUploadPhotoService } from '@/services/processUploadPhotoService'
 import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { getErrorMessage } from '@/lib/authErrors'
 import { cn, formatDate } from '@/lib/utils'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
@@ -111,7 +112,8 @@ function RestoreNameDialog({ item, takenNames, onCancel, onSubmit, onEdit, submi
 /**
  * The vehicle detail page's Bin tab: documents and vehicle photos deleted from this process, kept for
  * {@link PHOTO_BIN_DAYS} days. Each can be restored — a document whose name is already used asks for
- * a new name first — or deleted for good.
+ * a new name first — or deleted for good. Restore needs the `photo-bin` `restore` permission and
+ * Delete forever needs `delete-forever`; without them the items are shown only.
  *
  * @param {object} props
  * @param {string} props.processId
@@ -126,6 +128,9 @@ export function PhotoBinPanel({ processId, dealerId, documentNames = [] }) {
   const [renameItem, setRenameItem] = useState(null)
   const [renameError, setRenameError] = useState(null)
   const [deleteItem, setDeleteItem] = useState(null)
+  const { can } = useAccess()
+  const canRestore = can('photo-bin', 'restore')
+  const canDeleteForever = can('photo-bin', 'delete-forever')
 
   const queryKey = ['vehicle-process', processId, 'photo-bin', dealerId ?? 'own']
   const { data: items = [], isLoading, isError } = useQuery({
@@ -281,28 +286,34 @@ export function PhotoBinPanel({ processId, dealerId, documentNames = [] }) {
                         {timeLeftLabel(item.daysLeft)}
                       </span>
                     </div>
-                    <div className="mt-auto flex gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 flex-1 px-2"
-                        disabled={busy}
-                        onClick={() => restoreMutation.mutate({ item })}
-                      >
-                        {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="mr-1.5 h-3.5 w-3.5" />}
-                        {t('Restore')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 w-8 shrink-0 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => setDeleteItem(item)}
-                        aria-label={t('Delete {name} for good', { name: item.category })}
-                        title={t('Delete forever')}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    {(canRestore || canDeleteForever) && (
+                      <div className="mt-auto flex justify-end gap-1.5">
+                        {canRestore && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 flex-1 px-2"
+                            disabled={busy}
+                            onClick={() => restoreMutation.mutate({ item })}
+                          >
+                            {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="mr-1.5 h-3.5 w-3.5" />}
+                            {t('Restore')}
+                          </Button>
+                        )}
+                        {canDeleteForever && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 shrink-0 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setDeleteItem(item)}
+                            aria-label={t('Delete {name} for good', { name: item.category })}
+                            title={t('Delete forever')}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </li>
               )

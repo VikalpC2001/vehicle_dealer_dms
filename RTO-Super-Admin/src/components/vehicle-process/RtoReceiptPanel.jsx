@@ -11,6 +11,7 @@ import { DOCUMENT_MIME_TYPES, toAppImageUrl, isPdfUrl } from '@/lib/vehicleProce
 import { downloadFileFromUrl } from '@/lib/zip'
 import { getErrorMessage } from '@/lib/authErrors'
 import { formatDateTime } from '@/lib/utils'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
@@ -23,11 +24,14 @@ import { t } from '@/i18n'
  * @param {string} props.processId
  * @param {{imageName:string, photoUrl:string, uploadedAt?:string}|null} [props.receipt]
  * @param {string|null} [props.trackingNumber]
- * @param {boolean} [props.canEdit] - true on the agent surfaces, false for the dealer.
+ * @param {boolean} [props.canEdit] - true on the agent surfaces, false for the dealer. Editing also needs
+ *   the `rto-receipt` `update` permission.
  * @param {Array<Array>} [props.invalidateKeys] - query keys to invalidate after a change.
  */
-export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit = false, invalidateKeys = [] }) {
+export function RtoReceiptPanel({ processId, receipt, trackingNumber, canEdit: editable = false, invalidateKeys = [] }) {
   const queryClient = useQueryClient()
+  const { can } = useAccess()
+  const canEdit = editable && can('rto-receipt', 'update')
   const [uploading, setUploading] = useState(false)
   const [preview, setPreview] = useState(false)
   const [downloading, setDownloading] = useState(false)

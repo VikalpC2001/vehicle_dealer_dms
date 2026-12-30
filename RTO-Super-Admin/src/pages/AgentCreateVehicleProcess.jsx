@@ -7,13 +7,16 @@ import { Card, CardContent } from '@/components/ui/card'
 import { VehicleProcessWizard } from '@/components/vehicle-process/VehicleProcessWizard'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useManagedDealerMoney } from '@/hooks/useManagedDealerMoney'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
 /**
  * Agent create-process flow for a managed dealer. Reuses the dealer `VehicleProcessWizard`, but
  * injects the selected `dealerId` into the start payload (managed-dealer scope) so the process is
- * created on that dealer — a placeholder the agent owns, or a connected/granted real dealer.
+ * created on that dealer — a placeholder the agent owns, or a connected/granted real dealer. Price
+ * inputs follow the agent's money switches on their own placeholder and are hidden on a real dealer
+ * (the server ignores an agent's price there).
  */
 export default function AgentCreateVehicleProcess() {
   const { dealerId } = useParams()
@@ -22,6 +25,7 @@ export default function AgentCreateVehicleProcess() {
   const queryClient = useQueryClient()
   const dealerName = state?.dealerName ?? t('Dealer')
   const backTo = `/agent/dealers/${dealerId}/vehicles`
+  const money = useManagedDealerMoney(dealerId)
 
   const createMutation = useMutation({
     mutationFn: (payload) => vehicleProcessService.start({ ...payload, dealerId }),
@@ -52,6 +56,7 @@ export default function AgentCreateVehicleProcess() {
         <CardContent className="p-6">
           <VehicleProcessWizard
             categorySource="agent"
+            money={money}
             onSubmit={(payload) => createMutation.mutateAsync(payload)}
             submitting={createMutation.isPending}
             onCancel={() => navigate(backTo, { state: { dealerName } })}

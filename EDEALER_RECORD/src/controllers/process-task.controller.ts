@@ -12,7 +12,7 @@ import {
 import { sendSuccess, sendPaginated } from '../utils/api-response';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { resolveManagedDealerId } from '../utils/managed-dealer-scope';
-import { resolveDealerCapabilities } from '../utils/dealer-capabilities';
+import { requestCan } from '../middlewares/access.middleware';
 import type {
   CreateProcessTaskBody,
   UpdateProcessTaskBody,
@@ -48,15 +48,11 @@ export async function listProcessTasksHandler(req: Request, res: Response): Prom
 export async function listProcessTaskBoardHandler(req: Request, res: Response): Promise<void> {
   const q = req.query as unknown as ListProcessTaskBoardQuery;
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
-  // A dealer EMPLOYEE (non-owner dealer user) without `tasks.viewAll` is restricted to their OWN
-  // tasks regardless of the client-sent `mine`. Owner, agents, and super-admin are unaffected
-  // (they either bypass or resolve to all capabilities).
+  // A dealer employee without "View everyone's tasks" only sees their OWN tasks, whatever the
+  // client sends. Owners and the super admin hold it; agents are scoped by their own app.
   let mine = q.mine;
-  if (req.user.dealerId && !req.user.isDealerOwner) {
-    const { capabilities } = await resolveDealerCapabilities(req);
-    if (!capabilities.includes('tasks.viewAll')) {
-      mine = true;
-    }
+  if (req.user.dealerId && !(await requestCan(req, 'task-board', 'view-all'))) {
+    mine = true;
   }
   const items = await listProcessTaskBoard(
     dealerId,
@@ -73,14 +69,10 @@ export async function listProcessTaskBoardHandler(req: Request, res: Response): 
 export async function listProcessTaskHistoryHandler(req: Request, res: Response): Promise<void> {
   const q = req.query as unknown as ListProcessTaskHistoryQuery;
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
-  // Same employee-scoping as the board: a non-owner dealer user lacking `tasks.viewAll` only sees
-  // their OWN completed tasks, regardless of the client-sent `mine`.
+  // Same scoping as the board: without "View everyone's tasks" only OWN completed tasks.
   let mine = q.mine;
-  if (req.user.dealerId && !req.user.isDealerOwner) {
-    const { capabilities } = await resolveDealerCapabilities(req);
-    if (!capabilities.includes('tasks.viewAll')) {
-      mine = true;
-    }
+  if (req.user.dealerId && !(await requestCan(req, 'task-board', 'view-all'))) {
+    mine = true;
   }
   const { skip, take } = parsePagination(req.query);
   const { items, total } = await listProcessTaskHistory(

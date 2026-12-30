@@ -27,6 +27,7 @@ import { TagsPanel } from '@/components/vehicle-process/TagsPanel'
 import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessService'
 import { dealerTagService } from '@/services/dealerTagService'
 import { useDebounce } from '@/hooks/useDebounce'
+import { useAccess } from '@/hooks/useAccess'
 import { formatDate } from '@/lib/utils'
 import { t } from '@/i18n'
 
@@ -41,7 +42,9 @@ function tagIdOf(tag) {
  * or a connected/granted real dealer). Backed by `GET /vehicle-processes?dealerId=` (managed-dealer
  * scope). The agent can add a new process here (scoped to this dealer), filter by tag, and manage the
  * dealer's Finder-style tag master (the per-dealer labels shown on each row) via the "Manage tags"
- * dialog — mirroring how a dealer sees tags in their own vehicle list.
+ * dialog — mirroring how a dealer sees tags in their own vehicle list. "Manage tags" needs the
+ * `dealers` `manage-tags` permission, "New vehicle process" `vehicles` `create`, and opening a row
+ * `vehicles` `view`.
  */
 export default function AgentDealerVehicles() {
   const { dealerId } = useParams()
@@ -52,6 +55,10 @@ export default function AgentDealerVehicles() {
   const [manageOpen, setManageOpen] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const search = useDebounce(searchInput.trim(), 300)
+  const { can } = useAccess()
+  const canManageTags = can('dealers', 'manage-tags')
+  const canCreate = can('vehicles', 'create')
+  const canOpen = can('vehicles', 'view')
 
   const { data, isLoading } = useQuery({
     queryKey: ['vehicle-processes', 'agent', dealerId, tagFilter, search],
@@ -85,16 +92,20 @@ export default function AgentDealerVehicles() {
             <p className="text-muted-foreground mt-1">{t('Vehicle/RTO processes you manage for this dealer.')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={() => setManageOpen(true)}>
-              <Tags className="mr-2 h-4 w-4" /> {t('Manage tags')}
-            </Button>
-            <Button
-              onClick={() =>
-                navigate(`/agent/dealers/${dealerId}/vehicles/new`, { state: { dealerName } })
-              }
-            >
-              <Plus className="mr-2 h-4 w-4" /> {t('New vehicle process')}
-            </Button>
+            {canManageTags && (
+              <Button variant="outline" onClick={() => setManageOpen(true)}>
+                <Tags className="mr-2 h-4 w-4" /> {t('Manage tags')}
+              </Button>
+            )}
+            {canCreate && (
+              <Button
+                onClick={() =>
+                  navigate(`/agent/dealers/${dealerId}/vehicles/new`, { state: { dealerName } })
+                }
+              >
+                <Plus className="mr-2 h-4 w-4" /> {t('New vehicle process')}
+              </Button>
+            )}
           </div>
         </div>
       </motion.div>
@@ -160,10 +171,11 @@ export default function AgentDealerVehicles() {
                   <button
                     key={pid}
                     type="button"
+                    disabled={!canOpen}
                     onClick={() =>
                       navigate(`/agent/dealers/${dealerId}/vehicles/${pid}`, { state: { dealerName } })
                     }
-                    className="flex w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-muted/50"
+                    className="flex w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
                   >
                     <div className="min-w-0">
                       <p className="font-medium">{reg}</p>
@@ -188,7 +200,7 @@ export default function AgentDealerVehicles() {
       </Card>
 
       {/* Manage the dealer's per-dealer tag master (the labels shown on each row / used to filter). */}
-      <Dialog open={manageOpen} onOpenChange={setManageOpen}>
+      <Dialog open={manageOpen && canManageTags} onOpenChange={setManageOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('Manage tags — {name}', { name: dealerName })}</DialogTitle>

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
   createDealerWiseUploadCategoryHandler,
   listDealerWiseUploadCategoriesHandler,
@@ -21,11 +22,13 @@ import {
 } from '../validations/dealer-wise-upload-category.validation';
 
 const router = Router();
+const canManage = requireAccess('settings', 'manage-documents');
 
 router.use(authenticate);
 
 router.post(
   '/',
+  canManage,
   validate(createDealerWiseUploadCategorySchema),
   asyncHandler(createDealerWiseUploadCategoryHandler),
 );
@@ -38,6 +41,7 @@ router.get(
 
 router.put(
   '/order',
+  canManage,
   validate(updateDealerWiseUploadOrderRanksSchema),
   asyncHandler(updateDealerWiseUploadOrderRanksHandler),
 );
@@ -56,12 +60,14 @@ router.get(
 
 router.patch(
   '/:id',
+  canManage,
   validate(updateDealerWiseUploadCategorySchema),
   asyncHandler(updateDealerWiseUploadCategoryHandler),
 );
 
 router.delete(
   '/:id',
+  canManage,
   validate(getDealerWiseUploadCategoryByIdSchema),
   asyncHandler(deleteDealerWiseUploadCategoryHandler),
 );

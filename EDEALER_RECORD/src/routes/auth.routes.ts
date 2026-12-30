@@ -6,6 +6,7 @@ import {
   register,
   login,
   me,
+  sessionCheck,
   updateMe,
   changePassword,
   refreshAccessToken,
@@ -52,6 +53,12 @@ router.post(
 
 /** Current user with fresh approval state (pending screen polls this). Allowed even when unapproved. */
 router.get('/me', authenticate, asyncHandler(me));
+
+/**
+ * Heartbeat: an open screen asks every few seconds whether its session still works. `authenticate`
+ * does all the checks (password changed 401/4014, access turned off 403/4023, firm paused 403/4022).
+ */
+router.get('/session', authenticate, asyncHandler(sessionCheck));
 
 /** The signed-in user edits their own name / mobile number (email is fixed). */
 router.patch('/me', authenticate, validate(updateMeBodySchema), asyncHandler(updateMe));

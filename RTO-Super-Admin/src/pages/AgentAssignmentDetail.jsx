@@ -22,19 +22,22 @@ import { VehiclePhotosPanel } from '@/components/vehicle-process/VehiclePhotosPa
 import { CommentsWidget } from '@/components/vehicle-process/CommentsWidget'
 import { RtoReceiptPanel } from '@/components/vehicle-process/RtoReceiptPanel'
 import { TagChip } from '@/components/vehicle-process/TagChip'
+import { AgentStatusPill } from '@/components/vehicle-process/AgentStatusPill'
 import { processAssignmentService } from '@/services/processAssignmentService'
 import { agentStatusService } from '@/services/agentStatusService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
 import { formatDate } from '@/lib/utils'
 import { exportProcessImagesZip } from '@/lib/zip'
 import { toast } from '@/hooks/use-toast'
 import { t, localDigits } from '@/i18n'
 
+// `page` is the permission-catalog page a tab needs (the owner has them all).
 const TABS = [
   { value: 'vehicle', label: t('Vehicle & Persons') },
-  { value: 'rto', label: t('RTO & RC Book') },
-  { value: 'documents', label: t('Documents') },
-  { value: 'vehicle-photos', label: t('Vehicle Photos') },
+  { value: 'rto', label: t('RTO & RC Book'), page: 'rto-receipt' },
+  { value: 'documents', label: t('Documents'), page: 'vehicle-documents' },
+  { value: 'vehicle-photos', label: t('Vehicle Photos'), page: 'vehicle-photos' },
 ]
 
 /** Read-only party card (seller/owner or buyer) — the agent views but cannot edit the dealer's persons. */
@@ -66,6 +69,13 @@ export default function AgentAssignmentDetail() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState('vehicle')
   const [exporting, setExporting] = useState(false)
+  // Gated tabs show once the rights are known (no flash of a tab that then goes).
+  const { can, canPage, loaded: rightsLoaded } = useAccess()
+  const visibleTabs = TABS.filter((item) => !item.page || (rightsLoaded && canPage(item.page)))
+  const activeTab = visibleTabs.some((item) => item.value === tab) ? tab : 'vehicle'
+  // The same check as the server: either right may move the assignment's work status.
+  const canChangeStatus = can('assignments', 'change-status') || can('agent-board', 'move')
+  const showPersons = canPage('vehicle-persons')
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['agent-assignment', id],
@@ -152,7 +162,7 @@ export default function AgentAssignmentDetail() {
               <Badge variant="outline" className="text-[11px]">{serviceLabel}</Badge>
             </div>
           </div>
-          {data && (
+          {data && canChangeStatus && (
             <div className="flex shrink-0 items-center gap-2">
               <Select
                 value={statusValue}
@@ -180,6 +190,7 @@ export default function AgentAssignmentDetail() {
               </Select>
             </div>
           )}
+          {data && !canChangeStatus && <AgentStatusPill status={assignment?.agentStatus ?? null} />}
         </div>
         {data && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -202,8 +213,8 @@ export default function AgentAssignmentDetail() {
       ) : isError || !data ? (
         <EmptyState title={t('Assignment not found')} description={t('This assignment may have been removed or you don\'t have access.')} />
       ) : (
-        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-          <AnimatedTabsList tabs={TABS} value={tab} layoutId="agent-assignment-tab" className="w-full" />
+        <Tabs value={activeTab} onValueChange={setTab} className="space-y-4">
+          <AnimatedTabsList tabs={visibleTabs} value={activeTab} layoutId="agent-assignment-tab" className="w-full" />
 
           {/* Tab 1 — Vehicle info & Persons */}
           <AnimatedTabPanel value="vehicle" className="space-y-6">
@@ -228,11 +239,14 @@ export default function AgentAssignmentDetail() {
               </CardContent>
             </Card>
 
-            {/* Seller & buyer — read-only (the agent views the dealer's parties but can't edit them). */}
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <PersonReadonlyCard title={t('Seller / Owner')} icon={User} person={sellerPerson} />
-              <PersonReadonlyCard title={t('Buyer')} icon={Users} person={buyerPerson} />
-            </div>
+            {/* Seller & buyer — read-only (the agent views the dealer's parties but can't edit them).
+                Shown only to users whose role may see the seller and buyer. */}
+            {showPersons && (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <PersonReadonlyCard title={t('Seller / Owner')} icon={User} person={sellerPerson} />
+                <PersonReadonlyCard title={t('Buyer')} icon={Users} person={buyerPerson} />
+              </div>
+            )}
           </AnimatedTabPanel>
 
           {/* Tab 2 — RTO Receipt & RC Book */}

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess, requireAnyAccess } from '../middlewares/access.middleware';
 import {
   createDealerReferenceHandler,
   listDealerReferencesHandler,
@@ -25,6 +26,8 @@ router.use(authenticate);
 
 router.post(
   '/',
+  // The vehicle page adds a new reference inline while editing the seller/buyer references.
+  requireAnyAccess(['settings', 'manage-references'], ['vehicles', 'update']),
   validate(createDealerReferenceSchema),
   asyncHandler(createDealerReferenceHandler),
 );
@@ -49,12 +52,14 @@ router.get(
 
 router.patch(
   '/:id',
+  requireAccess('settings', 'manage-references'),
   validate(updateDealerReferenceSchema),
   asyncHandler(updateDealerReferenceHandler),
 );
 
 router.delete(
   '/:id',
+  requireAccess('settings', 'manage-references'),
   validate(getDealerReferenceByIdSchema),
   asyncHandler(deleteDealerReferenceHandler),
 );

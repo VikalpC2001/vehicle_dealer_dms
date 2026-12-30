@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
   createAgentWiseUploadCategoryHandler,
   listAgentWiseUploadCategoriesHandler,
@@ -21,11 +22,13 @@ import {
 } from '../validations/agent-wise-upload-category.validation';
 
 const router = Router();
+const canManage = requireAccess('settings', 'manage-documents');
 
 router.use(authenticate);
 
 router.post(
   '/',
+  canManage,
   validate(createAgentWiseUploadCategorySchema),
   asyncHandler(createAgentWiseUploadCategoryHandler),
 );
@@ -38,6 +41,7 @@ router.get(
 
 router.put(
   '/order',
+  canManage,
   validate(updateAgentWiseUploadOrderRanksSchema),
   asyncHandler(updateAgentWiseUploadOrderRanksHandler),
 );
@@ -56,12 +60,14 @@ router.get(
 
 router.patch(
   '/:id',
+  canManage,
   validate(updateAgentWiseUploadCategorySchema),
   asyncHandler(updateAgentWiseUploadCategoryHandler),
 );
 
 router.delete(
   '/:id',
+  canManage,
   validate(getAgentWiseUploadCategoryByIdSchema),
   asyncHandler(deleteAgentWiseUploadCategoryHandler),
 );

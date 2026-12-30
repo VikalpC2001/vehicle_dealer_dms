@@ -11,6 +11,7 @@ import { RevokeBuyerDialog } from './RevokeBuyerDialog'
 import { DocumentPreviewDialog } from './DocumentPreviewDialog'
 import { personService } from '@/services/personService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess, useMoneyVisibility } from '@/hooks/useAccess'
 import { cn, formatDate } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
 import { normalizeMobile } from '@/lib/inputMasks'
@@ -64,6 +65,9 @@ const DIALOG_TITLES = {
  * them use "Change Buyer" (the current buyer is CANCELLED — kept for history with their ID photo —
  * and a new buyer is added). Cancelled buyers show below with a badge and their (greyed) ID.
  *
+ * Buttons follow the `vehicle-persons` permissions: `create` (add seller / buyer), `update` (edit),
+ * `change-buyer` and `revoke-buyer`. A cancelled buyer's sale price shows only with the sale switch.
+ *
  * @param {object} props
  * @param {string} props.processId
  * @param {string} [props.dealerId] - Managed dealer scope when an agent edits a placeholder's process.
@@ -71,9 +75,18 @@ const DIALOG_TITLES = {
  *   the default side-by-side two-column grid.
  * @param {string} [props.processDate] - the process's deal date (shown for creation-time parties).
  * @param {string} [props.processCreatedAt] - when the process row was created (to detect creation-time parties).
+ * @param {{sale: boolean}} [props.money] - Money the user may see on THIS process, when it differs from
+ *   the user's own switches (an agent on a real dealer's process sees none). Defaults to the switches.
  */
-export function PersonsPanel({ processId, dealerId, stacked = false, processDate, processCreatedAt }) {
+export function PersonsPanel({ processId, dealerId, stacked = false, processDate, processCreatedAt, money }) {
   const queryClient = useQueryClient()
+  const { can } = useAccess()
+  const ownMoney = useMoneyVisibility()
+  const showSalePrice = (money ?? ownMoney).sale
+  const canCreate = can('vehicle-persons', 'create')
+  const canUpdate = can('vehicle-persons', 'update')
+  const canChangeBuyer = can('vehicle-persons', 'change-buyer')
+  const canRevokeBuyer = can('vehicle-persons', 'revoke-buyer')
   const [dialog, setDialog] = useState(null) // { mode, person? }
   const [personNonce, setPersonNonce] = useState(0) // bumped per open → remounts PersonFormDialog fresh
   const [changeOpen, setChangeOpen] = useState(false)
@@ -173,13 +186,17 @@ export function PersonsPanel({ processId, dealerId, stacked = false, processDate
             <User className="h-4 w-4 text-muted-foreground" /> {t('Seller / Owner')}
           </CardTitle>
           {seller ? (
-            <Button variant="outline" size="sm" onClick={() => openDialog({ mode: 'editSeller', person: seller })}>
-              <Pencil className="mr-1.5 h-4 w-4" /> {t('Edit')}
-            </Button>
+            canUpdate && (
+              <Button variant="outline" size="sm" onClick={() => openDialog({ mode: 'editSeller', person: seller })}>
+                <Pencil className="mr-1.5 h-4 w-4" /> {t('Edit')}
+              </Button>
+            )
           ) : (
-            <Button size="sm" onClick={() => openDialog({ mode: 'addSeller' })}>
-              <UserPlus className="mr-1.5 h-4 w-4" /> {t('Add Seller')}
-            </Button>
+            canCreate && (
+              <Button size="sm" onClick={() => openDialog({ mode: 'addSeller' })}>
+                <UserPlus className="mr-1.5 h-4 w-4" /> {t('Add Seller')}
+              </Button>
+            )
           )}
         </CardHeader>
         <CardContent className="text-sm">
@@ -207,27 +224,37 @@ export function PersonsPanel({ processId, dealerId, stacked = false, processDate
             <Users className="h-4 w-4 text-muted-foreground" /> {t('Buyer')}
           </CardTitle>
           {activeBuyer ? (
-            <div className="flex flex-wrap items-center gap-1">
-              <Button variant="ghost" size="icon" onClick={() => openDialog({ mode: 'editBuyer', person: activeBuyer })} aria-label={t('Edit buyer')}>
-                <Pencil className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="sm" onClick={openChangeBuyer}>
-                <RefreshCw className="mr-1.5 h-4 w-4" /> {t('Change Buyer')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                onClick={() => setRevokeOpen(true)}
-                title={t('Revoke the buyer and reopen the vehicle')}
-              >
-                <UserX className="mr-1.5 h-4 w-4" /> {t('Revoke')}
-              </Button>
-            </div>
+            (canUpdate || canChangeBuyer || canRevokeBuyer) && (
+              <div className="flex flex-wrap items-center gap-1">
+                {canUpdate && (
+                  <Button variant="ghost" size="icon" onClick={() => openDialog({ mode: 'editBuyer', person: activeBuyer })} aria-label={t('Edit buyer')}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
+                {canChangeBuyer && (
+                  <Button variant="outline" size="sm" onClick={openChangeBuyer}>
+                    <RefreshCw className="mr-1.5 h-4 w-4" /> {t('Change Buyer')}
+                  </Button>
+                )}
+                {canRevokeBuyer && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setRevokeOpen(true)}
+                    title={t('Revoke the buyer and reopen the vehicle')}
+                  >
+                    <UserX className="mr-1.5 h-4 w-4" /> {t('Revoke')}
+                  </Button>
+                )}
+              </div>
+            )
           ) : (
-            <Button size="sm" onClick={() => openDialog({ mode: 'addBuyer' })}>
-              <UserPlus className="mr-1.5 h-4 w-4" /> {t('Add Buyer')}
-            </Button>
+            canCreate && (
+              <Button size="sm" onClick={() => openDialog({ mode: 'addBuyer' })}>
+                <UserPlus className="mr-1.5 h-4 w-4" /> {t('Add Buyer')}
+              </Button>
+            )
           )}
         </CardHeader>
         <CardContent className="text-sm">
@@ -273,7 +300,9 @@ export function PersonsPanel({ processId, dealerId, stacked = false, processDate
                           {[
                             buyer.cancelledAt ? formatDate(buyer.cancelledAt) : null,
                             buyer.cancelReason,
-                            buyer.cancelledSalePrice != null ? t('sale price was {amount}', { amount: formatMoney(buyer.cancelledSalePrice) }) : null,
+                            showSalePrice && buyer.cancelledSalePrice != null
+                              ? t('sale price was {amount}', { amount: formatMoney(buyer.cancelledSalePrice) })
+                              : null,
                           ]
                             .filter(Boolean)
                             .join(' · ')}
@@ -324,6 +353,7 @@ export function PersonsPanel({ processId, dealerId, stacked = false, processDate
         onOpenChange={(o) => !o && setViewBuyer(null)}
         buyer={viewBuyer}
         onPreview={setPreview}
+        showSalePrice={showSalePrice}
       />
 
       <DocumentPreviewDialog

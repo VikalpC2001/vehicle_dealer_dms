@@ -76,30 +76,33 @@ For errors, **throw** `new AppError(message, StatusCodes.X, appCode)` from servi
 
 ## Auth & multi-tenancy
 
-- `authenticate` ([auth.middleware.ts](src/middlewares/auth.middleware.ts)) verifies the Bearer token and sets `req.user` = `{ sub, email, role, dealerId?, purpose? }`. It rejects `PASSWORD_RESET` tokens. It also rejects tokens whose linked dealer/agent firm is paused by the super-admin (`isActive: false`) with `403`/`4022` on every guarded route (live, short-cached lookup via `firm-access.service.ts`; no `/auth` exemption). It also checks every token's `tv` claim against `User.tokenVersion` (`session-version.service.ts`, same short cache): a password change/reset bumps the version, so older tokens get `401`/`4014` (sign out everywhere). Any new code that changes a password must use `updateUserPasswordAndEndSessions` + `recordSessionVersion`. `authenticatePasswordReset` accepts only `PASSWORD_RESET` tokens (for `POST /auth/reset-password`). `authorize(...roles)` restricts by the **legacy** `Role` enum.
+- `authenticate` ([auth.middleware.ts](src/middlewares/auth.middleware.ts)) verifies the Bearer token and sets `req.user` = `{ sub, email, role, dealerId?, purpose? }`. It rejects `PASSWORD_RESET` tokens. It also rejects tokens whose linked dealer/agent firm is paused by the super-admin (`isActive: false`) with `403`/`4022` on every guarded route (live, short-cached lookup via `firm-access.service.ts`; no `/auth` exemption). It also checks every token's `tv` claim against `User.tokenVersion` (`session-version.service.ts`, same short cache): a password change/reset bumps the version, so older tokens get `401`/`4014` (sign out everywhere). The same lookup says whether the user's firm login has its access turned off by an owner (`DealerWiseUser.isActive` / `AgentWiseUser.isActive`): then `403`/`4023`, checked before the version. Any new code that changes a password must use `updateUserPasswordAndEndSessions` + `recordSessionVersion`; any new sign-in path must go through `issueUserAccessToken` (it refuses `4022` and `4023`). `GET /auth/session` is the cheap heartbeat open screens poll. `authenticatePasswordReset` accepts only `PASSWORD_RESET` tokens (for `POST /auth/reset-password`). `authorize(...roles)` restricts by the **legacy** `Role` enum.
+- **Login names:** `POST /auth/login` takes `identifier` = email **or** 10-digit mobile number (`email` still accepted). A mobile number is a login name, so any code that creates a login or changes `User.mobileNo` must call `assertMobileNotTaken` (`409`/`4096`); `findUserForLogin` handles older duplicate numbers (the password picks the account, else `409`/`4024`).
 - **Dealer tenancy** — every dealer-scoped query must filter by `dealerId`. Resolve it with helpers from [`src/utils/dealer-scope.ts`](src/utils/dealer-scope.ts):
   - `resolveDealerIdFromRequest(req, explicitId?)` — `ADMIN` must pass an explicit `dealerId`; other roles use the token's `dealerId` (and an explicit value must match it). Throws `4226`/`4032`/`4033`.
   - `assertDealerMatchesToken(req, entityDealerId)` — guards that a fetched resource belongs to the caller's dealer (admins bypass). Throws `4033`/`4034`.
   - Controllers call `resolveDealerIdFromRequest` and pass the result into the service (see `dealer-status.controller.ts`).
 
-## RBAC
+## Roles & permissions (RBAC)
 
-Authorization model lives in DB tables: **`Module → Page → PageAction`** (catalog of the UI surface) and **`Role → RolePermission`** + **`UserRole`** (who can do what). Key rules:
+Who may do what inside a dealer or agent firm. Full write-up: [docs/database/RBAC.md](docs/database/RBAC.md).
 
-- `Role.roleType` / `Module.moduleType` use the **`RoleType` enum (`DEALER` | `AGENT`)** — this scopes the dealer app surface vs the agent app surface.
-- `Role.typeId` (required) = the dealer id or agent id; interpret it via `roleType` (no polymorphic FK).
-- **Default-deny:** a *missing* `RolePermission` row means deny. A row with `isAllowed: false` is an explicit deny (rare).
-- `Page.slug` is unique **per module** (`@@unique([moduleId, slug])`).
-- Sync semantics (see [`src/services/rbac-navigation.service.ts`](src/services/rbac-navigation.service.ts)): array sync = create (item without id) / update (item with id) / delete (existing not in payload); `sortOrder` follows array order. Use the `wire-rbac-page` skill or `rbac-specialist` agent.
+- **The catalog is code:** [`src/config/access-catalog.ts`](src/config/access-catalog.ts) lists, per app (`DEALER` | `AGENT`), the modules → pages (code + frontend route, or `null` for a section inside another screen) → actions (`ACTION`, or `FIELD` for money switches like `show-purchase-price`). The same page code in both apps means the same feature. On API start, `syncAccessCatalog()` writes it to `Module`/`Page`/`PageAction` (a failure stops the start). The super admin can rename rows and switch them off (`/access/admin/catalog`); a switched-off row is hidden from everyone, owners included.
+- **Roles per firm:** `Role` (`roleType` + `typeId` = firm id, optimistic `version`) → `RolePage` (page granted) + `RolePermission` (action defaults). Every firm has one built-in role (`systemKey` EMPLOYEE for dealers = view-only vehicles; STAFF for agents = everything except team), editable but not deletable. `DealerWiseUser.accessRoleId` / `AgentWiseUser.accessRoleId` = the member's role (null = the built-in role). `MemberPermissionOverride` = one-off allow/deny per member and action.
+- **Resolution** ([`access-rights.service.ts`](src/services/access-rights.service.ts)): super admin and firm owners (`isOwner`) have every switched-on page and action. Otherwise `override ?? roleDefault ?? false`, on pages the role grants plus pages opened only by an override. Default deny.
+- **Gate every dealer/agent route** with [`access.middleware.ts`](src/middlewares/access.middleware.ts): `requireAccess(page, action)`, `requireAnyAccess([p, a], …)`, or `requireAppAccess({ DEALER: [p, a], AGENT: [p, a] })`, after `authenticate`, before `validate`. Denial is `403`/`4250`. Codes are checked when the routes load, so a typo fails at start-up. In a controller or service, use `requestCan(req, page, action)`.
+- **Money:** responses go through [`src/utils/money-visibility.ts`](src/utils/money-visibility.ts) (`getMoneyVisibility(req)`): a hidden figure comes back `null`, and writes ignore hidden prices. An agent never sees a real dealer's money. A new endpoint that returns prices, profit, expenses or agent cost must redact the same way.
+- **Adding a page or action:** add it to `access-catalog.ts`, gate the route, give the frontend the same code, then restart. New actions on an existing page go to the roles that already grant it, using that role's `update` value; new pages and FIELDs start denied.
+- **Owners and adding members:** a firm can have several owners and keeps at least one whose access is on (`4264`). Only an owner or the super admin adds an owner or changes owner access (`PUT /access/members/:memberId/owner`, `4263`), or turns a login's access off/on (`PUT /access/members/:memberId/active`, `4269`; turning off also bumps `tokenVersion`, so every session ends for good). Every new login is added through `POST /access/members` after its email is confirmed with a code (`/access/members/email-code` → `/verify` → `emailToken`, [`member-email.service.ts`](src/services/member-email.service.ts)); never add an endpoint that creates or links a firm login without that check. The super admin manages a firm's logins at `/access/admin/firms/:kind/:firmId/members`.
+- **Self-protection:** a member cannot change their own role, overrides, owner access or access switch, or the matrix of the role they hold (`4260`). Roles and overrides do not apply to owners (`4256`), and an owner's link cannot be removed (take away owner access first).
+- Old models removed in 2026-12: the fixed-capability `DealerRole` model (`/dealer-roles`, `requireCapability`) and the generic `/roles` + `/rbac` sync endpoints. `DealerRole`, `DealerWiseUser.roleId` and `UserRole` stay in the schema only for rollback; do not use them.
 
-## ⚠️ Migration caveat — two role systems
+## ⚠️ Two meanings of "role"
 
-There are **two** notions of "role" in this codebase:
+1. **Legacy JWT claim**: `enum Role { ADMIN, USER }` in [`src/types/index.ts`](src/types/index.ts), used by `authorize()` and the `dealer-scope` helpers (`req.user.role === Role.ADMIN`). Every login token carries `USER`; the super admin is `req.user.isSuperAdmin`.
+2. **Access roles**: the RBAC tables above, the real permission model.
 
-1. **Legacy JWT claim** — `enum Role { ADMIN, USER }` in [`src/types/index.ts`](src/types/index.ts), used by `authorize()` and the `dealer-scope` helpers (`req.user.role === Role.ADMIN`).
-2. **RBAC tables** — `RoleType { DEALER, AGENT }` + `Role/RolePermission/UserRole`, the real per-tenant permission model.
-
-The system is mid-migration from (1) to (2). **New authorization logic should target the RBAC tables** (`RoleType`, `RolePermission`). Keep using `authorize()` / `Role.ADMIN` only where existing code already relies on it (e.g. dealer-scope admin bypass). When in doubt, ask before adding a new dependence on the legacy enum.
+**New authorization logic targets the access roles** (`requireAccess`). Keep `authorize()` / `Role.ADMIN` only where existing code already relies on it.
 
 ## External services
 

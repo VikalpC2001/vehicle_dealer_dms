@@ -74,6 +74,10 @@ export default {
   'Seller reference (optional)': 'વેચનારનો રેફરન્સ (વૈકલ્પિક)',
   'Record what the buyer paid and, optionally, who referred them.':
     'ખરીદનારે કેટલા ચૂકવ્યા અને જરૂર હોય તો રેફરન્સ કોણે આપ્યો તે નોંધો.',
+  'Record the purchase date and, optionally, who referred the seller. All optional — leave blank and continue.':
+    'ખરીદ તારીખ અને જરૂર હોય તો વેચનારનો રેફરન્સ કોણે આપ્યો તે નોંધો. બધું વૈકલ્પિક છે — ખાલી રાખીને આગળ વધી શકો છો.',
+  'Record the sale date and, optionally, who referred the buyer.':
+    'વેચાણ તારીખ અને જરૂર હોય તો ખરીદનારનો રેફરન્સ કોણે આપ્યો તે નોંધો.',
   'Sale price (₹)': 'વેચાણ કિંમત (₹)',
   'Sale date': 'વેચાણ તારીખ',
   'Saved as the sold date when the status is Sold or Complete.':

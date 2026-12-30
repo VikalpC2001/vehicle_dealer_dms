@@ -10,7 +10,7 @@ import { findDealerById } from '../repositories/dealer.repository';
 import { findUserByEmail } from '../repositories/user.repository';
 import { assertCapHasFreeSlot, DEFAULT_MAX_AGENTS } from './dealer-agent.service';
 import { getPrimaryAgentIdForUser } from './agent-wise-user.service';
-import { hashPassword } from './password-auth.service';
+import { assertMobileNotTaken, hashPassword } from './password-auth.service';
 import { issueUserAccessToken } from './access-token.service';
 import { sendTransactionalEmail } from './email.service';
 import { renderEmailHtml } from '../utils/email-template';
@@ -305,6 +305,8 @@ export async function acceptInvitation(
   const invitation = await resolveValidInvitation(token);
   const dealer = await findDealerById(invitation.dealerId);
   const maxAgents = dealer?.maxAgents ?? DEFAULT_MAX_AGENTS;
+  // The mobile number is also the new login's login name (409/4096 when another login has it).
+  await assertMobileNotTaken(body.mobileNo);
 
   const hashedPassword = await hashPassword(body.password);
   const result = await agentInvitationRepository.acceptInvitationTx({

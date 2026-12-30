@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { DataTable } from '@/components/tables/DataTable'
 import { vehicleHistoryService } from '@/services/vehicleHistoryService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess, useMoneyVisibility } from '@/hooks/useAccess'
 import { formatDate } from '@/lib/utils'
 import { localDigits, t } from '@/i18n'
 
@@ -28,6 +29,11 @@ const formatMoney = (n) => localDigits(inr.format(Number(n ?? 0)))
 const isNotFound = (error) => error?.response?.status === 404 || error?.response?.data?.code === 4047
 
 export default function VehicleHistory() {
+  // Money follows the user's switches (the API sends hidden figures as null): a BUY amount needs the
+  // purchase price, a SELL amount the sale price, and the totals need profit.
+  const money = useMoneyVisibility()
+  const { can } = useAccess()
+  const canOpenProcess = can('vehicles', 'view')
   const [input, setInput] = useState('')
   const [reg, setReg] = useState('')
   // Bumped on every submit so re-searching the SAME reg still refetches — otherwise React bails
@@ -79,24 +85,35 @@ export default function VehicleHistory() {
         </div>
       ),
     },
-    {
-      key: 'amount',
-      label: t('Amount'),
-      render: (row) =>
-        row.amount != null ? (
-          <span className="whitespace-nowrap font-medium">{formatMoney(row.amount)}</span>
-        ) : (
-          <span className="text-muted-foreground">{t('Not recorded')}</span>
-        ),
-    },
-    {
-      label: t('Process'),
-      render: (row) => (
-        <Button asChild variant="ghost" size="sm">
-          <Link to={`/dealer/processes/${row.processId}`}>{t('View')}</Link>
-        </Button>
-      ),
-    },
+    ...(money.purchase || money.sale
+      ? [
+          {
+            key: 'amount',
+            label: t('Amount'),
+            render: (row) =>
+              !(row.kind === 'SELL' ? money.sale : money.purchase) ? (
+                <span className="text-muted-foreground">—</span>
+              ) : row.amount != null ? (
+                <span className="whitespace-nowrap font-medium">{formatMoney(row.amount)}</span>
+              ) : (
+                <span className="text-muted-foreground">{t('Not recorded')}</span>
+              ),
+          },
+        ]
+      : []),
+    // Opening a process needs the vehicle details permission.
+    ...(canOpenProcess
+      ? [
+          {
+            label: t('Process'),
+            render: (row) => (
+              <Button asChild variant="ghost" size="sm">
+                <Link to={`/dealer/processes/${row.processId}`}>{t('View')}</Link>
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -192,38 +209,42 @@ export default function VehicleHistory() {
               </CardHeader>
               <CardContent>
                 <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="flex flex-col">
-                    <dt className="text-xs text-muted-foreground">{t('Gross margin (total)')}</dt>
-                    <dd
-                      className={
-                        summary.grossMarginTotal == null
-                          ? 'text-sm font-semibold text-muted-foreground'
-                          : summary.grossMarginTotal >= 0
-                            ? 'text-sm font-semibold text-success'
-                            : 'text-sm font-semibold text-destructive'
-                      }
-                    >
-                      {summary.grossMarginTotal == null ? t('Not recorded') : formatMoney(summary.grossMarginTotal)}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col">
-                    <dt className="text-xs text-muted-foreground">{t('Expenses (total)')}</dt>
-                    <dd className="text-sm font-medium">{formatMoney(summary.expenseTotal)}</dd>
-                  </div>
-                  <div className="flex flex-col">
-                    <dt className="text-xs text-muted-foreground">{t('Net profit (total)')}</dt>
-                    <dd
-                      className={
-                        summary.netProfitTotal == null
-                          ? 'text-sm font-semibold text-muted-foreground'
-                          : summary.netProfitTotal >= 0
-                            ? 'text-sm font-semibold text-success'
-                            : 'text-sm font-semibold text-destructive'
-                      }
-                    >
-                      {summary.netProfitTotal == null ? t('Not recorded') : formatMoney(summary.netProfitTotal)}
-                    </dd>
-                  </div>
+                  {money.profit && (
+                    <>
+                      <div className="flex flex-col">
+                        <dt className="text-xs text-muted-foreground">{t('Gross margin (total)')}</dt>
+                        <dd
+                          className={
+                            summary.grossMarginTotal == null
+                              ? 'text-sm font-semibold text-muted-foreground'
+                              : summary.grossMarginTotal >= 0
+                                ? 'text-sm font-semibold text-success'
+                                : 'text-sm font-semibold text-destructive'
+                          }
+                        >
+                          {summary.grossMarginTotal == null ? t('Not recorded') : formatMoney(summary.grossMarginTotal)}
+                        </dd>
+                      </div>
+                      <div className="flex flex-col">
+                        <dt className="text-xs text-muted-foreground">{t('Expenses (total)')}</dt>
+                        <dd className="text-sm font-medium">{formatMoney(summary.expenseTotal)}</dd>
+                      </div>
+                      <div className="flex flex-col">
+                        <dt className="text-xs text-muted-foreground">{t('Net profit (total)')}</dt>
+                        <dd
+                          className={
+                            summary.netProfitTotal == null
+                              ? 'text-sm font-semibold text-muted-foreground'
+                              : summary.netProfitTotal >= 0
+                                ? 'text-sm font-semibold text-success'
+                                : 'text-sm font-semibold text-destructive'
+                          }
+                        >
+                          {summary.netProfitTotal == null ? t('Not recorded') : formatMoney(summary.netProfitTotal)}
+                        </dd>
+                      </div>
+                    </>
+                  )}
                   <div className="flex flex-col">
                     <dt className="text-xs text-muted-foreground">{t('Processes')}</dt>
                     <dd className="text-sm font-medium">

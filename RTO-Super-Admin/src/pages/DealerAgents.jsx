@@ -13,6 +13,7 @@ import { SwitchAgentDialog } from '@/components/dealers/SwitchAgentDialog'
 import { dealerAgentService } from '@/services/dealerAgentService'
 import { agentInvitationService } from '@/services/agentInvitationService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
@@ -23,6 +24,14 @@ export default function DealerAgents() {
   const [inviteEmail, setInviteEmail] = useState('')
   const [switchTarget, setSwitchTarget] = useState(null)
   const [revokeTarget, setRevokeTarget] = useState(null)
+  // Each action follows its `agents` permission: `add` (add, search, invite, resend / cancel an
+  // invitation), `switch`, `remove`; the invitation list needs `list` and an agent's work page `view`.
+  const { can } = useAccess()
+  const canAdd = can('agents', 'add')
+  const canSwitch = can('agents', 'switch')
+  const canRemove = can('agents', 'remove')
+  const canListInvites = can('agents', 'list')
+  const canViewWork = can('agents', 'view')
 
   const { data, isLoading } = useQuery({
     queryKey: ['dealer-agents'],
@@ -32,6 +41,7 @@ export default function DealerAgents() {
   const { data: invitations = [] } = useQuery({
     queryKey: ['agent-invitations'],
     queryFn: () => agentInvitationService.list(),
+    enabled: canListInvites,
   })
 
   const items = data?.items ?? []
@@ -91,9 +101,11 @@ export default function DealerAgents() {
               {capInfo.overCap && <Badge variant="destructive">{t('Over cap')}</Badge>}
             </>
           )}
-          <Button onClick={() => setAddOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> {t('Add Agent')}
-          </Button>
+          {canAdd && (
+            <Button onClick={() => setAddOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" /> {t('Add Agent')}
+            </Button>
+          )}
         </div>
       </motion.div>
 
@@ -109,59 +121,75 @@ export default function DealerAgents() {
             <p className="text-sm text-muted-foreground">{t('No agents yet. Add an agent to start assigning processes.')}</p>
           ) : (
             <div className="divide-y divide-border">
-              {items.map((item) => (
-                <div key={item.dealerAgentId} className="flex items-center justify-between gap-2 py-1">
-                  {/* The row (everything but the two buttons) opens the work assigned to this agent. */}
-                  <Link
-                    to={`/dealer/agents/${item.agentId ?? item.agent?.agentId}`}
-                    title={t('View assigned work')}
-                    className="group -mx-2 flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{item.agent?.displayName || item.agent?.firmName}</p>
-                        {item.agent?.agentName && (
-                          <span className="text-sm text-muted-foreground">{item.agent.agentName}</span>
-                        )}
-                        {item.status && <Badge variant="success">{t(item.status)}</Badge>}
-                        {item.source && <Badge variant="outline">{t(item.source)}</Badge>}
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        {item.agent?.emailId && (
-                          <span className="flex items-center gap-1"><Mail className="h-3.5 w-3.5" /> {item.agent.emailId}</span>
-                        )}
-                        {item.agent?.mobileNo && (
-                          <span className="flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {item.agent.mobileNo}</span>
-                        )}
-                      </div>
+              {items.map((item) => {
+                const details = (
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium">{item.agent?.displayName || item.agent?.firmName}</p>
+                      {item.agent?.agentName && (
+                        <span className="text-sm text-muted-foreground">{item.agent.agentName}</span>
+                      )}
+                      {item.status && <Badge variant="success">{t(item.status)}</Badge>}
+                      {item.source && <Badge variant="outline">{t(item.source)}</Badge>}
                     </div>
-                    <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-foreground">
-                      <span className="hidden sm:inline">{t('View work')}</span>
-                      <ChevronRight className="h-4 w-4" />
-                    </span>
-                  </Link>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setSwitchTarget(item)}
-                      aria-label={t('Switch or deactivate agent')}
-                      title={t('Switch / deactivate')}
-                    >
-                      <ArrowRightLeft className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" onClick={() => setRevokeTarget(item)} aria-label={t('Revoke agent')}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {item.agent?.emailId && (
+                        <span className="flex items-center gap-1"><Mail className="h-3.5 w-3.5" /> {item.agent.emailId}</span>
+                      )}
+                      {item.agent?.mobileNo && (
+                        <span className="flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {item.agent.mobileNo}</span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+                return (
+                  <div key={item.dealerAgentId} className="flex items-center justify-between gap-2 py-1">
+                    {/* The row (everything but the two buttons) opens the work assigned to this agent
+                        for users who may open it; others see the details only. */}
+                    {canViewWork ? (
+                      <Link
+                        to={`/dealer/agents/${item.agentId ?? item.agent?.agentId}`}
+                        title={t('View assigned work')}
+                        className="group -mx-2 flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {details}
+                        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-foreground">
+                          <span className="hidden sm:inline">{t('View work')}</span>
+                          <ChevronRight className="h-4 w-4" />
+                        </span>
+                      </Link>
+                    ) : (
+                      <div className="-mx-2 flex min-w-0 flex-1 items-center gap-3 px-2 py-2">{details}</div>
+                    )}
+                    {(canSwitch || canRemove) && (
+                      <div className="flex items-center gap-1">
+                        {canSwitch && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setSwitchTarget(item)}
+                            aria-label={t('Switch or deactivate agent')}
+                            title={t('Switch / deactivate')}
+                          >
+                            <ArrowRightLeft className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {canRemove && (
+                          <Button variant="ghost" size="icon" onClick={() => setRevokeTarget(item)} aria-label={t('Revoke agent')}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
         </CardContent>
       </Card>
 
-      {invitations.length > 0 && (
+      {canListInvites && invitations.length > 0 && (
         <Card>
           <CardHeader className="flex-row items-center gap-2 space-y-0">
             <Clock className="h-4 w-4 text-muted-foreground" />
@@ -183,28 +211,30 @@ export default function DealerAgents() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => resendMutation.mutate(inv.invitationId)}
-                      disabled={resendMutation.isPending}
-                      aria-label={t('Resend invitation')}
-                      title={t('Resend')}
-                    >
-                      <Send className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => cancelMutation.mutate(inv.invitationId)}
-                      disabled={cancelMutation.isPending}
-                      aria-label={t('Cancel invitation')}
-                      title={t('Cancel')}
-                    >
-                      <X className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
+                  {canAdd && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => resendMutation.mutate(inv.invitationId)}
+                        disabled={resendMutation.isPending}
+                        aria-label={t('Resend invitation')}
+                        title={t('Resend')}
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => cancelMutation.mutate(inv.invitationId)}
+                        disabled={cancelMutation.isPending}
+                        aria-label={t('Cancel invitation')}
+                        title={t('Cancel')}
+                      >
+                        <X className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

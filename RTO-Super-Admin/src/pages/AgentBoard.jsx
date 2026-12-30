@@ -8,6 +8,7 @@ import { processAssignmentService } from '@/services/processAssignmentService'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { agentStatusService } from '@/services/agentStatusService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t, tn } from '@/i18n'
 
@@ -45,6 +46,14 @@ function ownProcessToCard(p) {
 export default function AgentBoard() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  // Moving a card needs `agent-board` `move`, or the status right of its own page (the same check as
+  // the server). Opening one needs the page it links to.
+  const { can } = useAccess()
+  const canMoveAll = can('agent-board', 'move')
+  const canMoveAssigned = canMoveAll || can('assignments', 'change-status')
+  const canMoveOwn = canMoveAll || can('vehicles', 'change-status')
+  const canOpenAssigned = can('assignments', 'view')
+  const canOpenOwn = can('vehicles', 'view')
 
   const { data: assignments = [], isLoading: loadingA } = useQuery({
     queryKey: ['agent-assignments'],
@@ -75,7 +84,9 @@ export default function AgentBoard() {
       toast({ title: t('Could not move card'), description: getErrorMessage(err), variant: 'destructive' }),
   })
 
-  const cards = [...assignments.map(assignmentToCard), ...ownProcesses.map(ownProcessToCard)]
+  const cards = [...assignments.map(assignmentToCard), ...ownProcesses.map(ownProcessToCard)].map((card) =>
+    (card.kind === 'assigned' ? canOpenAssigned : canOpenOwn) ? card : { ...card, linkTo: null }
+  )
   const isLoading = loadingA || loadingP || loadingS
 
   return (
@@ -113,6 +124,7 @@ export default function AgentBoard() {
           cards={cards}
           statuses={statuses}
           onMove={(card, statusId) => moveMutation.mutate({ card, statusId })}
+          canMove={(card) => (card.kind === 'assigned' ? canMoveAssigned : canMoveOwn)}
           onCardClick={(card) =>
             card.linkTo && navigate(card.linkTo, { state: { dealerName: card.dealerName } })
           }

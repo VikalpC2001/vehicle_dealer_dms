@@ -15,6 +15,7 @@ import { agentSchema } from '@/components/forms/AgentForm'
 import { parseValidationErrors, getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { normalizeMobile } from '@/lib/inputMasks'
+import { useAccess } from '@/hooks/useAccess'
 import { t } from '@/i18n'
 
 /** Profile form = the agent fields minus `isSubscribe` (super-admin's; never edited here). */
@@ -97,6 +98,8 @@ export function AgentProfilePanel() {
 /** The actual form — mounts only when `agent` is available, so `useForm` seeds all fields (incl. controlled state/city). */
 function AgentProfileForm({ agent }) {
   const queryClient = useQueryClient()
+  // Without `edit-profile` the form is shown read-only (every field disabled, no Save button).
+  const canEdit = useAccess().can('settings', 'edit-profile')
 
   const formValues = useMemo(() => mapAgent(agent), [agent])
 
@@ -123,66 +126,71 @@ function AgentProfileForm({ agent }) {
 
   return (
     <form onSubmit={handleSubmit((v) => updateMutation.mutate(toPayload(v)))} className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field label={t('Firm Name')} id="firmName" error={errors.firmName?.message}>
-          <Input id="firmName" {...register('firmName')} />
-        </Field>
-        <Field label={t('Agent Name')} id="agentName" error={errors.agentName?.message}>
-          <Input id="agentName" {...register('agentName')} />
-        </Field>
-        <Field label={t('Display Name')} id="displayName" error={errors.displayName?.message}>
-          <Input id="displayName" {...register('displayName')} />
-        </Field>
-        <Field label={t('Email')} id="emailId" error={errors.emailId?.message}>
-          <Input id="emailId" type="email" {...register('emailId')} />
-        </Field>
-        <Field label={t('Mobile Number')} id="mobileNo" error={errors.mobileNo?.message}>
-          <MobileInput id="mobileNo" {...register('mobileNo')} />
-        </Field>
-        <Field label={t('WhatsApp Number')} id="whatsappNo" error={errors.whatsappNo?.message}>
-          <MobileInput id="whatsappNo" {...register('whatsappNo')} />
-        </Field>
-      </div>
+      <fieldset disabled={!canEdit} className="min-w-0 space-y-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field label={t('Firm Name')} id="firmName" error={errors.firmName?.message}>
+            <Input id="firmName" {...register('firmName')} />
+          </Field>
+          <Field label={t('Agent Name')} id="agentName" error={errors.agentName?.message}>
+            <Input id="agentName" {...register('agentName')} />
+          </Field>
+          <Field label={t('Display Name')} id="displayName" error={errors.displayName?.message}>
+            <Input id="displayName" {...register('displayName')} />
+          </Field>
+          <Field label={t('Email')} id="emailId" error={errors.emailId?.message}>
+            <Input id="emailId" type="email" {...register('emailId')} />
+          </Field>
+          <Field label={t('Mobile Number')} id="mobileNo" error={errors.mobileNo?.message}>
+            <MobileInput id="mobileNo" {...register('mobileNo')} />
+          </Field>
+          <Field label={t('WhatsApp Number')} id="whatsappNo" error={errors.whatsappNo?.message}>
+            <MobileInput id="whatsappNo" {...register('whatsappNo')} />
+          </Field>
+        </div>
 
-      <Field label={t('Address')} id="address" error={errors.address?.message}>
-        <Input id="address" {...register('address')} />
-      </Field>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Controller
-          control={control}
-          name="state"
-          render={({ field: stateField }) => (
-            <Controller
-              control={control}
-              name="city"
-              render={({ field: cityField }) => (
-                <StateCitySelect
-                  stateValue={stateField.value || ''}
-                  cityValue={cityField.value || ''}
-                  onStateChange={stateField.onChange}
-                  onCityChange={cityField.onChange}
-                  stateError={errors.state?.message}
-                  cityError={errors.city?.message}
-                />
-              )}
-            />
-          )}
-        />
-        <Field label={t('Pincode')} id="pincode" error={errors.pincode?.message}>
-          <Input id="pincode" maxLength={6} {...register('pincode')} />
+        <Field label={t('Address')} id="address" error={errors.address?.message}>
+          <Input id="address" {...register('address')} />
         </Field>
-      </div>
 
-      <div className="flex justify-end">
-        <Button type="submit" disabled={updateMutation.isPending}>
-          {updateMutation.isPending ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</>
-          ) : (
-            t('Save Profile')
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Controller
+            control={control}
+            name="state"
+            render={({ field: stateField }) => (
+              <Controller
+                control={control}
+                name="city"
+                render={({ field: cityField }) => (
+                  <StateCitySelect
+                    stateValue={stateField.value || ''}
+                    cityValue={cityField.value || ''}
+                    onStateChange={stateField.onChange}
+                    onCityChange={cityField.onChange}
+                    stateError={errors.state?.message}
+                    cityError={errors.city?.message}
+                  />
+                )}
+              />
+            )}
+          />
+          <Field label={t('Pincode')} id="pincode" error={errors.pincode?.message}>
+            <Input id="pincode" maxLength={6} {...register('pincode')} />
+          </Field>
+        </div>
+
+      </fieldset>
+
+      {canEdit && (
+        <div className="flex justify-end">
+          <Button type="submit" disabled={updateMutation.isPending}>
+            {updateMutation.isPending ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Saving…')}</>
+            ) : (
+              t('Save Profile')
           )}
         </Button>
       </div>
+      )}
     </form>
   )
 }

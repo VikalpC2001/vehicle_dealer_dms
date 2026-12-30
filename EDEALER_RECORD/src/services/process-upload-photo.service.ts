@@ -187,6 +187,22 @@ export async function listProcessUploadPhotosByProcess(
   return processUploadPhotoRepository.listProcessUploadPhotosByProcessId(processId);
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The kind of a photo (no dealer scope: used only to pick the permission a route checks; the
+ * handler still enforces the scope). A malformed id or a missing row gives null, so validation and
+ * the handler answer as usual (422 / 404).
+ *
+ * @param processUploadPhotoId - Raw id from the path.
+ */
+export async function getProcessUploadPhotoKind(
+  processUploadPhotoId: string,
+): Promise<ProcessPhotoKind | null> {
+  if (!UUID_RE.test(processUploadPhotoId)) return null;
+  return processUploadPhotoRepository.findProcessUploadPhotoKindById(processUploadPhotoId);
+}
+
 /**
  * Returns a single row if the parent process belongs to the dealer.
  */

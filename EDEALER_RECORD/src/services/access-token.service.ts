@@ -7,6 +7,7 @@ import { findDealerById } from '../repositories/dealer.repository';
 import { findAgentById } from '../repositories/agent.repository';
 import * as userRepository from '../repositories/user.repository';
 import { buildFirmAccessPausedError } from './firm-access.service';
+import { buildMemberAccessOffError } from './session-version.service';
 
 /**
  * The linked firm's approval state + reason (defaults APPROVED when there is no firm) and its
@@ -57,18 +58,24 @@ export async function resolveFirmApproval(
  * @throws AppError 403 (4022) when the user's linked firm is paused (`isActive === false`). This is
  *   the single sign-in gate behind login, refresh, passkey login, signup OTP and invitation accept.
  *   Super-admins and users with no firm link are never blocked.
+ * @throws AppError 403 (4023) when an owner turned this login's access off (same gate).
  */
 export async function issueUserAccessToken(params: {
   userId: string;
   email: string;
   role: Role;
 }): Promise<string> {
-  const [dealerId, agentId, user, isDealerOwner] = await Promise.all([
+  const [dealerId, agentId, user, isDealerOwner, session] = await Promise.all([
     getPrimaryDealerIdForUser(params.userId),
     getPrimaryAgentIdForUser(params.userId),
     userRepository.findUserById(params.userId),
     isDealerOwnerUser(params.userId),
+    userRepository.findUserSessionState(params.userId),
   ]);
+  // Access turned off by an owner: no token. Read from the fresh rows (not the cache).
+  if (session && !session.memberActive && !user?.isSuperAdmin) {
+    throw buildMemberAccessOffError();
+  }
   const { approvalStatus, isActive } = await resolveFirmApproval(dealerId, agentId);
   // Paused firm: no token for any of its login users. Read from the fresh row (not the cache).
   if (!isActive && !user?.isSuperAdmin) {

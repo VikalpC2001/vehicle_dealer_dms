@@ -23,8 +23,9 @@ import { t } from '@/i18n'
  * @param {(open: boolean) => void} props.onOpenChange
  * @param {object|null} props.buyer - { personName, mobileNumber, address, status, idPhotos[] }
  * @param {(doc: { url: string, label: string }) => void} props.onPreview
+ * @param {boolean} [props.showSalePrice] - The user may see sale prices (false hides "Sale price at the time").
  */
-export function PreviousBuyerDialog({ open, onOpenChange, buyer, onPreview }) {
+export function PreviousBuyerDialog({ open, onOpenChange, buyer, onPreview, showSalePrice = true }) {
   const photos = buyer?.idPhotos ?? []
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -77,7 +78,7 @@ export function PreviousBuyerDialog({ open, onOpenChange, buyer, onPreview }) {
                   <p className="wrap-anywhere">{buyer.cancelReason}</p>
                 </div>
               )}
-              {buyer.cancelledSalePrice != null && (
+              {showSalePrice && buyer.cancelledSalePrice != null && (
                 <div>
                   <p className="text-xs text-muted-foreground">{t('Sale price at the time')}</p>
                   <p>{formatMoney(buyer.cancelledSalePrice)}</p>

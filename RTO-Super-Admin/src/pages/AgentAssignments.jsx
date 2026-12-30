@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { processAssignmentService } from '@/services/processAssignmentService'
+import { useAccess } from '@/hooks/useAccess'
 import { localDigits, t, tc } from '@/i18n'
 
 const ALL_DEALERS = '__all__'
@@ -35,6 +36,9 @@ function serviceLabelOf(row) {
 export default function AgentAssignments() {
   const navigate = useNavigate()
   const [dealerFilter, setDealerFilter] = useState(ALL_DEALERS)
+  // Opening an assignment needs its `view` permission (the list needs `list`).
+  const { can } = useAccess()
+  const canOpen = can('assignments', 'view')
 
   const { data: assignments = [], isLoading } = useQuery({
     queryKey: ['agent-assignments'],
@@ -115,8 +119,9 @@ export default function AgentAssignments() {
                     <button
                       key={row.assignmentId}
                       type="button"
+                      disabled={!canOpen}
                       onClick={() => navigate(`/agent/assignments/${row.assignmentId}`)}
-                      className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-muted/40"
+                      className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-muted/40 disabled:cursor-default disabled:hover:bg-transparent"
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-semibold">{registrationOf(row)}</p>
@@ -128,7 +133,7 @@ export default function AgentAssignments() {
                         ) : (
                           <Badge variant="secondary">{tc('agent status', 'Unassigned')}</Badge>
                         )}
-                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                        {canOpen && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                       </div>
                     </button>
                   ))}

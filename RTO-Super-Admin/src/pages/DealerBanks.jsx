@@ -12,9 +12,8 @@ import { Switch } from '@/components/ui/switch'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ConfirmModal } from '@/components/modals/ConfirmModal'
 import { BankFormDialog } from '@/components/payments/BankFormDialog'
-import { PaymentsAccessGate } from '@/components/payments/PaymentsAccessGate'
 import { bankService, getBankId } from '@/services/bankService'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { getErrorCode, getErrorMessage } from '@/lib/authErrors'
 import { BANK_IN_USE, formatMoney, invalidatePaymentQueries } from '@/lib/payments'
 import { cn } from '@/lib/utils'
@@ -34,8 +33,10 @@ function Stat({ label, value, tone }) {
 
 function BanksContent() {
   const queryClient = useQueryClient()
-  const { can } = useCapabilities()
-  const canManage = can('payments.manage')
+  const { can } = useAccess()
+  const canCreate = can('banks', 'create')
+  const canUpdate = can('banks', 'update')
+  const canDelete = can('banks', 'delete')
   const [showInactive, setShowInactive] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [editBank, setEditBank] = useState(null)
@@ -83,7 +84,7 @@ function BanksContent() {
     onError: (err, bank) => {
       setDeleteTarget(null)
       // A bank with loans or payments is kept: offer to deactivate it instead.
-      if (getErrorCode(err) === BANK_IN_USE && bank?.isActive) {
+      if (getErrorCode(err) === BANK_IN_USE && bank?.isActive && canUpdate) {
         setInUse(true)
         setDeactivateTarget(bank)
         return
@@ -115,7 +116,7 @@ function BanksContent() {
           </div>
           <p className="mt-1 text-muted-foreground">{t('Banks and finance companies that pay the loan on your financed sales.')}</p>
         </div>
-        {canManage && (
+        {canCreate && (
           <Button onClick={openAdd}>
             <Plus className="h-4 w-4" /> {t('Add bank')}
           </Button>
@@ -208,12 +209,14 @@ function BanksContent() {
                       {t('Loans & payments')} <ChevronRight className="h-3.5 w-3.5" />
                     </span>
                   </Link>
-                  {canManage && (
+                  {(canUpdate || canDelete) && (
                     <div className="flex shrink-0 flex-col gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(bank)} aria-label={t('Edit {name}', { name: bank.name })} title={t('Edit')}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      {bank.isActive ? (
+                      {canUpdate && (
+                        <Button variant="ghost" size="icon" onClick={() => openEdit(bank)} aria-label={t('Edit {name}', { name: bank.name })} title={t('Edit')}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {!canUpdate ? null : bank.isActive ? (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -238,15 +241,17 @@ function BanksContent() {
                           <Power className="h-4 w-4 text-success" />
                         </Button>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteTarget(bank)}
-                        aria-label={t('Delete {name}', { name: bank.name })}
-                        title={t('Delete (only a bank that was never used)')}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {canDelete && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeleteTarget(bank)}
+                          aria-label={t('Delete {name}', { name: bank.name })}
+                          title={t('Delete (only a bank that was never used)')}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
                     </div>
                   )}
                 </CardContent>
@@ -306,13 +311,9 @@ function BanksContent() {
 /**
  * Dealer Banks (`/dealer/banks`): the dealer's banks and finance companies with their loan totals.
  * Add / edit, deactivate / activate, and delete a bank that was never used (a used one is offered
- * deactivation instead). A card opens the bank's loans and payments. Needs `payments.view`; writes
- * need `payments.manage`.
+ * deactivation instead). A card opens the bank's loans and payments. The route guard needs the
+ * `banks` page; each button follows its own permission (`create`, `update`, `delete`).
  */
 export default function DealerBanks() {
-  return (
-    <PaymentsAccessGate>
-      <BanksContent />
-    </PaymentsAccessGate>
-  )
+  return <BanksContent />
 }

@@ -12,6 +12,7 @@ import payments from './payments.js'
 import vehicleDetail from './vehicleDetail.js'
 import wizard from './wizard.js'
 import tasks from './tasks.js'
+import access from './access.js'
 import common from './common.js'
 
 export default {
@@ -26,5 +27,6 @@ export default {
   ...vehicleDetail,
   ...wizard,
   ...tasks,
+  ...access,
   ...common,
 }

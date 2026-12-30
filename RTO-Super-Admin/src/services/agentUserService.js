@@ -15,16 +15,6 @@ export const agentUserService = {
     return Array.isArray(result) ? result : []
   },
 
-  /**
-   * POST /agent-wise-users/with-user — create a brand-new verified user and link
-   * them to the agent in one call. Body: { userName, emailId, mobileNo, password }.
-   * Returns the created link including its awuId.
-   */
-  async createUser(payload) {
-    const { data } = await api.post('/agent-wise-users/with-user', payload)
-    return unwrap(data)
-  },
-
   /** DELETE /agent-wise-users/:id — unlink a user from the agent (by awuId). */
   async remove(awuId) {
     const { data } = await api.delete(`/agent-wise-users/${awuId}`)

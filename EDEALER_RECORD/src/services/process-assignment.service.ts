@@ -432,8 +432,8 @@ export interface DealerAgentAssignmentSummary {
     processes: number;
     /** Assignments that carry a live ledger cost. */
     costedAssignments: number;
-    /** Sum of those live costs. */
-    totalCost: number;
+    /** Sum of those live costs; null (set by the controller) when the caller may not see costs. */
+    totalCost: number | null;
   };
   byStatus: DealerAgentStatusCount[];
 }

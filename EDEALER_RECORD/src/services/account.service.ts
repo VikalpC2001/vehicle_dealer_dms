@@ -2,7 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import type { User } from '@prisma/client';
 import * as userRepository from '../repositories/user.repository';
 import type { UpdateUserProfileData } from '../repositories/user.repository';
-import { hashPassword, verifyPassword } from './password-auth.service';
+import { assertMobileNotTaken, hashPassword, verifyPassword } from './password-auth.service';
 import { recordSessionVersion } from './session-version.service';
 import { AppError } from '../utils/app-error';
 
@@ -27,6 +27,8 @@ async function getUserOrThrow(userId: string): Promise<User> {
  */
 export async function updateOwnProfile(userId: string, data: UpdateUserProfileData): Promise<User> {
   await getUserOrThrow(userId);
+  // The mobile number is also a login name, so it must not belong to another login (409/4096).
+  if (data.mobileNo !== undefined) await assertMobileNotTaken(data.mobileNo, userId);
   return userRepository.updateUserProfile(userId, data);
 }
 

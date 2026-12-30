@@ -8,6 +8,7 @@ import { ConfirmModal } from '@/components/modals/ConfirmModal'
 import { ExpenseFormDialog } from './ExpenseFormDialog'
 import { processExpenseService } from '@/services/processExpenseService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t, localDigits } from '@/i18n'
 
@@ -38,7 +39,8 @@ const toPayload = (v) => ({
 /**
  * Itemized expenses for a process (RTO fees, repairs, commission, …) with a running total.
  * The `['process-expenses', processId]` query is shared with DealPricePanel, so adding/removing
- * an expense here refreshes the Net profit line there.
+ * an expense here refreshes the Net profit line there. Add / Edit / Delete follow the
+ * `vehicle-expenses` `create` / `update` / `delete` permissions.
  *
  * @param {object} props
  * @param {string} props.processId
@@ -49,6 +51,10 @@ export function ExpensesPanel({ processId, dealerId }) {
   const [addOpen, setAddOpen] = useState(false)
   const [editExpense, setEditExpense] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const { can } = useAccess()
+  const canCreate = can('vehicle-expenses', 'create')
+  const canUpdate = can('vehicle-expenses', 'update')
+  const canDelete = can('vehicle-expenses', 'delete')
 
   const { data: expenses = [], isLoading } = useQuery({
     queryKey: ['process-expenses', processId],
@@ -106,9 +112,11 @@ export function ExpensesPanel({ processId, dealerId }) {
         <CardTitle className="flex items-center gap-2 text-base">
           <Receipt className="h-4 w-4 text-muted-foreground" /> {t('Expenses')}
         </CardTitle>
-        <Button size="sm" onClick={() => setAddOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Expense')}
-        </Button>
+        {canCreate && (
+          <Button size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('Add Expense')}
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -132,12 +140,16 @@ export function ExpensesPanel({ processId, dealerId }) {
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="whitespace-nowrap text-sm font-medium">{formatMoney(e.amount)}</span>
-                    <Button variant="ghost" size="icon" onClick={() => setEditExpense(e)} aria-label={t('Edit expense')}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(e)} aria-label={t('Delete expense')}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    {canUpdate && (
+                      <Button variant="ghost" size="icon" onClick={() => setEditExpense(e)} aria-label={t('Edit expense')}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(e)} aria-label={t('Delete expense')}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess, requireAnyAccess } from '../middlewares/access.middleware';
 import {
   createPlaceholderHandler,
   listPlaceholdersHandler,
@@ -26,16 +27,23 @@ router.use(authenticate);
 // Create a placeholder dealer
 router.post(
   '/',
+  requireAccess('dealers', 'create'),
   validate(createPlaceholderSchema),
   asyncHandler(createPlaceholderHandler),
 );
 
 // List the calling agent's placeholder dealers
-router.get('/', asyncHandler(listPlaceholdersHandler));
+router.get(
+  '/',
+  // The vehicles screens pick a dealer from this list too.
+  requireAnyAccess(['dealers', 'list'], ['vehicles', 'list']),
+  asyncHandler(listPlaceholdersHandler),
+);
 
 // Update a placeholder dealer's name fields
 router.patch(
   '/:id',
+  requireAccess('dealers', 'update'),
   validate(updatePlaceholderSchema),
   asyncHandler(updatePlaceholderHandler),
 );
@@ -43,6 +51,7 @@ router.patch(
 // Delete a placeholder dealer (blocked if it has processes)
 router.delete(
   '/:id',
+  requireAccess('dealers', 'delete'),
   validate(placeholderIdParamsSchema),
   asyncHandler(deletePlaceholderHandler),
 );
@@ -50,6 +59,7 @@ router.delete(
 // Connect a placeholder dealer to a real subscribed dealer (agent, owned)
 router.post(
   '/:id/connect',
+  requireAccess('dealers', 'connect'),
   validate(connectSchema),
   asyncHandler(connectPlaceholderHandler),
 );
@@ -64,6 +74,7 @@ router.post(
 // Disconnect a placeholder dealer from its real dealer
 router.post(
   '/:id/disconnect',
+  requireAccess('dealers', 'connect'),
   validate(placeholderIdParamsSchema),
   asyncHandler(disconnectPlaceholderHandler),
 );

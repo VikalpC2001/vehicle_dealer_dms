@@ -5,7 +5,7 @@ import { config } from '../config';
 import {
   registerUser,
   findUserByEmail,
-  verifyPassword,
+  findUserForLogin,
   findUserById,
   resetPasswordForUser,
 } from '../services/password-auth.service';
@@ -16,6 +16,7 @@ import {
   verifyPasswordResetOtp,
 } from '../services/otp-auth.service';
 import { logUnknownError } from '../utils/logger';
+import { looksLikeEmail } from '../utils/mobile';
 import {
   getRegistrationOptions,
   verifyRegistration,
@@ -30,7 +31,7 @@ import { Role } from '../types';
 import { getPrimaryDealerIdForUser } from '../services/dealer-wise-user.service';
 import { getPrimaryAgentIdForUser } from '../services/agent-wise-user.service';
 import { updateOwnProfile, changeOwnPassword } from '../services/account.service';
-import { isSessionVersionCurrent } from '../services/session-version.service';
+import { assertMemberAccessOn, isSessionVersionCurrent } from '../services/session-version.service';
 import type {
   LoginBody,
   RegisterBody,
@@ -111,6 +112,16 @@ export async function me(req: Request, res: Response): Promise<void> {
 }
 
 /**
+ * GET /auth/session
+ * Heartbeat for open screens. Reaching it means `authenticate` let the token through: the session
+ * still works (it answers 401/4014, 403/4023 or 403/4022 otherwise). No database work of its own.
+ */
+export function sessionCheck(_req: Request, res: Response): Promise<void> {
+  sendSuccess(res, 'Session active', { active: true });
+  return Promise.resolve();
+}
+
+/**
  * PATCH /auth/me
  * The signed-in user edits their own name and/or mobile number. Returns the same `user` shape as
  * GET /auth/me.
@@ -169,17 +180,18 @@ export async function register(req: Request, res: Response): Promise<void> {
 
 /**
  * POST /auth/login
- * Authenticates with email and password; returns JWT and user info.
+ * Authenticates with email or mobile number (`identifier`) and password; returns JWT and user info.
  */
 export async function login(req: Request, res: Response): Promise<void> {
-  const { email, password } = req.body as LoginBody;
-  const user = await findUserByEmail(email);
+  const { identifier, email, password } = req.body as LoginBody;
+  const loginName = identifier ?? email ?? '';
+  const user = await findUserForLogin(loginName, password);
   if (!user) {
-    throw new AppError('Invalid email or password', StatusCodes.UNAUTHORIZED, 4010);
-  }
-  const valid = await verifyPassword(password, user.password);
-  if (!valid) {
-    throw new AppError('Invalid email or password', StatusCodes.UNAUTHORIZED, 4010);
+    throw new AppError(
+      looksLikeEmail(loginName) ? 'Invalid email or password' : 'Invalid mobile number or password',
+      StatusCodes.UNAUTHORIZED,
+      4010,
+    );
   }
   if (config.REQUIRE_EMAIL_VERIFIED_FOR_LOGIN && !user.emailVerified) {
     throw new AppError(
@@ -224,8 +236,14 @@ export async function refreshAccessToken(req: Request, res: Response): Promise<v
     throw new AppError('Invalid or expired refresh token', StatusCodes.UNAUTHORIZED, 4017);
   }
   const user = await findUserById(userId);
+  if (!user) {
+    throw new AppError('Invalid or expired refresh token', StatusCodes.UNAUTHORIZED, 4017);
+  }
+  // Access turned off by an owner (403/4023) — before the version check, because turning access off
+  // also bumps the version and the app should say why the person was signed out.
+  await assertMemberAccessOn(user.userId);
   // A password change/reset since this token was issued ended the session (sign out everywhere).
-  if (!user || !isSessionVersionCurrent(tokenVersion, user.tokenVersion)) {
+  if (!isSessionVersionCurrent(tokenVersion, user.tokenVersion)) {
     throw new AppError('Invalid or expired refresh token', StatusCodes.UNAUTHORIZED, 4017);
   }
   const token = await issueUserAccessToken({

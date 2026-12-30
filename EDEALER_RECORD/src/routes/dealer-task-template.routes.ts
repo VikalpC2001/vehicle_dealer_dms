@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAppAccess } from '../middlewares/access.middleware';
 import {
   createDealerTaskTemplateHandler,
   listDealerTaskTemplatesHandler,
@@ -17,12 +18,14 @@ import {
 } from '../validations/dealer-task-template.validation';
 
 const router = Router();
+const canManage = requireAppAccess({ DEALER: ['settings', 'manage-job-templates'] });
 
 /** All dealer task template routes require a valid JWT. */
 router.use(authenticate);
 
 router.post(
   '/',
+  canManage,
   validate(createDealerTaskTemplateSchema),
   asyncHandler(createDealerTaskTemplateHandler),
 );
@@ -41,12 +44,14 @@ router.get(
 
 router.patch(
   '/:id',
+  canManage,
   validate(updateDealerTaskTemplateSchema),
   asyncHandler(updateDealerTaskTemplateHandler),
 );
 
 router.delete(
   '/:id',
+  canManage,
   validate(getDealerTaskTemplateByIdSchema),
   asyncHandler(deleteDealerTaskTemplateHandler),
 );

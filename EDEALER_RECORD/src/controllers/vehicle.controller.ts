@@ -10,6 +10,7 @@ import {
 } from '../services/vehicle.service';
 import { sendSuccess } from '../utils/api-response';
 import { resolveDealerIdFromRequest } from '../utils/dealer-scope';
+import { getMoneyVisibilityForDealer } from '../utils/money-visibility';
 import type {
   CreateVehicleBody,
   UpdateVehicleBody,
@@ -46,7 +47,8 @@ export async function listVehiclesHandler(req: Request, res: Response): Promise<
 export async function getVehicleHistoryHandler(req: Request, res: Response): Promise<void> {
   const { registrationNumber } = req.query as unknown as VehicleHistoryQuery;
   const dealerId = resolveDealerIdFromRequest(req);
-  const data = await getVehicleHistory(dealerId, registrationNumber);
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  const data = await getVehicleHistory(dealerId, registrationNumber, money);
   sendSuccess(res, 'Vehicle history retrieved', data);
 }
 

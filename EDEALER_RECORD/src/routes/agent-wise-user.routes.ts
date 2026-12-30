@@ -2,38 +2,23 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
-  createAgentWiseUserHandler,
-  createAgentWiseUserWithUserHandler,
   listAgentWiseUsersHandler,
   getAgentWiseUserByIdHandler,
-  updateAgentWiseUserHandler,
   deleteAgentWiseUserHandler,
 } from '../controllers/agent-wise-user.controller';
 import {
-  createAgentWiseUserSchema,
-  createAgentWiseUserWithUserSchema,
   listAgentWiseUsersSchema,
   agentWiseUserIdParamsSchema,
-  updateAgentWiseUserSchema,
 } from '../validations/agent-wise-user.validation';
 
 const router = Router();
 
 router.use(authenticate);
 
-router.post(
-  '/',
-  validate(createAgentWiseUserSchema),
-  asyncHandler(createAgentWiseUserHandler),
-);
-
-// Static path before '/:id' so "with-user" is not captured as an id.
-router.post(
-  '/with-user',
-  validate(createAgentWiseUserWithUserSchema),
-  asyncHandler(createAgentWiseUserWithUserHandler),
-);
+// Adding a member (a new login with a checked email, a role or owner) is `POST /access/members`.
+// Linking an existing login to the firm is not offered: it would skip the email check.
 
 router.get(
   '/',
@@ -47,14 +32,9 @@ router.get(
   asyncHandler(getAgentWiseUserByIdHandler),
 );
 
-router.patch(
-  '/:id',
-  validate(updateAgentWiseUserSchema),
-  asyncHandler(updateAgentWiseUserHandler),
-);
-
 router.delete(
   '/:id',
+  requireAccess('team', 'remove-member'),
   validate(agentWiseUserIdParamsSchema),
   asyncHandler(deleteAgentWiseUserHandler),
 );

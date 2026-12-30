@@ -20,7 +20,7 @@ import { TaskDetailDialog } from '@/components/vehicle-process/TaskDetailDialog'
 import { processTaskService } from '@/services/processTaskService'
 import { dealerTaskStatusService } from '@/services/dealerTaskStatusService'
 import { dealerUserService } from '@/services/dealerUserService'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
@@ -29,21 +29,23 @@ const ALL = '__all__'
 
 export default function TaskBoard() {
   const queryClient = useQueryClient()
-  const { can, isLoading: capsLoading } = useCapabilities()
+  const { can, loaded: rightsLoaded } = useAccess()
+  // Without `view-all` the server returns only the user's own tasks, so the scope controls are hidden.
+  const canViewAll = rightsLoaded && can('task-board', 'view-all')
 
   const [assignee, setAssignee] = useState(ALL)
   const [mine, setMine] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
 
-  // Land employees on their own tasks: default "My tasks" ON when the user lacks `tasks.viewAll`
-  // (once capabilities have loaded), OFF when they can see everyone's. Applied once so it never
+  // Land employees on their own tasks: default "My tasks" ON when the user lacks the task board's `view-all` permission
+  // (once the rights have loaded), OFF when they can see everyone's. Applied once so it never
   // fights the user's manual toggle.
   const defaultScopeApplied = useRef(false)
   useEffect(() => {
-    if (defaultScopeApplied.current || capsLoading) return
+    if (defaultScopeApplied.current || !rightsLoaded) return
     defaultScopeApplied.current = true
-    setMine(!can('tasks.viewAll'))
-  }, [capsLoading, can])
+    setMine(!canViewAll)
+  }, [rightsLoaded, canViewAll])
 
   // `mine` overrides the assignee filter (matches the backend contract).
   const filters = {
@@ -124,24 +126,28 @@ export default function TaskBoard() {
           <p className="text-muted-foreground mt-1">{t('Drag a task between columns to change its status')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Select value={assignee} onValueChange={setAssignee} disabled={mine}>
-            <SelectTrigger className="w-48">
-              <SelectValue placeholder={t('All assignees')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t('All assignees')}</SelectItem>
-              {users.map((u) => (
-                <SelectItem key={u.userId} value={u.userId}>
-                  {u.userName || u.emailId}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {canViewAll && (
+            <>
+              <Select value={assignee} onValueChange={setAssignee} disabled={mine}>
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder={t('All assignees')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t('All assignees')}</SelectItem>
+                  {users.map((u) => (
+                    <SelectItem key={u.userId} value={u.userId}>
+                      {u.userName || u.emailId}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <Switch checked={mine} onCheckedChange={setMine} aria-label={t('My tasks')} />
-            {t('My tasks')}
-          </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                <Switch checked={mine} onCheckedChange={setMine} aria-label={t('My tasks')} />
+                {t('My tasks')}
+              </label>
+            </>
+          )}
 
           <Button variant="outline" asChild>
             <Link to="/dealer/tasks/history">
@@ -170,6 +176,7 @@ export default function TaskBoard() {
           statuses={taskStatuses}
           onMove={handleMove}
           onCardClick={setSelectedTask}
+          canMove={can('task-board', 'update')}
         />
       )}
 

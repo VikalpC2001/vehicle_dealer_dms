@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
-import { requireCapability } from '../utils/dealer-capabilities';
+import { requireAccess, requireAnyAccess } from '../middlewares/access.middleware';
 import {
   createBankSettlementHandler,
   createDealerBankHandler,
@@ -23,48 +23,57 @@ import {
   voidBankSettlementSchema,
 } from '../validations/dealer-bank.validation';
 
-// Banks and finance companies of a dealer (financed sales). Same capabilities as payments.
+// Banks and finance companies of a dealer (financed sales). Dealer app only (agents are refused).
 const router = Router();
-const canView = requireCapability('payments.view');
-const canManage = requireCapability('payments.manage');
 
 router.use(authenticate);
 
-router.get('/', canView, validate(listDealerBanksSchema), asyncHandler(listDealerBanksHandler));
+router.get(
+  '/',
+  requireAccess('banks', 'list'),
+  validate(listDealerBanksSchema),
+  asyncHandler(listDealerBanksHandler),
+);
 router.get(
   '/ddl',
-  canView,
+  // The bank picker in payment forms and the Payments filter use this list too.
+  requireAnyAccess(['banks', 'list'], ['payments', 'view']),
   validate(dealerScopeQuerySchema),
   asyncHandler(listDealerBanksDdlHandler),
 );
 router.post(
   '/',
-  canManage,
+  requireAccess('banks', 'create'),
   validate(createDealerBankSchema),
   asyncHandler(createDealerBankHandler),
 );
 router.post(
   '/settlements/:settlementId/void',
-  canManage,
+  requireAccess('banks', 'void'),
   validate(voidBankSettlementSchema),
   asyncHandler(voidBankSettlementHandler),
 );
-router.get('/:id', canView, validate(dealerBankIdSchema), asyncHandler(getDealerBankHandler));
+router.get(
+  '/:id',
+  requireAccess('banks', 'view'),
+  validate(dealerBankIdSchema),
+  asyncHandler(getDealerBankHandler),
+);
 router.patch(
   '/:id',
-  canManage,
+  requireAccess('banks', 'update'),
   validate(updateDealerBankSchema),
   asyncHandler(updateDealerBankHandler),
 );
 router.delete(
   '/:id',
-  canManage,
+  requireAccess('banks', 'delete'),
   validate(dealerBankIdSchema),
   asyncHandler(deleteDealerBankHandler),
 );
 router.post(
   '/:id/settlements',
-  canManage,
+  requireAccess('banks', 'settle'),
   validate(createBankSettlementSchema),
   asyncHandler(createBankSettlementHandler),
 );

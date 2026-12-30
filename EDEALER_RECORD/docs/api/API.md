@@ -168,25 +168,30 @@ After signup, a **6-digit OTP** is sent to the email (SMTP or server log when `S
 
 ### POST /api/v1/auth/login
 
-Authenticate with email and password. Returns JWT and user info.
+Authenticate with an **email or mobile number** and a password. Returns JWT and user info.
 
 **Auth:** None.
 
 **Request body:**
 
-| Field    | Type   | Required |
-|----------|--------|----------|
-| email    | string | Yes      |
-| password | string | Yes      |
+| Field      | Type   | Required | Notes |
+|------------|--------|----------|-------|
+| identifier | string | Yes*     | The email **or** the 10-digit mobile number. Spaces, dashes, brackets and a leading `+91` / `91` / `0` are allowed (`+91 98765-43210` works). Text with an `@` is read as an email. |
+| email      | string | Yes*     | Older name of the same field (must be an email). Still accepted, so older app builds keep working. |
+| password   | string | Yes      | |
+
+\* Send `identifier` (or, from older clients, `email`).
 
 **Example:**
 
 ```json
 {
-  "email": "user@example.com",
+  "identifier": "9876543210",
   "password": "securePassword123"
 }
 ```
+
+**Mobile numbers.** A mobile number is matched against `User.mobileNo` with its spaces, dashes and `+` removed (a stored `+91 98765 43210` matches `9876543210`). New and changed numbers must be free (409 **`4096`**, see `POST /access/members`, `PATCH /auth/me`, registration), so normally one login has the number. Older data may have two logins with one number: then the password picks the account, and if the password fits more than one of them the API answers **409 `4024`** `More than one account uses this mobile number. Please log in with your email.`
 
 **Response (200):** `data.user` includes `dealerId` from `DealerWiseUser` and `agentId` from `AgentWiseUser` (each `null` if not linked; a user has at most one of the two), plus `isSuperAdmin` from `User.isSuperAdmin`, the user's own `mobileNo` and `createdAt` (when the login was created). `dealerId`, `agentId` and `isSuperAdmin` drive the frontend's role routing: `isSuperAdmin` → Super-Admin panel, else `dealerId` → dealer app, else `agentId` → agent app, else no workspace.
 
@@ -216,7 +221,7 @@ Authenticate with email and password. Returns JWT and user info.
 
 `token` is the short-lived **access token** (`JWT_ACCESS_EXPIRES_IN`, default `1h`); `refreshToken` is the long-lived **refresh token** (`JWT_REFRESH_EXPIRES_IN`, default `30d`). Store both; when the access token expires, exchange the refresh token at **`POST /auth/refresh`** rather than forcing a re-login. Passkey login and signup OTP-verification return the same `token` + `refreshToken` pair.
 
-**Error codes:** `4010` — invalid email or password; `4031` — email not verified (only when `REQUIRE_EMAIL_VERIFIED_FOR_LOGIN=true`); `4022` (**403**) — the user's dealer/agent firm is **paused** by the super-admin (`isActive: false`), message `Your account access has been paused. Please contact the super admin.` — no token is issued (see **Paused firms** under [Using the JWT](#using-the-jwt)).
+**Error codes:** `4010` — `Invalid email or password` (or `Invalid mobile number or password` when a mobile number was sent); `422` — `identifier` is neither an email nor a 10-digit mobile number; `4024` (**409**) — the mobile number and password fit more than one account (log in with the email); `4031` — email not verified (only when `REQUIRE_EMAIL_VERIFIED_FOR_LOGIN=true`); `4023` (**403**) — an owner (or the super admin) **turned this login's access off**, message `Your access has been turned off. Please contact your firm owner.` — checked only after the password is right, no token is issued (see **Access turned off** under [Using the JWT](#using-the-jwt)); `4022` (**403**) — the user's dealer/agent firm is **paused** by the super-admin (`isActive: false`), message `Your account access has been paused. Please contact the super admin.` — no token is issued (see **Paused firms** under [Using the JWT](#using-the-jwt)).
 
 ---
 
@@ -234,7 +239,7 @@ Exchange a valid **refresh token** for a fresh access token and a **rotated** re
 
 **Response (200):** `data` = `{ "token": "<new access token>", "refreshToken": "<rotated refresh token>" }`. The client should replace both stored tokens.
 
-**Error codes:** `4017` — invalid or expired refresh token (bad signature, expired, wrong `purpose`, unknown user, or the password was changed/reset since the token was issued — see **Sign out everywhere** under [Using the JWT](#using-the-jwt)). Note an **access** token is rejected here (wrong `purpose`), and a **refresh** token is rejected by `authenticate` on normal API routes (**`4015`**). `4022` (**403**) — the refresh token is valid but the user's dealer/agent firm is **paused**; no new tokens are issued, so the client must sign the user out instead of retrying.
+**Error codes:** `4017` — invalid or expired refresh token (bad signature, expired, wrong `purpose`, unknown user, or the password was changed/reset since the token was issued — see **Sign out everywhere** under [Using the JWT](#using-the-jwt)). Note an **access** token is rejected here (wrong `purpose`), and a **refresh** token is rejected by `authenticate` on normal API routes (**`4015`**). `4022` (**403**) — the refresh token is valid but the user's dealer/agent firm is **paused**; no new tokens are issued, so the client must sign the user out instead of retrying. `4023` (**403**) — the user's **access was turned off** by an owner (checked before the session version, so the client can say why); sign the user out the same way.
 
 ---
 
@@ -326,9 +331,21 @@ Set a new password after verifying the password-reset OTP. Requires the **`reset
 
 ---
 
+### GET /api/v1/auth/session
+
+Heartbeat for an open screen: "does my session still work?". The web app calls it every **10 seconds** while a dealer/agent tab is visible (and at once when the tab becomes visible again), so a login whose access was turned off is signed out within about 15 seconds even when the person is not clicking anything.
+
+**Auth:** Bearer (any signed-in user).
+
+**Response (200):** `{ "statusCode": 200, "message": "Session active", "data": { "active": true } }`. It does no database work of its own: everything is checked by `authenticate` (cached for ~5 seconds per user).
+
+**Error codes:** `401` / `4014` — session ended (password changed or reset, or access was turned off and on again); `403` / `4023` — access turned off; `403` / `4022` — firm paused. Each means: clear the stored session and show the message.
+
+---
+
 ### PATCH /api/v1/auth/me
 
-The signed-in user edits their **own** name and/or mobile number. The email is the login id and can't be changed here. Used by the super-admin Settings → Profile tab.
+The signed-in user edits their **own** name and/or mobile number. The email can't be changed here. The mobile number is also a login name (see `POST /auth/login`), so it must not belong to another login. Used by the super-admin Settings → Profile tab.
 
 **Auth:** Bearer access token (any signed-in user).
 
@@ -341,7 +358,7 @@ The signed-in user edits their **own** name and/or mobile number. The email is t
 
 **Response (200):** `{ "user": { … } }` — the same shape as `GET /auth/me` (including the new `mobileNo` and `createdAt`). The access token is not re-issued.
 
-**Error codes:** `4220` — validation failed (empty name, mobile not 10 digits, or an empty body: `Nothing to update`); `4040` — user not found.
+**Error codes:** `4220` — validation failed (empty name, mobile not 10 digits, or an empty body: `Nothing to update`); `4096` (**409**) — `This mobile number is already used by another login`; `4040` — user not found.
 
 ---
 
@@ -546,6 +563,16 @@ Token payload includes `sub` (userId), `email`, `role`, **`dealerId`** (UUID or 
 - **Live sessions are rejected** — `authenticate` returns **403 `4022`** on **every** route it guards, **including `GET /auth/me`** (unlike the `4021` approval gate there is no `/auth` exemption). This is a live lookup of the firm linked to the token's `dealerId` / `agentId` claim (cached in-process for ~5 seconds), not a JWT claim, so the pause applies on the user's next request rather than after the access token expires.
 
 The error body is the normal envelope: `{ "success": false, "statusCode": 403, "code": 4022, "message": "Your account access has been paused. Please contact the super admin." }`. It is a **403, not a 401** — clients must not try to refresh; they clear the stored session and show the message. Super-admin tokens and users with no firm link are never blocked. A pause does **not** cascade across firms (an agent holding a grant on a paused dealer keeps working). Resuming restores access — users simply sign in again.
+
+**Access turned off (`403` / `4023`).** An owner of the firm (or the super admin) can turn one login's access off — a dealer employee, an agent's staff member or another owner — with `PUT /access/members/:memberId/active` (super admin: `PUT /access/admin/firms/:kind/:firmId/members/:memberId/active`). While it is off:
+
+- **Sign-in is refused** — `POST /auth/login` (by email or mobile), `POST /auth/refresh`, `POST /auth/passkey/login/verify` and the other sign-in routes return **403 `4023`** `Your access has been turned off. Please contact your firm owner.` A wrong password still gets `4010`, so the switch is only told to someone who knows the password.
+- **Live sessions are rejected** — `authenticate` returns **403 `4023`** on every route it guards, `/auth` included (same ~5-second cache as the session version; on the instance that made the change it applies on the very next request). The web app's heartbeat (`GET /auth/session`, every 10 seconds) makes an idle tab notice within about 15 seconds.
+- **Every session ends for good** — turning access off also raises the user's session version, so when access is turned back on, the old tokens still get `401 4014` / `4017` and the person signs in again.
+
+Like `4022` it is a **403, not a 401**: clients must not refresh; they clear the stored session and show the message. The person's role, one-off changes and owner flag are kept.
+
+**Permissions (`403` / `4250`).** Inside a dealer or agent firm, every route also checks the caller's roles & permissions (the **Permission:** line under each endpoint). A member who lacks it gets **403 `4250`** `You do not have permission to do this. Ask your firm owner to allow it.` Rights are read fresh from the database on every request, so a role change applies at once, without a new sign-in. The firm owner and the super admin pass every check. Dealer tokens also carry an `isDealerOwner` claim; it is a hint for the frontend only. See [Access (roles & permissions)](#access-roles--permissions).
 
 ### Dealer-scoped requests
 
@@ -921,6 +948,8 @@ Timestamps and global-only fields (e.g. master `orderRank`, `bothSide`) are not 
 
 ### POST /api/v1/dealer-wise-upload-categories
 
+**Permission:** `settings.manage-documents`.
+
 **Body:** `uploadCategoryId` (UUID), `processApi` (optional string or `null`; omit, empty string, or `null` stores no URL), `isRequired`, `isProcess`, `isViewInStep` (booleans). **`dealerId` is optional** — omitted for normal users (taken from JWT); **`ADMIN` must send `dealerId`**.
 
 **Error codes:** `4043` — dealer not found; `4051` — upload category not found; `4098` — category already linked for this dealer; `4032`–`4033`, `4226` — see **Dealer-scoped requests** (under *Using the JWT*).
@@ -955,6 +984,8 @@ Same as **list**, but **`uploadCategory` includes only rows where `isViewInStep`
 
 ### PATCH /api/v1/dealer-wise-upload-categories/:id
 
+**Permission:** `settings.manage-documents`.
+
 Body: `uploadCategoryId`, `processApi` (optional string or `null`), `isRequired`, `isProcess`, `isViewInStep`. Cannot change `dealerId`.
 
 **Error codes:** `4052`, `4051`, `4098`, `4034`.
@@ -962,6 +993,8 @@ Body: `uploadCategoryId`, `processApi` (optional string or `null`), `isRequired`
 ---
 
 ### PUT /api/v1/dealer-wise-upload-categories/order
+
+**Permission:** `settings.manage-documents`.
 
 **Body:** `{ "items": [ { "dwucId", "orderRank" }, ... ] }`. Optional **`dealerId`** for `ADMIN` only; otherwise taken from JWT. Every `dwucId` must belong to that dealer. Duplicate `dwucId` in `items` is not allowed.
 
@@ -973,45 +1006,32 @@ Body: `uploadCategoryId`, `processApi` (optional string or `null`), `isRequired`
 
 ### DELETE /api/v1/dealer-wise-upload-categories/:id
 
+**Permission:** `settings.manage-documents`.
+
 **Error codes:** `4052` — not found; `4034` — wrong dealer.
 
 ---
 
 ## Dealer-wise users
 
-Links a **user** to **exactly one dealer** across the system: **`userId` is unique** in `dealer_wise_user` (a user cannot be linked to two dealers). Dealer-scoped RBAC roles remain on **`UserRole`** / **`Role`** separately if you assign them there.
+Links a **user** to **exactly one dealer** across the system: **`userId` is unique** in `dealer_wise_user` (a user cannot be linked to two dealers). This row is the dealer's **team member** (owner or employee). The member's role and one-off permissions are managed with [`/access/members`](#access-roles--permissions), not here.
 
 **Auth:** Bearer JWT required.
 
 ### Model (Prisma `DealerWiseUser`, table `dealer_wise_user`)
 
-- `dwuId` (UUID, PK)
+- `dwuId` (UUID, PK) — the `memberId` in `/access/members`
 - `userId` (FK to `User`, **globally unique** in this table), `dealerId` (FK to `Dealer`)
-- `isOwner` (bool, default `false`) — the account that **registered** the dealership is the OWNER (full access, sole role manager). Employees added via `with-user` stay `false`.
-- `roleId` (FK to `DealerRole`, nullable, `onDelete: SetNull`) — the assigned dealer role. `null` = the read-only default (`processes.view`). See **Dealer Roles & Permissions** below.
+- `isOwner` (bool, default `false`) — an OWNER of the dealership (full access to every switched-on page and action, manages the team, roles and other owners). The login that **registered** the dealership is the first owner. A firm can have **several owners**: an owner (or the super admin) adds one with `POST /access/members` (`isOwner: true`) or turns a member into one with `PUT /access/members/:memberId/owner`.
+- `accessRoleId` (FK to `Role`, nullable, `onDelete: Restrict`) — the member's access role. `null` = the dealer's built-in **Employee** role. Set with `PUT /access/members/:memberId/role`.
+- `roleId` — **legacy** (the old fixed-capability `DealerRole`). Kept only for rollback; ignored by the API.
 - `createdAt`, `updatedAt`
 
-**Response shape:** Rows include nested `user` (`userId`, `userName`, `emailId`, `mobileNo` only; no password) plus `isOwner` and `roleId`.
+**Response shape:** Rows include nested `user` (`userId`, `userName`, `emailId`, `mobileNo` only; no password) plus `isOwner` and the legacy `roleId`.
 
----
+**Team guards:** an owner's link cannot be deleted (**403 `4256`** `An owner cannot be removed. Take away their owner access first.`); a member cannot delete their own link (**403 `4260`** `You cannot remove yourself`).
 
-### POST /api/v1/dealer-wise-users
-
-**Body:** `userId` (UUID). **`dealerId` optional** — from JWT for normal users; **`ADMIN` must send `dealerId`**.
-
-**Error codes:** `4043` — dealer not found; `4045` — user not found; `4106` — user already linked to a dealer; `4032`–`4033`, `4226` — dealer scope.
-
----
-
-### POST /api/v1/dealer-wise-users/with-user
-
-Creates a **brand-new user** and links them to the dealer in one call, so a dealer can add an employee/sub-user who can log in immediately. The user is created with `emailVerified = true` and a bcrypt-hashed password.
-
-**Body:** `userName` (string), `emailId` (valid email), `mobileNo` (string), `password` (min 8 chars). **`dealerId` optional** — from JWT for normal users; **`ADMIN` must send `dealerId`**.
-
-**Response (201):** the created assignment row with nested `user` (`userId`, `userName`, `emailId`, `mobileNo`).
-
-**Error codes:** `4043` — dealer not found; `4091` — email already exists; `4106` — user already linked to a dealer; `4032`–`4033`, `4226` — dealer scope.
+**Adding a member** is [`POST /access/members`](#post-apiv1accessmembers): a new login whose email was first confirmed with a code, with a role or as an owner. The old `POST /dealer-wise-users`, `POST /dealer-wise-users/with-user` and `PATCH /dealer-wise-users/:id` were **removed** (2026-12): they added or re-linked a login without checking its email. They now answer 404.
 
 ---
 
@@ -1029,132 +1049,668 @@ Creates a **brand-new user** and links them to the dealer in one call, so a deal
 
 ---
 
-### PATCH /api/v1/dealer-wise-users/:id
-
-**Body:** `userId` (UUID; replaces the linked user). `dealerId` is not changed.
-
-**Error codes:** `4053`, `4045`, `4106`, `4034`.
-
----
-
 ### DELETE /api/v1/dealer-wise-users/:id
 
-**Error codes:** `4053` — not found; `4034` — wrong dealer.
+**Permission:** `team.remove-member`.
+
+**Error codes:** `4053` — not found; `4034` — wrong dealer; `4256` (403) — an owner cannot be removed (take away their owner access first); `4260` (403) — you cannot remove yourself.
 
 ---
 
-## Dealer Roles & Permissions
+## Access (roles & permissions)
 
-A per-dealer **fixed-capability** access model (NOT the generic `Module`/`Page`/`PageAction` RBAC tables — those stay dormant for the dealer app). A `DealerRole` holds a subset of a **curated capability catalog** (stable string keys). Access is resolved **fresh per request** (a role change takes effect without re-login):
+Who may do what inside a dealer firm or an agent firm. This model **replaced** the old fixed-capability dealer roles (`/dealer-roles/*`, `requireCapability`, codes `4067`/`4068`) and the generic `/roles/*` and `/rbac/*` endpoints. Those endpoints no longer exist. Full model and tables: [docs/database/RBAC.md](../database/RBAC.md).
 
-- **super-admin** or the dealership **OWNER** (`DealerWiseUser.isOwner`) → **all** capabilities.
-- an employee **with** a `roleId` → that role's `capabilities`.
-- an employee **without** a role → the read-only default `['processes.view']`.
-- anyone else (agent / unlinked) → no dealer capabilities.
+**How it works**
 
-The access token carries a convenience `isDealerOwner` claim (dealer users only; `false` otherwise). The authoritative check is always the fresh resolver, exposed as `GET /dealer-roles/me` and the `requireCapability(cap)` route guard.
+- **Catalog.** The list of what can be granted is code: [`src/config/access-catalog.ts`](../../src/config/access-catalog.ts). For each app (`DEALER`, `AGENT`) it lists modules → pages → actions. A page is a screen (it has a frontend `route`) or a section inside another screen (`route: null`). An action is an `ACTION` (a button or verb, such as `create`) or a `FIELD` (a money figure the member may see, such as `show-sale-price`). The same page code in both apps means the same feature (for example `vehicle-documents`). The API writes the catalog to the database on every start. The super admin can rename rows and switch them on or off (`/access/admin/catalog`).
+- **Roles.** Each firm has its own roles. A role says which pages it grants and, for each action of a granted page, a default allow or deny. Every firm has one **built-in role**: **Employee** for dealers, **Staff** for agents (see below).
+- **Members.** A team member is a `DealerWiseUser` (dealer employee) or an `AgentWiseUser` (agent staff). Its id (`dwuId` / `awuId`) is the `memberId` below. `accessRoleId` is the member's role; `null` means the firm's built-in role. **One-off permissions** (overrides) force one action on or off for one member.
+- **Owners.** An owner login (`isOwner = true`) has every page and action that is switched on. Roles and overrides do not apply to owners. A firm can have several owners and always keeps at least one **whose access is on**. Only an owner (or the super admin) can add an owner or take owner access away; nobody changes their own.
+- **Access on/off.** An owner (or the super admin) can turn any other login's access off — a member or another owner — with `PUT /access/members/:memberId/active`. The person cannot sign in (by email or mobile), and every session of theirs ends on all devices (`403 4023`, see **Access turned off** under [Using the JWT](#using-the-jwt)). Turning it back on lets them sign in again; their role and one-off permissions are kept.
+- **Adding a member.** Three steps: `POST /access/members/email-code` (a 6-digit code goes to the new member's email), `POST /access/members/email-code/verify` (gives an `emailToken`), then `POST /access/members` with the login details, the `emailToken`, and a role (default: the built-in role) or `isOwner: true`.
 
-**Auth:** Bearer JWT required on all routes.
+**Resolution** (worked out fresh on every request, so a change applies on the member's next request, with no new sign-in):
 
-### Model (Prisma `DealerRole`, table `dealer_role`)
+1. Super admin → every gate passes.
+2. Owner → every switched-on page and action.
+3. Everyone else → for each page the role grants, `allowed = override ?? roleDefault ?? false`. A page the role does not grant opens only when an override allows one of its actions; then only the actions the override allows are on. A switched-off role grants nothing (only overrides count).
+4. Rows the super admin switched off are hidden from everyone, owners included.
+5. A login with no firm, or no longer linked to the token's firm, has no rights.
 
-- `roleId` (UUID, PK), `dealerId` (FK to `Dealer`)
-- `roleName` (string, **unique per dealer** — `@@unique([dealerId, roleName])`)
-- `capabilities` (`text[]`, capability keys from the catalog below)
-- `createdAt`, `updatedAt`
+**Gates.** Every dealer and agent route checks one permission, written `page.action` (see **Permission:** under each endpoint and the table below). Denied → **403 `4250`** `You do not have permission to do this. Ask your firm owner to allow it.` The check uses the caller's app (dealer or agent), so a page that exists only in the other app denies (for example an agent on `export.export`). Where several permissions are listed, any one is enough. Gates run after `authenticate` and before body validation, so a member without the permission gets `4250` even for a bad body. The super admin passes every gate; the route's own scope rules still apply.
 
-**Capability catalog** (returned by `GET /dealer-roles/capabilities`), grouped for the FE checklist:
+The access token's `isDealerOwner` claim is only a hint for the frontend. The server always resolves rights from the database.
 
-| Group | Key | Label |
-|-------|-----|-------|
-| Vehicle Processes | `processes.view` | View processes |
-| Vehicle Processes | `processes.manage` | Create & edit processes/deal/persons/documents |
-| Tasks & Board | `tasks.viewAll` | See ALL tasks on the board (else only own) |
-| Tasks & Board | `tasks.manage` | Create, edit, assign & move tasks |
-| Configuration | `taskStatuses.manage` | Manage task-board statuses |
-| Configuration | `jobTemplates.manage` | Manage job templates |
-| Configuration | `references.manage` | Manage references |
-| Configuration | `documents.manage` | Manage document/upload config |
-| People | `employees.manage` | Add & remove employees |
-| People | `roles.manage` | Manage roles & permissions |
-| Agents & Money | `agents.manage` | Manage agents |
-| Agents & Money | `ledger.view` | View khata/ledger |
+### Built-in roles
+
+Created for a firm on first use (when its roles or team are listed, or when a member who is not the owner makes a request). Editable (name, description, matrix) but cannot be switched off or deleted (`4253`). If the firm already has a role with the same name, that role is adopted as the built-in one.
+
+| App | Role (`systemKey`) | Starts with |
+|---|---|---|
+| DEALER | **Employee** (`EMPLOYEE`) | View only: `dashboard.view`, `vehicles.list` + `view`, `vehicle-persons.view`, `vehicle-documents.view`, `vehicle-photos.view`, `vehicle-comments.view`, `vehicle-history.view`, and `task-board.view` + `update` (own tasks only). No money figures. |
+| AGENT | **Staff** (`STAFF`) | Everything except the `team` page: dashboard, board, assignments, RTO receipt, dealers, vehicles (with the three money switches), every vehicle section, vehicle tasks, Bin, ledger and settings. |
+
+### Money figures (FIELD switches)
+
+A hidden figure comes back as **`null`** (the key stays, so the response shape does not change). This is done by the API, not only by the screen.
+
+| Switch | Hides |
+|---|---|
+| `vehicles.show-purchase-price` | `purchasePrice`, `purchasePendingNote` |
+| `vehicles.show-sale-price` | `salePrice`, `financeLoanAmount`, `salePaymentMode`, `saleDueDate`, `financeBankId`, and each person's `cancelledSalePrice` |
+| `vehicles.show-profit` | `GET /vehicles/history` totals `summary.grossMarginTotal`, `summary.expenseTotal`, `summary.netProfitTotal`; the export's **Profit** column |
+| `rto-work.show-cost` (or `rto-work.edit-cost`) | an assignment's `cost` and the summary's `totals.totalCost` |
+
+- **Where:** every vehicle-process response (list, get, details, create, start, update, status, sold date, receipt, tracking, agent status, restore), `/persons` responses, the revoke-buyer response, `GET /vehicles/history` (a BUY event's `amount` needs the purchase switch, a SELL event's the sale switch), the export (Excel drops the column, PDF leaves the field empty; the **Expenses** column needs `vehicle-expenses.view`), and the assignment responses (`GET /process-assignments?processId=`, `GET /process-assignments/by-agent/:agentId` and its `/summary`).
+- **Writes ignore hidden prices:** `POST /vehicle-processes` and `/start` do not store a hidden `purchasePrice` / `salePrice`; `PATCH /vehicle-processes/:id` keeps the stored value of a hidden price. `POST /process-assignments` ignores `cost`, `costDate` and `costNote` without `rto-work.edit-cost` (the assignment is still created).
+- **Agents never see a real dealer's money.** Only on placeholder dealers the agent owns do the agent's own switches apply. On every other dealer (a real dealer that granted the agent), all money is hidden and hidden prices are not written. Its expense rows come back with `amount: null`, and adding, changing or deleting an expense there is refused (`403`/`4250`). `GET /process-assignments/:id/details` never returns the dealer's money to an agent.
+- Not covered by these switches: the Payments and Banks screens (`payments.*`, `banks.*`) and the ledger (`ledger.view`) show their own amounts to whoever may open them.
+
+### Self-protection
+
+- Owners: `PUT /access/members/:memberId/role` and `.../overrides` on an owner → **400 `4256`**. An owner's team link cannot be deleted → **403 `4256`** (take away their owner access first).
+- Only an owner (or the super admin) adds an owner or changes owner access → **403 `4263`**, or turns access on or off → **403 `4269`**. A firm keeps at least one owner whose access is on → **409 `4264`**.
+- A member cannot change their own role, overrides, owner access or access on/off, or the matrix of the role they hold → **403 `4260`**. A member cannot delete their own team link → **403 `4260`**.
+
+### Permission per route
+
+Some pages exist in one app only. Dealer app: `vehicle-history`, `export`, `task-board`, `agents`, `rto-work`, `payments`, `banks` (and the settings actions `manage-tags`, `manage-task-statuses`, `manage-job-templates`, `manage-references`). Agent app: `agent-board`, `assignments`, `rto-receipt`, `dealers`, `vehicle-tasks` (and `settings.manage-statuses`). A permission on one of them always refuses the other app with `4250`; it is marked **D** or **A** below. "No gate" = any signed-in member of the firm (the route's scope rules still apply).
+
+| Route | Permission |
+|---|---|
+| **`/vehicle-processes`** | |
+| `POST /start`, `POST /` | `vehicles.create` |
+| `GET /` | any of `vehicles.list`, `dashboard.view` |
+| `GET /agent-board` | any of `agent-board.view`, `vehicles.list`, `assignments.list` |
+| `GET /export` | `export.export` (D) |
+| `GET /bin`, `GET /agent-bin` | `bin.list` |
+| `POST /bin/restore`, `POST /:id/restore` | `bin.restore` |
+| `POST /bin/permanent-delete`, `DELETE /:id/permanent` | `bin.delete-forever` |
+| `GET /:id`, `GET /:id/details` | `vehicles.view` |
+| `PATCH /:id`, `PATCH /:id/sold-date`, `PUT /:id/references` | `vehicles.update` |
+| `PATCH /:id/status` | `vehicles.change-status` |
+| `PATCH /:id/agent-status` | any of `vehicles.change-status`, `agent-board.move` |
+| `PUT /:id/tags` | `vehicles.manage-tags` |
+| `DELETE /:id` | `vehicles.delete` |
+| `PATCH /:id/receipt`, `DELETE /:id/receipt`, `PATCH /:id/tracking` | `rto-receipt.update` (A) |
+| `GET /:id/comments` | `vehicle-comments.view` |
+| `POST /:id/comments`, `PATCH`/`DELETE /:id/comments/:commentId` | `vehicle-comments.create` |
+| **`/persons`** | |
+| `GET /`, `GET /:id` | `vehicle-persons.view` |
+| `POST /` | `vehicle-persons.create` |
+| `POST /change-buyer` | `vehicle-persons.change-buyer` |
+| `POST /revoke-buyer` | `vehicle-persons.revoke-buyer` |
+| `PATCH /:id`, `DELETE /:id` | `vehicle-persons.update` |
+| **`/process-upload-photos`** | |
+| `GET /`, `GET /:id` | any of `vehicle-documents.view`, `vehicle-photos.view` |
+| `POST /` | `vehicle-photos.upload` when `kind` is `VEHICLE`, else `vehicle-documents.upload` |
+| `POST /bulk` | `vehicle-documents.upload` |
+| `PATCH /:id` | stored kind: document → `vehicle-documents.replace`, vehicle photo → `vehicle-photos.upload` |
+| `PATCH /:id/star` | `vehicle-photos.set-profile` |
+| `DELETE /:id` | stored kind: document → `vehicle-documents.delete`, vehicle photo → `vehicle-photos.delete` |
+| `GET /bin` · `POST /bin/:id/restore` · `DELETE /bin/:id` | `photo-bin.view` · `photo-bin.restore` · `photo-bin.delete-forever` |
+| **`/process-expenses`** | |
+| `GET /`, `GET /:id` · `POST /` · `PATCH /:id` · `DELETE /:id` | `vehicle-expenses.view` · `.create` · `.update` · `.delete` |
+| **`/process-tasks`** (dealer · agent) | |
+| `GET /`, `/board`, `/history`, `/:id`, `/:id/comments` | `task-board.view` (D) · `vehicle-tasks.view` (A) |
+| `POST /` | `task-board.create` (D) · `vehicle-tasks.create` (A) |
+| `PATCH /:id` | `task-board.update` (D) · `vehicle-tasks.update` (A) |
+| `DELETE /:id` | `task-board.delete` (D) · `vehicle-tasks.delete` (A) |
+| `POST /:id/comments`, `PATCH`/`DELETE /:id/comments/:commentId` | `task-board.comment` (D) · `vehicle-tasks.update` (A) |
+| Board and history: without `task-board.view-all` a dealer member sees only their own tasks | |
+| **`/process-payments`** (D) | |
+| `GET /`, `GET /pending`, `GET /overview` | `payments.view` |
+| `POST /` | `payments.record` |
+| `POST /:id/void` | `payments.void` |
+| `PUT /deal`, `PATCH /terms` | `payments.edit-deal` |
+| **`/dealer-banks`** (D) | |
+| `GET /` · `GET /ddl` · `GET /:id` | `banks.list` · any of `banks.list`, `payments.view` · `banks.view` |
+| `POST /` · `PATCH /:id` · `DELETE /:id` | `banks.create` · `banks.update` · `banks.delete` |
+| `POST /:id/settlements` · `POST /settlements/:settlementId/void` | `banks.settle` · `banks.void` |
+| **`/vehicles`** | |
+| `POST /` · `PATCH /:id` · `DELETE /:id` | `vehicles.create` · `vehicles.update` · `vehicles.delete` |
+| `GET /history` | any of `vehicle-history.view`, `vehicles.view` |
+| `GET /`, `GET /:id` | No gate |
+| **Settings** | |
+| `/dealer-task-statuses`: `POST /`, `PUT /order` | `settings.manage-task-statuses` (D) |
+| `/dealer-task-templates`: `POST /`, `PATCH /:id`, `DELETE /:id` | `settings.manage-job-templates` (D) |
+| `/dealer-tags`: `POST /`, `PATCH /:id`, `DELETE /:id` | `settings.manage-tags` (D) · `dealers.manage-tags` (A) |
+| `/dealer-references`: `POST /` | any of `settings.manage-references`, `vehicles.update` |
+| `/dealer-references`: `PATCH /:id`, `DELETE /:id` | `settings.manage-references` (D) |
+| `/dealer-wise-upload-categories`, `/agent-wise-upload-categories`: `POST /`, `PUT /order`, `PATCH /:id`, `DELETE /:id` | `settings.manage-documents` |
+| `/agent-statuses`: `POST /`, `PUT /order` | `settings.manage-statuses` (A) |
+| `PATCH /dealers/:id`, `PATCH /agents/me` | `settings.edit-profile` |
+| GET routes of these groups, `GET /agents/me` | No gate |
+| **Team** | |
+| `/access`: `POST /members/email-code`, `POST /members/email-code/verify`, `POST /members` | `team.add-member` (choosing a role also needs `team.assign-roles`; adding an owner needs an owner) |
+| `/access`: `PUT /members/:memberId/owner` | `team.view` + the caller must be an owner (`4263`) |
+| `/access`: `PUT /members/:memberId/active` | `team.view` + the caller must be an owner (`4269`) |
+| `/dealer-wise-users`, `/agent-wise-users`: `DELETE /:id` | `team.remove-member` |
+| `/dealer-wise-users`, `/agent-wise-users`: `GET /`, `GET /:id` | No gate |
+| `/access`: `GET /catalog`, `/roles`, `/roles/:id`, `/members`, `/members/:memberId` | `team.view` |
+| `/access`: `POST /roles`, `PATCH`/`DELETE /roles/:id`, `PUT /roles/:id/matrix` | `team.manage-roles` |
+| `/access`: `PUT /members/:memberId/role`, `PUT /members/:memberId/overrides` | `team.assign-roles` |
+| `/access`: `GET /me` · `/admin/*` | No gate · super admin only (`4038`) |
+| **Agents and RTO work (dealer side, all D)** | |
+| `/dealer-agents`: `POST /`, `GET /search` | `agents.add` |
+| `/dealer-agents`: `GET /switch-preview`, `POST /switch` | `agents.switch` |
+| `/dealer-agents`: `DELETE /:id` · `GET /` | `agents.remove` · No gate |
+| `/agent-invitations`: `POST /`, `POST /:id/resend`, `DELETE /:id` · `GET /` | `agents.add` · `agents.list` (`/accept/:token` is public) |
+| `/process-assignments`: `POST /` · `GET /?processId=` | `rto-work.assign` · `rto-work.view` |
+| `/process-assignments`: `PATCH /:id/cost` · `DELETE /:id` | `rto-work.edit-cost` · `rto-work.cancel` |
+| `/process-assignments/by-agent/:agentId`, `.../summary` | `agents.view` |
+| **Agent side** | |
+| `GET /process-assignments/agent` | any of `assignments.list`, `dashboard.view`, `agent-board.view`, `ledger.view` |
+| `GET /process-assignments/:id/details` | `assignments.view` (A) |
+| `PATCH /process-assignments/:id/agent-status` | any of `assignments.change-status`, `agent-board.move` |
+| `/placeholder-dealers`: `POST /` · `GET /` | `dealers.create` (A) · any of `dealers.list`, `vehicles.list` |
+| `/placeholder-dealers`: `PATCH /:id` · `DELETE /:id` | `dealers.update` (A) · `dealers.delete` (A) |
+| `/placeholder-dealers`: `POST /:id/connect`, `POST /:id/disconnect` | `dealers.connect` (A) (`/:id/connect-admin` is super admin only) |
+| **`/khata`** (both apps) | |
+| `GET /accounts`, `GET /accounts/:counterpartyId/statement` | `ledger.view` |
+| `POST /entries` · `POST /entries/:id/reverse` · `POST /accounts/:counterpartyId/settle` | `ledger.create` · `ledger.reverse` · `ledger.settle` |
+
+The full list of pages and actions per app is in [RBAC.md](../database/RBAC.md#the-catalog) and is returned live by `GET /access/catalog`.
+
+**Auth (all `/access` routes):** Bearer JWT required. The firm routes (`/catalog`, `/roles*`, `/members*`) work inside the caller's own firm, taken from the token. The super admin has no firm there and gets **400 `4259`**.
 
 ---
 
-### GET /api/v1/dealer-roles/capabilities
+### GET /api/v1/access/me
 
-Returns the capability catalog for the FE checklist. **Any authenticated dealer user.**
+The caller's own resolved rights. The frontend uses it for menus, page guards and buttons.
 
-**Response (200):** `{ "capabilities": [ { "key", "label", "group" }, ... ] }`.
+**Permission:** none (any signed-in user).
 
----
+**Response (200):** `data` =
 
-### GET /api/v1/dealer-roles/me
+```json
+{
+  "app": "DEALER",
+  "fullAccess": false,
+  "version": "5f0c…:3:1767088800000:1",
+  "member": {
+    "memberId": "uuid",
+    "firmId": "uuid",
+    "isOwner": false,
+    "roleId": "uuid",
+    "roleName": "Employee",
+    "builtInRole": true
+  },
+  "routes": ["/dealer/dashboard", "/dealer/processes", "/dealer/vehicle-history", "/dealer/board"],
+  "pages": {
+    "vehicles": {
+      "pageId": "uuid",
+      "label": "Vehicle Processes",
+      "route": "/dealer/processes",
+      "keys": { "list": true, "view": true, "create": false, "update": false, "delete": false, "change-status": false, "manage-tags": false, "show-purchase-price": false, "show-sale-price": false, "show-profit": false },
+      "grantedByRole": true
+    }
+  }
+}
+```
 
-Returns the caller's effective capabilities, resolved fresh. **Any authenticated dealer user.**
-
-**Response (200):** `{ "isOwner": boolean, "capabilities": string[] }`.
-
----
-
-### GET /api/v1/dealer-roles
-
-Lists the caller's dealer roles (newest first) with member counts. **Gated by `roles.manage`** (the OWNER passes since the OWNER holds every capability).
-
-**Query:** `dealerId` (UUID, optional) — normal dealer users use the JWT; a super-admin must pass it.
-
-**Response (200):** array of `{ roleId, dealerId, roleName, capabilities, memberCount, createdAt, updatedAt }`.
-
-**Error codes:** `4067` — lacks `roles.manage`; `4032`/`4033`/`4039`/`4226` — dealer scope.
-
----
-
-### POST /api/v1/dealer-roles
-
-Creates a role for the caller's dealer. **Gated by `roles.manage`.**
-
-**Body:** `roleName` (string, 1–255), `capabilities` (string[] of catalog keys; may be empty; de-duplicated). `dealerId` (UUID, optional — super-admin only).
-
-**Response (201):** the created role.
-
-**Error codes:** `4220` — invalid body / unknown capability key (Zod enum); `4068` — unknown capability key (service guard); `4090` — duplicate `roleName` for the dealer; `4067` — lacks `roles.manage`; `4032`/`4033`/`4039`/`4226` — dealer scope.
-
----
-
-### PATCH /api/v1/dealer-roles/:id
-
-Updates a role owned by the caller's dealer. **Gated by `roles.manage`.**
-
-**Path:** `id` = `roleId`. **Body:** `roleName?` and/or `capabilities?` (at least one required).
-
-**Response (200):** the updated role.
-
-**Error codes:** `4220` — invalid body; `4068` — unknown capability key; `4090` — duplicate `roleName`; `4040` — role not found; `4034` — wrong dealer; `4067` — lacks `roles.manage`.
+- **`app`** — `DEALER`, `AGENT`, `ADMIN` (super admin) or `null` (a login with no firm).
+- **`fullAccess`** — `true` for the owner and the super admin.
+- **`version`** — changes whenever the caller's rights change (role version, owner flag, override count); use it to refresh client caches. `owner`, `admin` or `none` for those cases.
+- **`member`** — the caller's team row: `memberId` (`dwuId` / `awuId`), `firmId` (`dealerId` / `agentId`), `isOwner`, `roleId` / `roleName` (the built-in role when they have no role; `null` for the owner), `builtInRole`. `null` for the super admin and for a login no longer linked to the token's firm.
+- **`routes`** — every frontend route the caller may open.
+- **`pages`** — only the pages the caller may open, keyed by page code. `keys` holds every switched-on action and field of the page with `true`/`false`. `grantedByRole: false` = only a one-off override opens it. `label` is the super admin's rename, if any.
+- The super admin gets `{ "app": "ADMIN", "fullAccess": true, "version": "admin", "member": null, "routes": [], "pages": {} }` (every gate passes anyway).
 
 ---
 
-### DELETE /api/v1/dealer-roles/:id
+### GET /api/v1/access/catalog
 
-Deletes a role owned by the caller's dealer. Members keep their link but drop to the read-only default (`roleId` → `null` via `onDelete: SetNull`). **Gated by `roles.manage`.**
+The caller's app catalog (switched-on modules, pages and actions only), for the role matrix and the member permission editor.
 
-**Path:** `id` = `roleId`.
+**Permission:** `team.view`.
 
-**Response (200):** `{}`.
+**Response (200):** `data` = array of modules:
 
-**Error codes:** `4040` — role not found; `4034` — wrong dealer; `4067` — lacks `roles.manage`.
+```json
+[
+  {
+    "moduleId": "uuid",
+    "code": "vehicles",
+    "label": "Vehicles",
+    "defaultLabel": "Vehicles",
+    "isActive": true,
+    "pages": [
+      {
+        "pageId": "uuid",
+        "code": "vehicles",
+        "label": "Vehicle Processes",
+        "defaultLabel": "Vehicle Processes",
+        "route": "/dealer/processes",
+        "isActive": true,
+        "actions": [
+          { "actionId": "uuid", "code": "list", "label": "List", "defaultLabel": "List", "kind": "ACTION", "isActive": true },
+          { "actionId": "uuid", "code": "show-sale-price", "label": "Show sale price", "defaultLabel": "Show sale price", "kind": "FIELD", "isActive": true }
+        ]
+      }
+    ]
+  }
+]
+```
+
+`label` = the super admin's rename, else `defaultLabel` (the label from the code catalog). Ordered as in the code catalog.
+
+**Error codes:** `4250` — no permission; `4259` — super admin (no firm).
 
 ---
 
-### POST /api/v1/dealer-roles/assign
+### GET /api/v1/access/roles
 
-Assigns a role to an employee, or clears it (`roleId: null` → read-only default). Both the user and the role must belong to the caller's dealer. **Gated by `roles.manage`.**
+The firm's roles, switched-on first, then by name. The built-in role is created first if it does not exist yet.
 
-**Body:** `userId` (UUID), `roleId` (UUID **or `null`**). `dealerId` (UUID, optional — super-admin only).
+**Permission:** `team.view`.
 
-**Response (200):** the updated `DealerWiseUser` row (with nested `user`, `isOwner`, `roleId`).
+**Response (200):** `data` = array of:
 
-**Error codes:** `4034` — user not a member of your dealer; `4040` — role not found for your dealer; `4067` — lacks `roles.manage`; `4032`/`4033`/`4039`/`4226` — dealer scope.
+```json
+{
+  "roleId": "uuid",
+  "roleName": "Employee",
+  "description": "Built-in role for every employee who has no other role. …",
+  "isActive": true,
+  "builtIn": true,
+  "version": 1,
+  "memberCount": 0,
+  "pageCount": 8,
+  "actionCount": 10,
+  "updatedAt": "2026-12-30T09:00:00.000Z"
+}
+```
+
+- **`builtIn`** — the firm's built-in role (cannot be switched off or deleted).
+- **`version`** — send it back with `PUT /roles/:id/matrix`.
+- **`memberCount`** — members on this role. For the built-in role it also counts members with no role stored (`accessRoleId = null`); owners are never counted.
+- **`pageCount`** / **`actionCount`** — pages granted and actions allowed by the role.
+
+**Error codes:** `4250`, `4259`.
+
+---
+
+### POST /api/v1/access/roles
+
+Creates a role. It starts with no pages, or with a copy of another role's matrix.
+
+**Permission:** `team.manage-roles`.
+
+**Body:**
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `roleName` | string | Yes | Trimmed, 1–255; unique in the firm (ignoring case) |
+| `description` | string \| null | No | Trimmed, max 1000; blank → `null` |
+| `copyFromRoleId` | uuid \| null | No | A role of the same firm to copy the matrix from |
+
+```json
+{ "roleName": "Accountant", "description": "Payments and banks", "copyFromRoleId": null }
+```
+
+**Response (201):** the role with its matrix (same shape as `GET /roles/:id`).
+
+**Error codes:** `4258` (409) — a role with this name already exists; `4254` (404) — `copyFromRoleId` not found in your firm; `4220` — invalid body; `4250`, `4259`.
+
+---
+
+### GET /api/v1/access/roles/:id
+
+One role with its matrix.
+
+**Permission:** `team.view`.
+
+**Response (200):** the role summary (as in the list) plus `pages`:
+
+```json
+{
+  "roleId": "uuid",
+  "roleName": "Accountant",
+  "…": "…",
+  "version": 3,
+  "pages": [
+    {
+      "pageId": "uuid",
+      "canAccess": true,
+      "actions": [
+        { "actionId": "uuid", "allowed": true },
+        { "actionId": "uuid", "allowed": false }
+      ]
+    }
+  ]
+}
+```
+
+`pages` lists every page grant stored for the role (match `pageId` / `actionId` with `GET /access/catalog`). An action with no row is denied.
+
+**Error codes:** `4254` (404) — role not found (or another firm's); `4220` — invalid id; `4250`, `4259`.
+
+---
+
+### PATCH /api/v1/access/roles/:id
+
+Renames a role, changes its description, or switches it on or off. A switched-off role grants nothing: its members keep only what their overrides allow. Does not change `version`.
+
+**Permission:** `team.manage-roles`.
+
+**Body** (at least one field): `roleName?` (trimmed, 1–255), `description?` (string or `null`, max 1000), `isActive?` (boolean).
+
+```json
+{ "isActive": false }
+```
+
+**Response (200):** the role summary (as in the list).
+
+**Error codes:** `4253` (409) — the built-in role cannot be switched off; `4258` (409) — name already used; `4254` (404); `4220` — invalid body or nothing to change; `4250`, `4259`.
+
+---
+
+### DELETE /api/v1/access/roles/:id
+
+Deletes a role and its grants.
+
+**Permission:** `team.manage-roles`.
+
+**Response (200):** `{ "statusCode": 200, "message": "Role deleted", "data": null }`.
+
+**Error codes:** `4253` (409) — the built-in role cannot be deleted; `4252` (409) — the role is still given to team members (give them another role first); `4254` (404); `4220`; `4250`, `4259`.
+
+---
+
+### PUT /api/v1/access/roles/:id/matrix
+
+Saves a role's whole matrix: which pages it grants and the default of each of their actions. Uses **optimistic locking**: send the `version` you loaded; on success the version goes up by one.
+
+**Permission:** `team.manage-roles`.
+
+**Body:**
+
+```json
+{
+  "version": 3,
+  "pages": [
+    {
+      "pageId": "uuid",
+      "canAccess": true,
+      "actions": [
+        { "actionId": "uuid", "allowed": true },
+        { "actionId": "uuid", "allowed": false }
+      ]
+    }
+  ]
+}
+```
+
+- `version` — integer ≥ 1. `pages` — up to 500; each page's `actions` up to 200.
+- List every page the role should grant (`canAccess: true`) with its actions. A page left out is no longer granted; an action left out is denied. If the same `actionId` appears twice in a page, the last one wins.
+- Every page and action must be a **switched-on** row of the caller's app, each action must belong to the page it is listed under, and a page may appear once.
+- Only switched-on rows are replaced. Grants on rows the super admin switched off are kept, and come back when the row is switched on again.
+- The built-in role's matrix can be edited too.
+
+**Response (200):** the role with its new matrix and `version` (same shape as `GET /roles/:id`).
+
+**Error codes:** `4251` (409) — someone else saved first (`Someone else changed this role. Reload to see the latest permissions.`); `4255` (400) — unknown page or action; `4260` (403) — a member cannot change the role they hold; `4254` (404); `4220`; `4250`, `4259`.
+
+---
+
+### GET /api/v1/access/members
+
+The firm's team, owner first, then by join date.
+
+**Permission:** `team.view`.
+
+**Response (200):** `data` = array of:
+
+```json
+{
+  "memberId": "uuid",
+  "userId": "uuid",
+  "userName": "Asha Patel",
+  "emailId": "asha@example.com",
+  "mobileNo": "9876500000",
+  "isOwner": false,
+  "roleId": "uuid",
+  "roleName": "Employee",
+  "builtInRole": true,
+  "overrideCount": 2,
+  "isActive": true,
+  "deactivatedAt": null,
+  "isYou": false,
+  "createdAt": "2026-12-01T10:00:00.000Z"
+}
+```
+
+- **`memberId`** — `dwuId` (dealer) or `awuId` (agent).
+- **`isActive`** — `false` when an owner turned this login's access off; **`deactivatedAt`** — when (null while on).
+- **`roleId` / `roleName`** — the member's role; for a member with no role, the built-in role. `null` for the owner.
+- **`builtInRole`** — on the built-in role. **`overrideCount`** — number of one-off permissions (`0` for the owner). **`isYou`** — the caller's own row.
+
+**Error codes:** `4250`, `4259`.
+
+---
+
+### GET /api/v1/access/members/:memberId
+
+One member with their one-off permissions and what they can do (the owner's preview).
+
+**Permission:** `team.view`.
+
+**Response (200):** `data` = `{ member, overrides, effective }` — `member` as in the list; `overrides` = `[{ actionId, allowed }]` (`[]` for the owner); `effective` = the member's resolved rights, same shape as `GET /access/me`.
+
+**Error codes:** `4257` (404) — team member not found (or another firm's); `4220` — invalid id; `4250`, `4259`.
+
+---
+
+### PUT /api/v1/access/members/:memberId/role
+
+Gives a member a role. `null` (or the built-in role's id) puts them on the built-in role. When the role really changes, the member's one-off permissions are **cleared** (they were set against the old role).
+
+**Permission:** `team.assign-roles`.
+
+**Body:** `roleId` (uuid or `null`, required).
+
+```json
+{ "roleId": "uuid" }
+```
+
+**Response (200):** same as `GET /members/:memberId`.
+
+**Error codes:** `4256` (400) — the owner always has full access; `4260` (403) — you cannot change your own role; `4254` (404) — role not found in your firm; `4262` (409) — the role is switched off; `4257` (404); `4220`; `4250`, `4259`.
+
+---
+
+### PUT /api/v1/access/members/:memberId/overrides
+
+Changes a member's one-off permissions. Send only the changes (a diff), not the full set.
+
+**Permission:** `team.assign-roles`.
+
+**Body:**
+
+```json
+{
+  "overrides": [
+    { "actionId": "uuid", "allowed": true },
+    { "actionId": "uuid", "allowed": false },
+    { "actionId": "uuid", "allowed": null }
+  ]
+}
+```
+
+- `allowed`: `true` = always allow, `false` = always deny, `null` = remove the override (back to the role default). Up to 1000 items; for a repeated `actionId` the last one wins.
+- Any switched-on action of the caller's app may be changed, including actions on pages the member's role does not grant. Allowing one opens that page for this member only.
+
+**Response (200):** same as `GET /members/:memberId`.
+
+**Error codes:** `4256` (400) — the owner always has full access; `4260` (403) — you cannot change your own permissions; `4255` (400) — unknown action; `4257` (404); `4220`; `4250`, `4259`.
+
+---
+
+### POST /api/v1/access/members/email-code
+
+Step 1 of adding a member: emails a 6-digit code to the new member's address. The member reads it out to the person adding them. The mail names the firm (for the super admin: "a team").
+
+**Permission:** `team.add-member` (also the super admin, for [`/access/admin/firms`](#post-apiv1accessadminfirmskindfirmidmembers)).
+
+**Body:** `emailId` (valid email; stored lower case).
+
+**Response (200):** `{ "emailId": "new@example.com", "expiresInMinutes": 15 }` (`OTP_EXPIRES_MINUTES`).
+
+**Rules:** the code belongs to the caller (another person's code for the same email is a different code). A new code replaces the caller's previous one for that email. Wait 30 seconds between codes for the same email.
+
+**Error codes:** `4091` (409) — a login with this email already exists; `4266` (429) — `Please wait a moment before asking for a new code.`; `4220`; `4250`, `4259`.
+
+---
+
+### POST /api/v1/access/members/email-code/verify
+
+Step 2: checks the code. A right code is used up and returns an **`emailToken`**: proof (valid 30 minutes) that this caller confirmed this email. It is not a login token.
+
+**Permission:** `team.add-member` (also the super admin).
+
+**Body:** `emailId`, `code` (6 digits).
+
+**Response (200):** `{ "emailId": "new@example.com", "emailToken": "…", "expiresInMinutes": 30 }`.
+
+**Error codes:** `4006` (400) — wrong or expired code (`Invalid or expired verification code`); `4267` (400) — 5 wrong codes: the code is thrown away (`Too many wrong codes. Ask for a new code.`); `4220`; `4250`.
+
+---
+
+### POST /api/v1/access/members
+
+Step 3: adds the member to the caller's firm — a new login (`emailVerified = true`) linked to the firm in one transaction.
+
+**Permission:** `team.add-member`. Choosing a role other than the built-in one also needs `team.assign-roles`. Adding an owner needs the caller to be an owner.
+
+**Body:**
+
+```json
+{
+  "userName": "Asha Patel",
+  "emailId": "asha@example.com",
+  "mobileNo": "9876500000",
+  "password": "at-least-8",
+  "emailToken": "from step 2",
+  "roleId": "uuid or null",
+  "isOwner": false
+}
+```
+
+- `mobileNo` — 10 digits, not used by another login (it is also a login name: the member can log in with the email **or** this number). `password` — 8 to 255 characters.
+- `roleId` — optional; missing or `null` = the firm's built-in role (Employee / Staff). Must be a switched-on role of the caller's firm. Ignored when `isOwner` is `true`.
+- `isOwner` — optional, default `false`. `true` adds a full-access owner.
+
+**Response (201):** the new member, same shape as an item of `GET /access/members`.
+
+**Error codes:** `4265` (400) — `Confirm the email with a code first. The check may have expired.` (missing, expired or someone else's `emailToken`, or a token for another email); `4091` (409) — email already used; `4096` (409) — `This mobile number is already used by another login`; `4263` (403) — `Only an owner can add or change owners`; `4250` (403) — a role chosen without `team.assign-roles`; `4254` (404), `4262` (409) — role; `4220`; `4259` — the super admin (use `/access/admin/firms`).
+
+---
+
+### PUT /api/v1/access/members/:memberId/owner
+
+Makes a member an owner, or takes their owner access away. Either way the member's role and one-off permissions are cleared: an owner needs none, and a member who stops being an owner goes back to the built-in role. Runs with the firm locked, so two owners taking each other's access at the same moment cannot leave the firm without an owner. Only owners whose access is on count (an owner whose access is off can lose owner access).
+
+**Permission:** `team.view`, and the caller must be an **owner** of the firm.
+
+**Body:** `{ "isOwner": true }`
+
+**Response (200):** the member, same shape as an item of `GET /access/members`.
+
+**Error codes:** `4263` (403) — only an owner can add or change owners; `4260` (403) — `You cannot change your own owner access`; `4264` (409) — `A firm needs at least one owner whose access is on. Make someone else an owner first.`; `4257` (404); `4220`; `4250`, `4259`.
+
+---
+
+### PUT /api/v1/access/members/:memberId/active
+
+Turns a login's access **off** or back **on**. Works for team members and for other owners.
+
+- **Off:** the person cannot sign in (email or mobile, password or passkey) and every session of theirs ends on all devices: their next request, refresh or heartbeat gets **403 `4023`** (on this API instance at once; the web app's 10-second heartbeat signs an idle tab out within about 15 seconds). The user's session version goes up in the same transaction, so their old tokens stay invalid after access is turned back on. `deactivatedAt` is set.
+- **On:** they can sign in again. `deactivatedAt` goes back to `null`.
+- Their role, one-off permissions and owner flag are kept either way. Sending the current state again changes nothing (200).
+- Runs with the firm locked and re-checks the caller inside it, so two owners turning each other off at the same moment cannot both win: one gets `4269` (or `4023`).
+
+**Permission:** `team.view`, and the caller must be an **owner** of the firm whose access is on.
+
+**Body:** `{ "isActive": false }`
+
+**Response (200):** the member, same shape as an item of `GET /access/members` (message `Access turned off` / `Access turned on`).
+
+**Error codes:** `4269` (403) — `Only an owner can turn access on or off`; `4260` (403) — `You cannot turn off your own access`; `4264` (409) — `A firm needs at least one owner whose access is on. Turn on or add another owner first.` (only possible for the super admin route: an owner caller is always an owner with access on); `4257` (404); `4220`; `4250`, `4259`.
+
+---
+
+### GET /api/v1/access/admin/catalog
+
+**Super admin only.** The whole catalog of one app, switched-off rows included, with how many roles grant each page.
+
+**Query:** `app` — `DEALER` (default) or `AGENT`.
+
+**Response (200):** same shape as `GET /access/catalog`, plus `roleCount` on each page.
+
+**Error codes:** `4038` — not a super admin; `4220` — invalid `app`.
+
+---
+
+### PATCH /api/v1/access/admin/catalog/:kind/:id
+
+**Super admin only.** Renames a catalog row or switches it on or off. A switched-off row is hidden from everyone, owners included: switching off a module hides all its pages; switching off a page or action removes it from every role and member (their stored grants are kept for when it is switched on again). Changes apply at once on this API instance; other instances pick them up within 30 seconds.
+
+**Path:** `kind` = `module` | `page` | `action`; `id` = its `moduleId` / `pageId` / `actionId`.
+
+**Body** (at least one field): `label?` (string ≤ 255, or `null`; `null` or blank goes back to the label from the code), `isActive?` (boolean).
+
+```json
+{ "label": "Stock", "isActive": true }
+```
+
+**Response (200):** `{ "statusCode": 200, "message": "Catalog item updated", "data": null }`.
+
+**Error codes:** `4261` (404) — catalog item not found (or no longer in the code catalog); `4038` — not a super admin; `4220` — invalid kind, id or body.
+
+---
+
+### GET /api/v1/access/admin/firms/:kind/:firmId/members
+
+**Super admin only.** One firm's logins (owners first), for the "Logins and owners" screen on the Dealers and Agents pages.
+
+**Path:** `kind` = `dealer` | `agent`; `firmId` = `dealerId` / `agentId`.
+
+**Response (200):** same shape as `GET /access/members` (`isYou` is always `false`).
+
+**Error codes:** `4043` / `4044` (404) — dealer / agent not found; `4268` (400) — `This dealer is kept by an agent and has no logins` (a placeholder dealer); `4038`; `4220`.
+
+---
+
+### POST /api/v1/access/admin/firms/:kind/:firmId/members
+
+**Super admin only.** Adds a login to the firm: an owner (`isOwner: true`) or a member on the firm's built-in role. Confirm the email first with `POST /access/members/email-code` and `/verify` (as the super admin).
+
+**Body:** as `POST /access/members` without `roleId`.
+
+**Response (201):** the new member. **Error codes:** as `POST /access/members`, plus `4043` / `4044`, `4268`, `4038`.
+
+---
+
+### PUT /api/v1/access/admin/firms/:kind/:firmId/members/:memberId/owner
+
+**Super admin only.** Makes a login an owner or takes owner access away (the firm keeps at least one owner).
+
+**Body:** `{ "isOwner": false }`
+
+**Response (200):** the member. **Error codes:** `4264` (409) — the last owner whose access is on; `4257` (404) — not a member of this firm; `4043` / `4044`, `4268`, `4038`; `4220`.
+
+---
+
+### PUT /api/v1/access/admin/firms/:kind/:firmId/members/:memberId/active
+
+**Super admin only.** Turns a login's access off or on, as `PUT /access/members/:memberId/active` (the firm keeps at least one owner whose access is on).
+
+**Body:** `{ "isActive": false }`
+
+**Response (200):** the member. **Error codes:** `4264` (409) — the last owner whose access is on; `4257` (404) — not a member of this firm; `4043` / `4044`, `4268`, `4038`; `4220`.
 
 ---
 
@@ -1235,6 +1791,8 @@ Get a single dealer by ID.
 ---
 
 ### PATCH /api/v1/dealers/:id
+
+**Permission:** `settings.edit-profile`.
 
 Update an existing dealer. All body fields required (including `isSubscribe`).
 
@@ -1343,6 +1901,8 @@ Per-dealer **task-board columns** (Jira-like task statuses). **statusName is uni
 
 ### POST /api/v1/dealer-task-statuses
 
+**Permission:** `settings.manage-task-statuses` (dealer app only).
+
 Sync all task statuses for a dealer in a single request. This endpoint **creates, updates, deletes, and reorders** task statuses for the specified dealer.
 
 **Auth:** Bearer token required.
@@ -1384,6 +1944,8 @@ Sync all task statuses for a dealer in a single request. This endpoint **creates
 ---
 
 ### PUT /api/v1/dealer-task-statuses/order
+
+**Permission:** `settings.manage-task-statuses` (dealer app only).
 
 Update `statusRank` for multiple task statuses for a dealer in one request. This endpoint only changes the order (ranks); it does not create, delete, rename, or change `isDone`.
 
@@ -1450,6 +2012,8 @@ From Prisma `DealerTaskTemplate` model:
 
 ### POST /api/v1/dealer-task-templates
 
+**Permission:** `settings.manage-job-templates` (dealer app only).
+
 Create a new dealer task template.
 
 **Auth:** Bearer token required.
@@ -1499,6 +2063,8 @@ Get a single dealer task template by ID.
 
 ### PATCH /api/v1/dealer-task-templates/:id
 
+**Permission:** `settings.manage-job-templates` (dealer app only).
+
 Update an existing dealer task template. Only `templateName` can be updated.
 
 **Auth:** Bearer token required.
@@ -1516,6 +2082,8 @@ Update an existing dealer task template. Only `templateName` can be updated.
 ---
 
 ### DELETE /api/v1/dealer-task-templates/:id
+
+**Permission:** `settings.manage-job-templates` (dealer app only).
 
 Delete a dealer task template by ID.
 
@@ -1565,6 +2133,8 @@ List the resolved dealer's tags, ordered by `tagName` ascending. Returns a plain
 
 ### POST /api/v1/dealer-tags
 
+**Permission:** `settings.manage-tags` (dealer) · `dealers.manage-tags` (agent).
+
 Create a new tag for the resolved dealer.
 
 **Auth:** Bearer token required.
@@ -1585,6 +2155,8 @@ Create a new tag for the resolved dealer.
 
 ### PATCH /api/v1/dealer-tags/:id
 
+**Permission:** `settings.manage-tags` (dealer) · `dealers.manage-tags` (agent).
+
 Update a tag's `tagName` and/or `colour`. The tag is loaded first and its `dealerId` is checked against the caller's managed dealer.
 
 **Auth:** Bearer token required.
@@ -1603,6 +2175,8 @@ Update a tag's `tagName` and/or `colour`. The tag is loaded first and its `deale
 ---
 
 ### DELETE /api/v1/dealer-tags/:id
+
+**Permission:** `settings.manage-tags` (dealer) · `dealers.manage-tags` (agent).
 
 Delete a tag by ID. Its `ProcessTag` join rows cascade automatically. The tag is loaded first and its `dealerId` is checked against the caller's managed dealer.
 
@@ -1633,6 +2207,8 @@ From Prisma `DealerReference` model:
 ---
 
 ### POST /api/v1/dealer-references
+
+**Permission:** any of `settings.manage-references`, `vehicles.update` (the vehicle page adds a reference inline).
 
 Create a new dealer reference.
 
@@ -1712,6 +2288,8 @@ Get a single dealer reference by ID.
 
 ### PATCH /api/v1/dealer-references/:id
 
+**Permission:** `settings.manage-references` (dealer app only).
+
 Update an existing dealer reference. Only `referenceName` and `referenceNumber` can be updated.
 
 **Auth:** Bearer token required.
@@ -1721,6 +2299,8 @@ Update an existing dealer reference. Only `referenceName` and `referenceNumber` 
 ---
 
 ### DELETE /api/v1/dealer-references/:id
+
+**Permission:** `settings.manage-references` (dealer app only).
 
 Delete a dealer reference by ID.
 
@@ -1755,6 +2335,8 @@ From Prisma `Vehicle` model:
 ---
 
 ### POST /api/v1/vehicles
+
+**Permission:** `vehicles.create`.
 
 Create a new vehicle.
 
@@ -1799,6 +2381,8 @@ List vehicles (paginated).
 
 ### GET /api/v1/vehicles/history
 
+**Permission:** any of `vehicle-history.view`, `vehicles.view`.
+
 Per-vehicle **buy/sell history** for the caller's own dealership, plus an anonymized cross-dealer "changed hands" signal. Resolves the vehicle by (normalized) registration number and requires the caller to have handled it (**≥1 own process**), else **404** — so this is **not** a cross-dealer existence oracle.
 
 **Auth:** Bearer token required. **Dealer-scoped:** the dealer is taken from the JWT `dealerId`. Super-admin / agent tokens (no `dealerId`) get **403 `4033`**.
@@ -1814,7 +2398,8 @@ Per-vehicle **buy/sell history** for the caller's own dealership, plus an anonym
 **Response (200):** `data` =
 - `vehicle` — non-sensitive spec header: `vehicleId`, `registrationNumber`, `make`, `model`, `chassisNumber`, `engineNumber`, `manufactureYear`.
 - `events[]` — the caller's **OWN** timeline (full detail), ordered by process date ascending (nulls last), then `BUY` before `SELL`. Each: `{ kind: 'BUY' | 'SELL', date, counterpartyName, counterpartyMobile, counterpartyAddress, amount, currency, processId, referenceName }`. A **BUY** is emitted when the process has a SELLER (amount = `purchasePrice`, or `null` = "not recorded"); a **SELL** when it has a BUYER (amount = `salePrice`, or `null`). Two events can share a `processId` (a process with both a seller and buyer). `referenceName` is the referrer for that side of the deal — a **BUY** carries the process's `SELL`-type reference, a **SELL** carries its `BUY`-type reference — and is `null` for a direct deal (shown as "Self" in the UI).
-- `summary` — own data only: `{ processCount, grossMarginTotal, expenseTotal, netProfitTotal, currency }`. `grossMarginTotal` sums `salePrice − purchasePrice` over processes where **both** prices exist (Decimal math, no float drift), else `null`. `expenseTotal` sums all of the caller's `ProcessExpense` amounts for the vehicle (always a number, `0` if none). `netProfitTotal` = `grossMarginTotal − expenseTotal`, or `null` when there is no gross margin.
+- `summary` — own data only: `{ processCount, grossMarginTotal, expenseTotal, netProfitTotal, currency }`. `grossMarginTotal` sums `salePrice − purchasePrice` over processes where **both** prices exist (Decimal math, no float drift), else `null`. `expenseTotal` sums all of the caller's `ProcessExpense` amounts for the vehicle (`0` if none). `netProfitTotal` = `grossMarginTotal − expenseTotal`, or `null` when there is no gross margin.
+- **Money switches** (see [Money figures](#money-figures-field-switches)): without `vehicles.show-profit`, `grossMarginTotal`, `expenseTotal` **and** `netProfitTotal` are all `null` (so `expenseTotal` can be `null`). A BUY event's `amount` is `null` without `vehicles.show-purchase-price`, a SELL event's without `vehicles.show-sale-price`.
 - `market` — **anonymized, across all dealers**: `{ changedHands, dealersInvolved }`. Coarse, non-attributable counts **only** — no price, no customer PII, no dealer identity, and **no transaction dates** (a cross-dealer year range was intentionally omitted, since `min/max processDate` over all dealers would leak a competitor's transaction timing to a caller who handled the vehicle).
 
 **Visibility contract:** a dealer sees their **own** prices/customers/dates in full; the platform-wide signal is redacted to how many times the vehicle changed hands, how many dealerships were involved, and a year range.
@@ -1851,6 +2436,8 @@ Get a single vehicle by ID.
 
 ### PATCH /api/v1/vehicles/:id
 
+**Permission:** `vehicles.update`.
+
 Update an existing vehicle. Same body fields as create (nullable fields may be `null`). Uniqueness rules for `registrationNumber` and non-null `chassisNumber` / `engineNumber` are enforced as in create.
 
 **Auth:** Bearer token required.
@@ -1860,6 +2447,8 @@ Update an existing vehicle. Same body fields as create (nullable fields may be `
 ---
 
 ### DELETE /api/v1/vehicles/:id
+
+**Permission:** `vehicles.delete`.
 
 Delete a vehicle by ID.
 
@@ -2031,6 +2620,8 @@ Vehicle processes store a process record (vehicle + dealer + date) and its assoc
 - **Agent** caller → must pass an explicit `dealerId` (body on writes, `?dealerId=` on reads) they **manage**: a placeholder they own, or a real dealer with an ACTIVE `DealerAgent` grant. Not managed → `4039`. Creating/starting a process for an **owned placeholder** additionally requires the agent's **own subscription** (`Agent.isSubscribe`), else `4020` (402); a **granted real dealer** is covered by the dealer's subscription (no agent-subscription needed).
 - **Super-admin** → optional `?dealerId=` to narrow; sees all otherwise.
 
+**Money in responses:** every process returned by these endpoints goes through the caller's money switches (see [Money figures](#money-figures-field-switches)). Without `vehicles.show-purchase-price`, `purchasePrice` and `purchasePendingNote` are `null`; without `vehicles.show-sale-price`, `salePrice`, `financeLoanAmount`, `salePaymentMode`, `saleDueDate`, `financeBankId` and every person's `cancelledSalePrice` are `null`. An agent never sees a real dealer's money (only its own placeholder dealers follow its switches). On writes, a price the caller may not see is ignored: create/start do not store it, and `PATCH /:id` keeps the stored value.
+
 ### Model (simplified)
 
 - `processId` (UUID, PK)
@@ -2047,6 +2638,8 @@ Person rules:
 ---
 
 ### POST /api/v1/vehicle-processes/start
+
+**Permission:** `vehicles.create`.
 
 Starts a workflow: **upserts** a **Vehicle** by `registrationNumber`, then creates a **VehicleProcess** for the dealer in the JWT.
 
@@ -2117,6 +2710,8 @@ Starts a workflow: **upserts** a **Vehicle** by `registrationNumber`, then creat
 
 ### POST /api/v1/vehicle-processes
 
+**Permission:** `vehicles.create`.
+
 Create a vehicle process and its persons in **one request**.
 
 **Auth:** Bearer token required.
@@ -2152,6 +2747,8 @@ Create a vehicle process and its persons in **one request**.
 
 ### GET /api/v1/vehicle-processes
 
+**Permission:** any of `vehicles.list`, `dashboard.view` (the dashboard reads this list too).
+
 List vehicle processes (paginated). Each item includes `persons[]`, `vehicle`, `tags[]` (`[{ tagId, tagName, colour }]`, ordered by `tagName`), the process **`status`** (`"SOLD"` | `"COMPLETE"` | `"SCRAP"` | `null`, where `null` = OPEN), and **`starredPhotoUrl`** — the resolved public URL of the process's starred (primary/profile) vehicle photo, or `null` when none. **Soft-deleted (binned) processes are excluded** — see `GET /vehicle-processes/bin`.
 
 **Auth:** Bearer token required.
@@ -2161,6 +2758,8 @@ List vehicle processes (paginated). Each item includes `persons[]`, `vehicle`, `
 ---
 
 ### GET /api/v1/vehicle-processes/agent-board
+
+**Permission:** any of `agent-board.view`, `vehicles.list`, `assignments.list`.
 
 The **caller agent's own** (agent-created) processes for the agent board — every process on a placeholder dealer the agent owns, each carrying its **agent-kanban status**, vehicle registration, source dealer summary, and tags. Non-agent callers receive an empty list. Pairs with `GET /process-assignments/agent` (dealer-assigned work) to build the unified agent board.
 
@@ -2187,6 +2786,8 @@ The **caller agent's own** (agent-created) processes for the agent board — eve
 
 ### GET /api/v1/vehicle-processes/export
 
+**Permission:** `export.export` (dealer app only); agents are refused with `4250`.
+
 Export the caller's vehicle processes over a `processDate` range as an **Excel workbook** or **PDF**, including only the selected sections. **Streams a binary file** (an `attachment` with `Content-Disposition`) — this endpoint does **not** use the JSON `sendSuccess` envelope. Scope is resolved exactly like `GET /vehicle-processes`: a **dealer** exports their own processes; an **agent** passes `dealerId` (a dealer they manage); a **super-admin** passes `dealerId` (required) or omits it for all.
 
 **Auth:** Bearer token required.
@@ -2206,6 +2807,7 @@ Export the caller's vehicle processes over a `processDate` range as an **Excel w
 - **Default range:** when **both** `dateFrom` and `dateTo` are omitted, the **current month** is exported.
 - **Firm letterhead:** the caller dealer's firm name, address (`Address, City, State - Pincode`) and mobile appear at the TOP of both the PDF and each Excel sheet; the PDF additionally repeats `firm · mobile` (left) + `Page N` (right) in the footer of every page (Excel carries the same as a print footer). All firm fields are blank for a super-admin all-dealers export.
 - **Sections → content:** `vehicle` (reg no, make/model, mfg, reg date, chassis, engine, type); `persons` (active seller & buyer name + mobile); `deal` (deal number, status, process/sold dates, seller/buyer references); `amount` (purchase, sale, Σ expenses, computed profit); `documents` (DOCUMENT-kind images, embedded); `vehicleImages` (VEHICLE-kind photos, embedded). A leading **Reg No** column is always present.
+- **Money switches:** in the `amount` section each figure needs its switch — Purchase `vehicles.show-purchase-price`, Sale `vehicles.show-sale-price`, Expenses `vehicle-expenses.view`, Profit `vehicles.show-profit`. A hidden figure is left out: its Excel column is dropped and its PDF field is empty (not drawn). Hidden sale terms are removed from the record too.
 - **Excel:** a SINGLE `Vehicle Processes` sheet, **one row per process** — all selected scalar details as columns (incl. seller/buyer addresses), plus `Documents` / `Vehicle Photos` column groups with each image embedded in its own column (side by side) in that row. Firm letterhead on top, frozen header, zebra rows.
 - **PDF:** portrait A4. Firm letterhead on page 1, then one card per process: header (registration, make | model, status), the selected detail groups, and its documents and photos together. A process is kept in one piece — if it does not fit in what is left of a page it starts on a new page. Only a process taller than a whole page runs over; its overflow page is labelled `<registration> — continued`. Photo captions are a single line (cut with an ellipsis).
 - Stored images are WebP and are transcoded to JPEG (via `sharp`) for embedding; PDFs and unreadable files are skipped. At most **500** processes are exported; response headers `X-Export-Count` and `X-Export-Truncated` report the count and whether the range exceeded the cap.
@@ -2218,6 +2820,8 @@ Export the caller's vehicle processes over a `processDate` range as an **Excel w
 
 ### GET /api/v1/vehicle-processes/:id
 
+**Permission:** `vehicles.view`.
+
 Get a vehicle process by ID (includes `persons[]`).
 
 **Auth:** Bearer token required.
@@ -2227,6 +2831,8 @@ Get a vehicle process by ID (includes `persons[]`).
 ---
 
 ### GET /api/v1/vehicle-processes/:id/details
+
+**Permission:** `vehicles.view`.
 
 Returns **vehicle**, **owner** (seller), **buyer**, **references**, and **photos with URLs** in one response for a given `processId`.
 
@@ -2328,6 +2934,7 @@ Returns **vehicle**, **owner** (seller), **buyer**, **references**, and **photos
 - **`soldDate`** — timestamp the process was first marked `SOLD` (preserved through a later `COMPLETE`), or `null` until sold. The dealer UI shows it as the **sale date**; it can be chosen at creation (`saleDate`) or in `PUT /process-payments/deal`.
 - **`purchaseDate`** — the day the dealer bought the vehicle (`YYYY-MM-DD`), or `null` when not recorded. (`GET /vehicle-processes/:id` returns it too, as a `DATE` at UTC midnight, e.g. `2026-10-01T00:00:00.000Z`.)
 - **`buyerChangedAt`** — timestamp the active buyer was last replaced via change-buyer, or `null` if never changed.
+- **`purchasePrice`** / **`salePrice`** / **`priceCurrency`** — the agreed prices (not shown in the example). `purchasePrice` is `null` without `vehicles.show-purchase-price`, `salePrice` without `vehicles.show-sale-price` (see [Money figures](#money-figures-field-switches)).
 - **`createdAt`** — when the process row was created (used by the client to detect creation-time seller/buyer for the party-date display). The persons list (`GET /persons`) likewise now returns each person's `createdAt`.
 - **`owner`** — first `SELLER` person on the process, or `null`.
 - **`buyer`** — first `BUYER` person, or `null`.
@@ -2342,6 +2949,8 @@ Returns **vehicle**, **owner** (seller), **buyer**, **references**, and **photos
 
 ### PATCH /api/v1/vehicle-processes/:id
 
+**Permission:** `vehicles.update`.
+
 Update a vehicle process in **one request**. **`dealerId` in body** follows the same JWT / `ADMIN` rules as POST.
 
 > **`persons` is optional.** Person management (add/edit/delete, and change-buyer) lives in the [`/persons`](#persons) endpoints. **Omit `persons`** for a price-only update and the process's persons are left untouched — including any `CANCELLED` buyers kept for history. When `persons` **is** provided it is a full replace (must be non-empty; the same single-seller/single-buyer invariant as `start` applies — **422 `4220`**). ⚠️ Do **not** re-send `persons` just to change other fields: a `CANCELLED` buyer re-sent alongside the active one trips the one-buyer rule.
@@ -2355,6 +2964,8 @@ Update a vehicle process in **one request**. **`dealerId` in body** follows the 
 ---
 
 ### PATCH /api/v1/vehicle-processes/:id/agent-status
+
+**Permission:** any of `vehicles.change-status`, `agent-board.move`.
 
 Move an **agent-created** process into one of the owning agent's kanban columns on the agent board. Updates `agentStatusId` only. Authorized via managed-dealer scope (the process must be on a placeholder the caller manages) and the target status must belong to that placeholder's owner agent.
 
@@ -2376,6 +2987,8 @@ Move an **agent-created** process into one of the owning agent's kanban columns 
 
 ### PATCH /api/v1/vehicle-processes/:id/receipt
 
+**Permission:** `rto-receipt.update` (agent app only).
+
 The **agent working the process** uploads (or replaces) the **RTO receipt** — a PDF or image the RTO issues for the process. **Agent-only** (the assigned/managing agent, or super-admin); the **dealer can only download** it (it appears as `receipt` in the process details). The file is first uploaded flat via `POST /upload/generate` + `PUT`, then attached here (the server moves it into the process's folder).
 
 **Auth:** Bearer (agent working the process, or super-admin).
@@ -2390,6 +3003,8 @@ The **agent working the process** uploads (or replaces) the **RTO receipt** — 
 
 ### DELETE /api/v1/vehicle-processes/:id/receipt
 
+**Permission:** `rto-receipt.update` (agent app only).
+
 Removes the RTO receipt (the stored file is left on disk). Agent-only (+ super-admin).
 
 **Error codes:** `4050`; `4063`.
@@ -2397,6 +3012,8 @@ Removes the RTO receipt (the stored file is left on disk). Agent-only (+ super-a
 ---
 
 ### PATCH /api/v1/vehicle-processes/:id/tracking
+
+**Permission:** `rto-receipt.update` (agent app only).
 
 The agent sets (or clears) the **RC-book post/courier tracking number** after dispatch — a single optional text field. Agent-only (+ super-admin); the dealer reads it (as `trackingNumber` in the details) to track the RC book. A blank value clears it.
 
@@ -2411,6 +3028,8 @@ The agent sets (or clears) the **RC-book post/courier tracking number** after di
 ---
 
 ### PATCH /api/v1/vehicle-processes/:id/status
+
+**Permission:** `vehicles.change-status`.
 
 Set or clear a process's **fixed lifecycle status** (`SOLD` / `COMPLETE` / `SCRAP`, or `null` = OPEN). The caller must manage the process's dealer (agent-aware scope). Setting a terminal value is always allowed **except `SOLD`, which requires an active `BUYER` person** on the process (else `4114`). The first time a process becomes `SOLD`, its **`soldDate`** is stamped (preserved through a later `COMPLETE`, but **cleared** when reopened to OPEN or set to `SCRAP`). Sending `null` **reopens** the process and is rejected when **another** OPEN process already exists for the same vehicle under the same dealer (the "at most one open process per vehicle per dealer" invariant). It is also rejected with **`4117`** while the process has an **active buyer** — revoke the buyer with `POST /persons/revoke-buyer`, which reopens the process.
 
@@ -2437,6 +3056,8 @@ Set or clear a process's **fixed lifecycle status** (`SOLD` / `COMPLETE` / `SCRA
 
 ### PATCH /api/v1/vehicle-processes/:id/sold-date
 
+**Permission:** `vehicles.update`.
+
 Edit the recorded **sold date** of a process that has already been marked `SOLD`. The caller must manage the process's dealer (agent-aware scope).
 
 **Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
@@ -2462,6 +3083,8 @@ Edit the recorded **sold date** of a process that has already been marked `SOLD`
 
 ### PUT /api/v1/vehicle-processes/:id/tags
 
+**Permission:** `vehicles.manage-tags`.
+
 Full-replace the process's tags (Finder-style labels). The caller must manage the process's dealer; **every** `tagId` must belong to that same dealer. An **empty** `tagIds` clears all tags. The set is applied atomically (delete-all then insert). Duplicate ids in the request are de-duplicated.
 
 **Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
@@ -2484,6 +3107,8 @@ Full-replace the process's tags (Finder-style labels). The caller must manage th
 
 ### PUT /api/v1/vehicle-processes/:id/references
 
+**Permission:** `vehicles.update`.
+
 Set or remove who referred the **seller** (`SELL` reference) and the **buyer** (`BUY` reference) after the process was created. Each id must be one of the process dealer's references (`/dealer-references`). Applied atomically.
 
 **Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
@@ -2498,6 +3123,8 @@ Set or remove who referred the **seller** (`SELL` reference) and the **buyer** (
 
 ### DELETE /api/v1/vehicle-processes/:id
 
+**Permission:** `vehicles.delete`.
+
 **Soft delete** — moves the vehicle process to the **recycle bin** (sets `deletedAt`) instead of removing it. The whole process is immediately hidden from every active read (lists, dashboard counts, per-vehicle history, agent board, task board/history, agent assignment lists, detail/`GET :id`), but **all its children (persons, documents, photos, tasks, expenses, tags, references, comments, assignments) stay in the DB and return intact on restore**. A binned process is **permanently purged (hard cascade delete) 7 days after deletion** — automatically (daily server sweep + a lazy purge whenever the bin is viewed); the purge also best-effort deletes each purged process's `uploads/{registration}_{processId}/` folder so no images are left orphaned on disk. A process already in the bin returns `4050`.
 
 **Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
@@ -2509,6 +3136,8 @@ Set or remove who referred the **seller** (`SELL` reference) and the **buyer** (
 ---
 
 ### GET /api/v1/vehicle-processes/bin
+
+**Permission:** `bin.list`.
 
 List the **recycle bin** — soft-deleted (binned) processes for the caller's scope, paginated, newest deletion first. Viewing the bin first **lazily purges** any processes binned more than 7 days ago. Scope is resolved exactly like `GET /vehicle-processes`: a **dealer** sees their own bin; an **agent** passes `dealerId` (a dealer they manage); a **super-admin** sees all (or one dealer via `?dealerId`).
 
@@ -2537,6 +3166,8 @@ List the **recycle bin** — soft-deleted (binned) processes for the caller's sc
 ---
 
 ### GET /api/v1/vehicle-processes/agent-bin
+
+**Permission:** `bin.list`.
 
 The **caller agent's own recycle bin** — soft-deleted (binned) processes across **all** placeholder dealers the agent owns (`dealer.isPlaceholder && dealer.ownerAgentId === agent`), paginated, newest deletion first. The agent-global counterpart of `GET /vehicle-processes/bin` (mirrors `GET /vehicle-processes/agent-board`). Viewing first **lazily purges** any processes binned more than 7 days ago. **Non-agent callers receive an empty paginated result.**
 
@@ -2567,6 +3198,8 @@ The **caller agent's own recycle bin** — soft-deleted (binned) processes acros
 
 ### POST /api/v1/vehicle-processes/:id/restore
 
+**Permission:** `bin.restore`.
+
 **Restore** a soft-deleted process from the recycle bin (clears `deletedAt`). Its untouched children reappear whole across every active read. No-op if the process is already active.
 
 **Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
@@ -2580,6 +3213,8 @@ The **caller agent's own recycle bin** — soft-deleted (binned) processes acros
 ---
 
 ### DELETE /api/v1/vehicle-processes/:id/permanent
+
+**Permission:** `bin.delete-forever`.
 
 **Permanently** hard-delete a process and cascade-delete **all** its children immediately — whether the process is active or already binned. Irreversible. After the DB delete, the process's whole per-process upload folder (`uploads/{registration}_{processId}/`) and every image under it are **best-effort recursively deleted** so nothing is left orphaned on disk (a missing/undeletable folder never fails the delete). The 7-day auto-purge does the same folder cleanup for each purged process.
 
@@ -2595,6 +3230,8 @@ The **caller agent's own recycle bin** — soft-deleted (binned) processes acros
 
 ### POST /api/v1/vehicle-processes/bin/restore
 
+**Permission:** `bin.restore`.
+
 **Bulk-restore** soft-deleted processes from the recycle bin (multi-select). Two-pass for safety: every id is authorized first (fail-fast — if any is missing or not the caller's dealer, nothing is changed), then each is restored.
 
 **Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
@@ -2609,6 +3246,8 @@ The **caller agent's own recycle bin** — soft-deleted (binned) processes acros
 
 ### POST /api/v1/vehicle-processes/bin/permanent-delete
 
+**Permission:** `bin.delete-forever`.
+
 **Bulk permanently** hard-delete processes (multi-select) — cascade-deletes all children and best-effort deletes each process's upload folder (as `DELETE :id/permanent` does). Two-pass for safety: every id is authorized first (fail-fast — if any is missing or unauthorized, nothing is deleted), then each is permanently deleted.
 
 **Auth:** Bearer token required (dealer owner, managing agent, or super-admin — agent-aware scope).
@@ -2622,6 +3261,8 @@ The **caller agent's own recycle bin** — soft-deleted (binned) processes acros
 ---
 
 ### GET /api/v1/vehicle-processes/:id/comments
+
+**Permission:** `vehicle-comments.view`.
 
 The **shared comment thread** for a process (oldest first). Both the dealer owner and the agent (assigned or managing) read the same thread, so agent comments appear on the dealer's assigned process and vice-versa.
 
@@ -2650,6 +3291,8 @@ The **shared comment thread** for a process (oldest first). Both the dealer owne
 
 ### POST /api/v1/vehicle-processes/:id/comments
 
+**Permission:** `vehicle-comments.create`.
+
 Post a comment to a process's shared thread. `authorUserId` and `authorRole` are derived from the token (not the body).
 
 **Auth:** Bearer token required (same access rule as the GET above).
@@ -2670,6 +3313,8 @@ Post a comment to a process's shared thread. `authorUserId` and `authorRole` are
 
 ### PATCH /api/v1/vehicle-processes/:id/comments/:commentId
 
+**Permission:** `vehicle-comments.create`.
+
 Edit a comment's body. **Author-only** — you may edit only your own comment (editing another's content would misrepresent authorship). `updatedAt` advances; clients show "(edited)" when it is meaningfully later than `createdAt`.
 
 **Auth:** Bearer token required (same process access rule as the thread GET).
@@ -2683,6 +3328,8 @@ Edit a comment's body. **Author-only** — you may edit only your own comment (e
 ---
 
 ### DELETE /api/v1/vehicle-processes/:id/comments/:commentId
+
+**Permission:** `vehicle-comments.create`.
 
 Delete a comment. The **author** may delete their own; a **super-admin** may delete any (moderation).
 
@@ -2720,7 +3367,11 @@ Buyer/seller rows linked to a **vehicle process** (`processId`). All routes are 
 
 **`alternateMobile`** (all person writes below, and each `persons[]` item of `POST /vehicle-processes/start`): optional; exactly 10 digits; `''` or `null` = none. On `PATCH /persons/:id`, omitting it keeps the stored value and `null` removes it.
 
+**Money:** `cancelledSalePrice` is `null` in every person response when the caller may not see the sale price (`vehicles.show-sale-price`; an agent never sees it on a real dealer's process).
+
 ### POST /api/v1/persons
+
+**Permission:** `vehicle-persons.create`.
 
 **Body:** `processId` (UUID), `personName`, `mobileNumber`, `personType`, optional `alternateMobile`, optional `address` (string or `null`), optional **`idImageName`** (the flat upload `fileKey` of the person's ID photo). Optional **`dealerId`** in body (agent passes a managed dealer; **`ADMIN`** any).
 
@@ -2731,6 +3382,8 @@ When `idImageName` is provided it is relocated into the process folder and store
 ---
 
 ### POST /api/v1/persons/change-buyer
+
+**Permission:** `vehicle-persons.change-buyer`.
 
 Replaces the process's active buyer: the current `ACTIVE` buyer is set to `CANCELLED` (kept for history, with their ID photo linked to them), and a new `ACTIVE` buyer is created. Optionally attaches the new buyer's ID photo (uploaded flat first, then relocated into the process folder and linked to the new buyer). Atomic.
 
@@ -2743,6 +3396,8 @@ Replaces the process's active buyer: the current `ACTIVE` buyer is set to `CANCE
 ---
 
 ### POST /api/v1/persons/revoke-buyer
+
+**Permission:** `vehicle-persons.revoke-buyer`.
 
 Revokes the process's active buyer and **reopens** the process — the only way back to OPEN once a vehicle has a buyer. In one transaction (under the same row lock that payments use):
 
@@ -2761,6 +3416,8 @@ Refused while money received from the buyer or the finance bank is still recorde
 
 ### GET /api/v1/persons?processId=
 
+**Permission:** `vehicle-persons.view`.
+
 **Query:** `processId` (UUID, required). Optional **`dealerId`** for agent/ADMIN.
 
 **Response:** `data` is an array of persons ordered by `createdAt`, each `{ personId, personName, address, mobileNumber, alternateMobile, personType, status ('ACTIVE'|'CANCELLED'), createdAt, cancelledAt, cancelKind ('CHANGED'|'REVOKED'|null), cancelReason, cancelledSalePrice, idPhotos: [{ processUploadPhotoId, category, imageName, photoUrl }] }`. `idPhotos` are the ID-proof docs linked to that person (used to show a cancelled buyer's ID under them).
@@ -2771,6 +3428,8 @@ Refused while money received from the buyer or the finance bank is still recorde
 
 ### GET /api/v1/persons/:id
 
+**Permission:** `vehicle-persons.view`.
+
 **Path:** `id` = `personId`. Optional query **`dealerId`** for **`ADMIN`**.
 
 **Error codes:** `4055` — person not found; `4034`; `4032`–`4033`, `4226`.
@@ -2778,6 +3437,8 @@ Refused while money received from the buyer or the finance bank is still recorde
 ---
 
 ### PATCH /api/v1/persons/:id
+
+**Permission:** `vehicle-persons.update`.
 
 **Body:** `personName`, `mobileNumber`, `personType`, optional `alternateMobile` (omit = keep, `null` = remove), optional `address`, optional **`idImageName`** (the flat upload `fileKey` of a new ID photo). Optional query **`dealerId`** for **`ADMIN`**.
 
@@ -2788,6 +3449,8 @@ When `idImageName` is provided it **replaces** the person's linked ID photo(s) (
 ---
 
 ### DELETE /api/v1/persons/:id
+
+**Permission:** `vehicle-persons.update`.
 
 Optional query **`dealerId`** for **`ADMIN`**.
 
@@ -2801,6 +3464,8 @@ Dealer-scoped costs booked against a vehicle process (RTO fee, repair, commissio
 
 **Auth:** All endpoints require a valid JWT. Every operation is scoped to the caller's dealer via the parent process — a caller may only touch expenses on a process their dealer owns.
 
+**An agent never sees or changes a real dealer's money.** An agent working on a real dealer (one that granted the agent) gets the expense rows with `amount: null` (label, category and dates stay), and its create, update and delete are refused with `403`/`4250`. On the agent's own placeholder dealers the agent's own `vehicle-expenses` permissions apply as usual.
+
 ### Model
 
 - `expenseId` (UUID, PK)
@@ -2812,27 +3477,37 @@ Dealer-scoped costs booked against a vehicle process (RTO fee, repair, commissio
 
 ### GET /api/v1/process-expenses?processId=
 
-Lists a process's expenses, oldest first. **Query:** `processId` (UUID, required), `dealerId` (optional; **`ADMIN`** only).
+**Permission:** `vehicle-expenses.view`.
+
+Lists a process's expenses, oldest first. **Query:** `processId` (UUID, required), `dealerId` (optional; **`ADMIN`** only). `amount` is `null` for an agent reading a real dealer's process.
 
 **Error codes:** `4050` — process not found; `4034` — process not owned by your dealer; `4033`/`4226` — dealer scope.
 
 ### POST /api/v1/process-expenses
 
+**Permission:** `vehicle-expenses.create`.
+
 Books an expense. **Body:** `processId` (UUID), `label`, `amount`, `category?`; optional `dealerId` (**`ADMIN`** only). **Response (201):** the created expense.
 
-**Error codes:** `4050`, `4034`, `4033`/`4226`; `4220` — validation (label/amount rules).
+**Error codes:** `4050`, `4034`, `4033`/`4226`; `4220` — validation (label/amount rules); `4250` — an agent on a real dealer.
 
 ### GET /api/v1/process-expenses/:id
 
-A single expense the caller owns. **Error codes:** `4060` — expense not found; `4050`/`4034` — parent process not found / not owned.
+**Permission:** `vehicle-expenses.view`.
+
+A single expense the caller owns (`amount` is `null` for an agent on a real dealer). **Error codes:** `4060` — expense not found; `4050`/`4034` — parent process not found / not owned.
 
 ### PATCH /api/v1/process-expenses/:id
 
-Updates `label` / `amount` / `category`. **Error codes:** `4060`, `4050`, `4034`, `4033`/`4226`, `4220`.
+**Permission:** `vehicle-expenses.update`.
+
+Updates `label` / `amount` / `category`. **Error codes:** `4060`, `4050`, `4034`, `4033`/`4226`, `4220`; `4250` — an agent on a real dealer.
 
 ### DELETE /api/v1/process-expenses/:id
 
-Deletes an expense. **Error codes:** `4060`, `4050`, `4034`.
+**Permission:** `vehicle-expenses.delete`.
+
+Deletes an expense. **Error codes:** `4060`, `4050`, `4034`; `4250` — an agent on a real dealer.
 
 ---
 
@@ -2846,7 +3521,7 @@ What was actually **paid to the seller** and **received from the buyer or the fi
 
 Payments are **never edited or deleted**: a mistake is **voided** — the row stays in the history (`voided: true`) and drops out of every total. A payment can never exceed what is pending, and a price, loan or mode can never be changed below money already recorded (`4304`, `4308`); concurrent payments on one vehicle are serialized with a row lock.
 
-**Auth:** JWT + dealer capability **`payments.view`** (reads) / **`payments.manage`** (writes). The dealership owner holds both; employees need a role that grants them (Roles & Permissions). Agents hold no dealer capabilities → `403`/`4067`. The dealer comes from the session; a super-admin passes `dealerId`.
+**Auth:** JWT + a permission on the dealer-only **`payments`** page: `payments.view` (reads), `payments.record`, `payments.void` and `payments.edit-deal` (writes; see each endpoint). The owner has all of them; employees need a role that grants them (see [Access (roles & permissions)](#access-roles--permissions)). Agents are always refused → `403`/`4250`. The dealer comes from the session; a super-admin passes `dealerId`. The amounts here are not hidden by the `vehicles.show-*` money switches: whoever may open Payments sees them.
 
 ### Summary object (`summary`)
 
@@ -2872,73 +3547,103 @@ Payments are **never edited or deleted**: a mistake is **voided** — the row st
 
 ### GET /api/v1/process-payments?processId=
 
-A vehicle's money position and full payment history (newest first, voided included). **Response:** `{ processId, summary, payments: Payment[] }`. **Errors:** `4050` (not found / in the bin), `4034` (another dealer's), `4067`.
+**Permission:** `payments.view` (dealer app only).
+
+A vehicle's money position and full payment history (newest first, voided included). **Response:** `{ processId, summary, payments: Payment[] }`. **Errors:** `4050` (not found / in the bin), `4034` (another dealer's), `4250`.
 
 ### POST /api/v1/process-payments
 
-Records one payment. **Body:** `processId`, `party` (`SELLER` = paid to the seller, `BUYER` = received from the buyer, `BANK` = received from the finance bank), `amount` (> 0, ≤ 2 decimals), `paidOn` (`YYYY-MM-DD`), `method?`, `note?` (≤ 500). A `BANK` payment is stored as a one-vehicle bank payment (it also appears on the bank's page). **Response (201):** same as GET. **Errors:** `4303` (that price / finance is not set yet), `4304` (more than pending), `4305` (no finance bank), `4050`, `4034`, `4220`, `4067`.
+**Permission:** `payments.record` (dealer app only).
+
+Records one payment. **Body:** `processId`, `party` (`SELLER` = paid to the seller, `BUYER` = received from the buyer, `BANK` = received from the finance bank), `amount` (> 0, ≤ 2 decimals), `paidOn` (`YYYY-MM-DD`), `method?`, `note?` (≤ 500). A `BANK` payment is stored as a one-vehicle bank payment (it also appears on the bank's page). **Response (201):** same as GET. **Errors:** `4303` (that price / finance is not set yet), `4304` (more than pending), `4305` (no finance bank), `4050`, `4034`, `4220`, `4250`.
 
 ### POST /api/v1/process-payments/:id/void
 
-Voids a payment. **Body:** `reason` (required, ≤ 255). **Response:** same as GET. **Errors:** `4300` (not found), `4306` (already voided), `4307` (a bank payment covering several vehicles — void it on the bank's page), `4067`.
+**Permission:** `payments.void` (dealer app only).
+
+Voids a payment. **Body:** `reason` (required, ≤ 255). **Response:** same as GET. **Errors:** `4300` (not found), `4306` (already voided), `4307` (a bank payment covering several vehicles — void it on the bank's page), `4250`.
 
 ### PUT /api/v1/process-payments/deal
 
-Saves a whole deal at once — prices, payment terms and what was paid / received **right now** — in one transaction: all of it is stored or none of it. Used by the create wizard (right after the process is created) and the "Edit deal" form. Send only what changes. **Body:** `processId`, `purchasePrice?` / `salePrice?` (≥ 0, ≤ 2 decimals, `null` clears), `purchaseDate?` (`YYYY-MM-DD`, `null` clears), `saleDate?` (`YYYY-MM-DD` — saved as the process's `soldDate`, so only once the process is marked Sold; else `409`/`4115`), any field of `PATCH …/terms` (`purchasePendingNote`, `salePaymentMode`, `saleDueDate`, `financeBankId`, `financeLoanAmount`), `sellerPayment?` and `buyerPayment?` (`{ amount, paidOn, method?, note? }` — paid to the seller / received from the buyer now; checked against what the NEW terms leave pending). A purchase price needs an active seller and a sale price an active buyer. **Response:** same as GET. **Errors:** `4315` (seller / buyer missing), `4115` (sale date on a process not marked Sold), `4308`, `4309`, `4301`, `4312`, `4303`, `4304`, `4050`, `4034`, `4220`, `4067`.
+**Permission:** `payments.edit-deal` (dealer app only).
+
+Saves a whole deal at once — prices, payment terms and what was paid / received **right now** — in one transaction: all of it is stored or none of it. Used by the create wizard (right after the process is created) and the "Edit deal" form. Send only what changes. **Body:** `processId`, `purchasePrice?` / `salePrice?` (≥ 0, ≤ 2 decimals, `null` clears), `purchaseDate?` (`YYYY-MM-DD`, `null` clears), `saleDate?` (`YYYY-MM-DD` — saved as the process's `soldDate`, so only once the process is marked Sold; else `409`/`4115`), any field of `PATCH …/terms` (`purchasePendingNote`, `salePaymentMode`, `saleDueDate`, `financeBankId`, `financeLoanAmount`), `sellerPayment?` and `buyerPayment?` (`{ amount, paidOn, method?, note? }` — paid to the seller / received from the buyer now; checked against what the NEW terms leave pending). A purchase price needs an active seller and a sale price an active buyer. **Response:** same as GET. **Errors:** `4315` (seller / buyer missing), `4115` (sale date on a process not marked Sold), `4308`, `4309`, `4301`, `4312`, `4303`, `4304`, `4050`, `4034`, `4220`, `4250`.
 
 ### PATCH /api/v1/process-payments/terms
 
-Sets payment terms; send only what changes. **Body:** `processId`, `purchasePendingNote?` (≤ 255, `null` clears), `salePaymentMode?` (`FULL` | `PARTIAL` | `FINANCE` | `null`), `saleDueDate?` (`YYYY-MM-DD` | `null`), `financeBankId?`, `financeLoanAmount?`. A mode other than `FINANCE` clears the bank and loan. `FINANCE` needs the sale price, an active bank of this dealer and a loan ≤ the sale price. **Response:** same as GET. **Errors:** `4309` (invalid finance terms), `4301` (bank not found), `4312` (bank deactivated), `4308` (conflicts with recorded payments: bank money already received, loan below it, or buyer share below what the buyer paid), `4067`.
+**Permission:** `payments.edit-deal` (dealer app only).
+
+Sets payment terms; send only what changes. **Body:** `processId`, `purchasePendingNote?` (≤ 255, `null` clears), `salePaymentMode?` (`FULL` | `PARTIAL` | `FINANCE` | `null`), `saleDueDate?` (`YYYY-MM-DD` | `null`), `financeBankId?`, `financeLoanAmount?`. A mode other than `FINANCE` clears the bank and loan. `FINANCE` needs the sale price, an active bank of this dealer and a loan ≤ the sale price. **Response:** same as GET. **Errors:** `4309` (invalid finance terms), `4301` (bank not found), `4312` (bank deactivated), `4308` (conflicts with recorded payments: bank money already received, loan below it, or buyer share below what the buyer paid), `4250`.
 
 ### GET /api/v1/process-payments/pending?party=
+
+**Permission:** `payments.view` (dealer app only).
 
 One pending list of the dealer: `party=SELLER` (I have to pay), `BUYER` (buyers have to pay), `BANK` (banks have to pay). **Query:** `search?` (registration, seller/buyer name or mobile), `bankId?` (BANK only), `overdueOnly?` (`true`), `page?`, `limit?` (≤ 100). Sorted overdue first, then earliest due date, then oldest deal. **Response:** `{ data: Row[], meta, totals: { count, amount, overdueCount, overdueAmount } }` (totals cover the whole filtered list). **Row:** `processId`, `registrationNumber`, `vehicle` ("Make Model"), `processDate`, `status`, `party`, `personName`, `mobileNumber` (seller for SELLER, buyer otherwise), `bank` (`{ bankId, name }` for BANK), `agreed` (purchase price / buyer's share / loan), `paid`, `pending`, `dueDate` (BUYER), `overdue`, `note` (SELLER hold-back reason).
 
 ### GET /api/v1/process-payments/overview
 
+**Permission:** `payments.view` (dealer app only).
+
 Dealer-wide totals for the dashboard. **Response:** `{ toPay: { count, amount }, fromBuyers: { count, amount, overdueCount, overdueAmount }, fromBanks: { count, amount } }`.
 
 ### On `GET /api/v1/vehicle-processes`
 
-For a dealer user with `payments.view`, every row also carries `paymentStatus` (`NONE` | `SETTLED` | `PENDING` | `OVERDUE`); for everyone else the field is absent. Changing `purchasePrice`/`salePrice` through `PATCH /api/v1/vehicle-processes/:id` is refused with `4308` when the new price is below money already recorded against it (or would be cleared while payments or finance depend on it).
+For a dealer user allowed `payments.view`, every row also carries `paymentStatus` (`NONE` | `SETTLED` | `PENDING` | `OVERDUE`); for everyone else the field is absent. Changing `purchasePrice`/`salePrice` through `PATCH /api/v1/vehicle-processes/:id` is refused with `4308` when the new price is below money already recorded against it (or would be cleared while payments or finance depend on it).
 
 ---
 
 ## Dealer Banks
 
-A dealer's banks and finance companies for financed sales, each with its loans (the FINANCE processes) and the payments received from it. One bank payment (**settlement**) can cover **several vehicles**, paying the whole remaining loan of each or **part** of it. **Auth:** as Process Payments (`payments.view` / `payments.manage`).
+A dealer's banks and finance companies for financed sales, each with its loans (the FINANCE processes) and the payments received from it. One bank payment (**settlement**) can cover **several vehicles**, paying the whole remaining loan of each or **part** of it. **Auth:** JWT + a permission on the dealer-only **`banks`** page (`banks.list`, `banks.view`, `banks.create`, `banks.update`, `banks.delete`, `banks.settle`, `banks.void`; see each endpoint). Agents are always refused (`4250`).
 
 **Bank object:** `bankId`, `name` (unique per dealer, ignoring case), `branch`, `contactName`, `contactNumber`, `note`, `isActive`, `createdAt`, `stats: { loanCount, pendingCount, loanAmount, received, pending }`.
 
 ### GET /api/v1/dealer-banks
 
+**Permission:** `banks.list` (dealer app only).
+
 The banks with their totals, by name. **Query:** `includeInactive?` (`true`). **Response:** `Bank[]`.
 
 ### GET /api/v1/dealer-banks/ddl
+
+**Permission:** any of `banks.list`, `payments.view` (dealer app only; payment forms use this picker).
 
 Active banks for pickers: `[{ bankId, name }]`.
 
 ### GET /api/v1/dealer-banks/:id
 
+**Permission:** `banks.view` (dealer app only).
+
 A bank's page. **Response:** Bank + `loans` (unsettled first: `processId`, `registrationNumber`, `vehicle`, `buyerName`, `processDate`, `soldDate` (sale day, or `null` if never marked Sold), `salePrice`, `loanAmount`, `received`, `pending`, `state` = `PENDING` | `PART_PAID` | `SETTLED`) + `settlements` (newest first: `settlementId`, `paidOn`, `method`, `reference`, `note`, `total`, `createdAt`, `voided`, `voidedAt`, `voidReason`, `lines: [{ paymentId, processId, registrationNumber, amount }]`). **Errors:** `4301`.
 
 ### POST /api/v1/dealer-banks
+
+**Permission:** `banks.create` (dealer app only).
 
 **Body:** `name` (required, ≤ 150), `branch?`, `contactName?`, `contactNumber?` (≤ 20), `note?` (≤ 500). **Response (201):** Bank. **Errors:** `4310` (name already used).
 
 ### PATCH /api/v1/dealer-banks/:id
 
+**Permission:** `banks.update` (dealer app only).
+
 Edits fields, or `isActive: false` to deactivate (it keeps its loans and payments but can't be chosen for a new financed sale). **Response:** the bank's page object. **Errors:** `4301`, `4310`.
 
 ### DELETE /api/v1/dealer-banks/:id
+
+**Permission:** `banks.delete` (dealer app only).
 
 Only for a bank that was never used. **Errors:** `4301`, `4311` (has loans or payments — deactivate instead).
 
 ### POST /api/v1/dealer-banks/:id/settlements
 
+**Permission:** `banks.settle` (dealer app only).
+
 Records one payment from the bank. **Body:** `paidOn`, `method?`, `reference?` (UTR / cheque no., ≤ 100), `note?`, `lines: [{ processId, amount }]` (1–100 vehicles, each financed by this bank; amount ≤ its pending loan). **Response (201):** the bank's page object. **Errors:** `4305` (vehicle not financed by this bank), `4304` (more than pending), `4313` (vehicle listed twice), `4050`, `4301`.
 
 ### POST /api/v1/dealer-banks/settlements/:settlementId/void
+
+**Permission:** `banks.void` (dealer app only).
 
 Voids a bank payment and all its vehicle lines. **Body:** `reason`. **Response:** the bank's page object. **Errors:** `4302` (not found), `4314` (already voided).
 
@@ -2967,6 +3672,8 @@ All columns are **required** (non-null). `kind` distinguishes document scans (`D
 
 ### POST /api/v1/process-upload-photos
 
+**Permission:** `vehicle-photos.upload` when `kind` is `VEHICLE`, else `vehicle-documents.upload`.
+
 **Body:** `processId`, `category`, `imageName` (strings, max 255), and optional **`kind`** (`DOCUMENT` | `VEHICLE`, default `DOCUMENT`). Optional **`dealerId`** for **`ADMIN`**.
 
 The freshly-uploaded flat `imageName` key is **relocated into the process folder** `"{registrationNumber}_{processId}/<uuid>.<ext>"` and the stored key is that folder-scoped value. When **`kind: "VEHICLE"`**, the process may hold **at most 5** vehicle photos — creating a 6th returns **409 `4114`**. The **first** vehicle photo on a process is **auto-starred** (becomes the primary/profile photo, `isStarred: true`); a process holds **at most one** starred vehicle photo.
@@ -2976,6 +3683,8 @@ The freshly-uploaded flat `imageName` key is **relocated into the process folder
 ---
 
 ### POST /api/v1/process-upload-photos/bulk
+
+**Permission:** `vehicle-documents.upload` (bulk rows are always documents).
 
 **Body:** `items` — non-empty array of `{ processId, category, imageName }`. Each `processId` is checked against the same dealer scope. Optional **`dealerId`** for **`ADMIN`**. Bulk items are always `kind: "DOCUMENT"` (use the single create for vehicle photos).
 
@@ -2987,6 +3696,8 @@ The freshly-uploaded flat `imageName` key is **relocated into the process folder
 
 ### GET /api/v1/process-upload-photos?processId=
 
+**Permission:** any of `vehicle-documents.view`, `vehicle-photos.view`.
+
 **Query:** `processId` (required). Optional **`dealerId`** for **`ADMIN`**.
 
 **Response:** `data` is an array (each row includes `kind` and `isStarred`) ordered by `createdAt` ascending.
@@ -2995,6 +3706,8 @@ The freshly-uploaded flat `imageName` key is **relocated into the process folder
 
 ### GET /api/v1/process-upload-photos/:id
 
+**Permission:** any of `vehicle-documents.view`, `vehicle-photos.view`.
+
 **Path:** `id` = `processUploadPhotoId`. Optional **`dealerId`** query for **`ADMIN`**.
 
 **Error codes:** `4056` — not found; `4034`; `4032`–`4033`, `4226`.
@@ -3002,6 +3715,8 @@ The freshly-uploaded flat `imageName` key is **relocated into the process folder
 ---
 
 ### PATCH /api/v1/process-upload-photos/:id
+
+**Permission:** by the stored row's kind: a document needs `vehicle-documents.replace`, a vehicle photo `vehicle-photos.upload`.
 
 **Body:** `category`, `imageName` (both required). Optional **`dealerId`** query for **`ADMIN`**.
 
@@ -3012,6 +3727,8 @@ Replaces the photo. When `imageName` is a **new** flat upload key (different fro
 ---
 
 ### PATCH /api/v1/process-upload-photos/:id/star
+
+**Permission:** `vehicle-photos.set-profile`.
 
 **Path:** `id` = `processUploadPhotoId`. No body. Optional **`dealerId`** query for **`ADMIN`**.
 
@@ -3024,6 +3741,8 @@ Marks a **`VEHICLE`-kind** photo as the process's **starred** (primary/profile) 
 ---
 
 ### DELETE /api/v1/process-upload-photos/:id
+
+**Permission:** by the stored row's kind: a document needs `vehicle-documents.delete`, a vehicle photo `vehicle-photos.delete`.
 
 **Moves the photo to the process's Bin** (document or vehicle photo). It leaves the Documents / Vehicle Photos lists, but its **file is kept**, and it can be restored for **7 days** (see **Photo Bin** below); after that it is deleted for good together with its file. Optional **`dealerId`** query (agents managing a dealer; **`ADMIN`**). If it was the **starred** vehicle photo, the **oldest remaining** vehicle photo on the process is **auto-promoted** to starred (so a process with any vehicle photos always keeps exactly one primary).
 
@@ -3040,6 +3759,8 @@ Each process has its own Bin, shown as the **Bin** tab on the vehicle details pa
 Stored in **`process_upload_photo_bin`** (Prisma `ProcessUploadPhotoBin`): the same `processUploadPhotoId`, `processId`, `category`, `imageName`, `kind`, `personId`, plus `originalCreatedAt` and `deletedAt`.
 
 #### GET /api/v1/process-upload-photos/bin?processId=
+
+**Permission:** `photo-bin.view`.
 
 **Query:** `processId` (required, UUID), optional `dealerId`.
 
@@ -3067,6 +3788,8 @@ Stored in **`process_upload_photo_bin`** (Prisma `ProcessUploadPhotoBin`): the s
 
 #### POST /api/v1/process-upload-photos/bin/:id/restore
 
+**Permission:** `photo-bin.restore`.
+
 **Path:** `id` = `processUploadPhotoId`. **Body (optional):** `{ "category": "RC Book (2)" }` — a new name to restore it under (trimmed, 1–255 characters). Send `{}` to keep the old name.
 
 Puts the photo back into Documents / Vehicle Photos with the **same id** and its **original `createdAt`** (so it returns to its old place). A restored vehicle photo is not starred; if the process has no starred vehicle photo it becomes the starred one.
@@ -3079,6 +3802,8 @@ Puts the photo back into Documents / Vehicle Photos with the **same id** and its
 **Error codes:** `4119` — document name already used; `4114` — 5 vehicle photos already; `4120` (**404**) — no longer in the Bin (restored, deleted or purged); `4050`; `4034`; `4220` — invalid `category`; `4032`–`4033`, `4226`.
 
 #### DELETE /api/v1/process-upload-photos/bin/:id
+
+**Permission:** `photo-bin.delete-forever`.
 
 Deletes a binned photo **for good**, and its file when no other live or binned photo uses the same file key.
 
@@ -3113,6 +3838,8 @@ Tasks tied to a **vehicle process**. **Dealer scope** matches other process reso
 
 ### POST /api/v1/process-tasks
 
+**Permission:** `task-board.create` (dealer) · `vehicle-tasks.create` (agent).
+
 **Body:** `processId`, `taskName`, `taskDate` (ISO string), optional `assignUserId` (UUID or `null`), optional `status` (string, max 50; defaults to `To-Do` — e.g. `To-Do` / `In Progress` / `Done`). Optional **`dealerId`** for **`ADMIN`**.
 
 `completedAt` is set automatically when the initial `status` is a done column for the dealer (see above).
@@ -3123,6 +3850,8 @@ Tasks tied to a **vehicle process**. **Dealer scope** matches other process reso
 
 ### GET /api/v1/process-tasks?processId=
 
+**Permission:** `task-board.view` (dealer) · `vehicle-tasks.view` (agent).
+
 **Query:** `processId` (required). Optional **`dealerId`** for **`ADMIN`**.
 
 **Response:** `data` is an array ordered by `taskDate`, then `createdAt`.
@@ -3131,6 +3860,8 @@ Tasks tied to a **vehicle process**. **Dealer scope** matches other process reso
 
 ### GET /api/v1/process-tasks/board
 
+**Permission:** `task-board.view` (dealer) · `vehicle-tasks.view` (agent).
+
 Dealer-wide **task board** (Jira-like) across all of the dealer's vehicle processes. Returns open tasks plus tasks completed within the **last 15 days** (tasks whose `completedAt` is older than 15 days are excluded).
 
 **Query (all optional):**
@@ -3138,6 +3869,8 @@ Dealer-wide **task board** (Jira-like) across all of the dealer's vehicle proces
 - `assignUserId` (UUID) — filter to one assignee.
 - `mine` (boolean, `true`/`false`) — when `true`, filter to the caller (`assignUserId` = the caller's user id); overrides `assignUserId`.
 - `status` (string) — filter to one task-board column.
+
+**Employee scoping:** a dealer member without `task-board.view-all` is forced to `mine=true` (only their own tasks), whatever the client sends. The owner and the super admin have it; agent callers are not affected.
 
 **Response:** `data` is an array ordered by `createdAt` **descending** (last-created task first); each item:
 
@@ -3160,6 +3893,8 @@ Dealer-wide **task board** (Jira-like) across all of the dealer's vehicle proces
 
 ### GET /api/v1/process-tasks/history
 
+**Permission:** `task-board.view` (dealer) · `vehicle-tasks.view` (agent).
+
 Dealer-wide **completed-task history** across all of the dealer's vehicle processes — **all-time** (not the 15-day board window), **paginated**, newest completion first. Only tasks with a non-null `completedAt` are returned.
 
 **Query (all optional):**
@@ -3168,7 +3903,7 @@ Dealer-wide **completed-task history** across all of the dealer's vehicle proces
 - `mine` (boolean, `true`/`false`) — when `true`, filter to the caller (`assignUserId` = the caller's user id); overrides `assignUserId`.
 - `page`, `limit` — pagination (`page` ≥ 1, `limit` 1–100, default 10).
 
-**Employee scoping:** a non-owner dealer user without the `tasks.viewAll` capability is forced to `mine=true` (sees only their own completed tasks), regardless of the client-sent `mine`. Owner, agent, and super-admin callers are unaffected.
+**Employee scoping:** a dealer member without `task-board.view-all` ("View everyone's tasks") is forced to `mine=true` (sees only their own completed tasks), regardless of the client-sent `mine`. The owner and the super admin have it; agent callers are not affected.
 
 **Response (200, paginated):** `data.data` is an array ordered by `completedAt` DESC, with `data.meta` = `{ total, page, limit, totalPages }`. Each item uses the board card shape:
 
@@ -3191,6 +3926,8 @@ Dealer-wide **completed-task history** across all of the dealer's vehicle proces
 
 ### GET /api/v1/process-tasks/:id
 
+**Permission:** `task-board.view` (dealer) · `vehicle-tasks.view` (agent).
+
 **Path:** `id` = `processTaskId`. Optional **`dealerId`** query for **`ADMIN`**.
 
 **Error codes:** `4057` — not found; `4034`; `4032`–`4033`, `4226`.
@@ -3198,6 +3935,8 @@ Dealer-wide **completed-task history** across all of the dealer's vehicle proces
 ---
 
 ### PATCH /api/v1/process-tasks/:id
+
+**Permission:** `task-board.update` (dealer) · `vehicle-tasks.update` (agent).
 
 **Body:** `taskName`, `taskDate`, optional `assignUserId` (UUID or `null` to clear), optional `status` (string, max 50). Optional **`dealerId`** query for **`ADMIN`**.
 
@@ -3209,6 +3948,8 @@ Dealer-wide **completed-task history** across all of the dealer's vehicle proces
 
 ### DELETE /api/v1/process-tasks/:id
 
+**Permission:** `task-board.delete` (dealer) · `vehicle-tasks.delete` (agent).
+
 Optional **`dealerId`** query for **`ADMIN`**.
 
 **Error codes:** `4057`, `4034`, `4032`–`4033`, `4226`.
@@ -3216,6 +3957,8 @@ Optional **`dealerId`** query for **`ADMIN`**.
 ---
 
 ### GET /api/v1/process-tasks/:id/comments
+
+**Permission:** `task-board.view` (dealer) · `vehicle-tasks.view` (agent).
 
 The **shared comment thread** for a task (oldest first) — the per-task equivalent of the process comment thread. The dealer's team (owner + employees) and the managing agent read and post to the same thread.
 
@@ -3246,6 +3989,8 @@ The **shared comment thread** for a task (oldest first) — the per-task equival
 
 ### POST /api/v1/process-tasks/:id/comments
 
+**Permission:** `task-board.comment` (dealer) · `vehicle-tasks.update` (agent).
+
 Post a comment to a task's shared thread. `authorUserId` and `authorRole` are derived from the token (not the body).
 
 **Auth:** Bearer token required (same access rule as the GET above).
@@ -3266,6 +4011,8 @@ Post a comment to a task's shared thread. `authorUserId` and `authorRole` are de
 
 ### PATCH /api/v1/process-tasks/:id/comments/:commentId
 
+**Permission:** `task-board.comment` (dealer) · `vehicle-tasks.update` (agent).
+
 Edit a comment's body. **Author-only** — you may edit only your own comment. `updatedAt` advances; clients show "(edited)" when it is meaningfully later than `createdAt`.
 
 **Auth:** Bearer token required (same task access rule as the thread GET).
@@ -3281,6 +4028,8 @@ Edit a comment's body. **Author-only** — you may edit only your own comment. `
 ---
 
 ### DELETE /api/v1/process-tasks/:id/comments/:commentId
+
+**Permission:** `task-board.comment` (dealer) · `vehicle-tasks.update` (agent).
 
 Delete a comment. The **author** may delete their own; a **super-admin** may delete any (moderation).
 
@@ -3311,163 +4060,6 @@ Delete a city by ID.
 **Auth:** Bearer token required.
 
 **Error codes:** `4049` — city not found.
-
----
-
-## Roles (RBAC)
-
-Tenant-scoped roles. **`roleName` is unique per `typeId`** (composite unique in DB). All create/update body fields are required.
-
-**Auth:** Bearer token required for all endpoints below.
-
-### POST /api/v1/roles
-
-**Request body (JSON):**
-
-| Field     | Type   | Required | Notes                          |
-|----------|--------|----------|--------------------------------|
-| roleName | string | Yes      | Max 255; unique per `typeId`   |
-| roleType | string | Yes      | `DEALER` or `AGENT`            |
-| typeId   | uuid   | Yes      | Dealer id or agent id (tenant) |
-
-**Response (201):** `data` is the created role (`roleId`, `roleName`, `roleType`, `typeId`, `createdAt`, `updatedAt`).
-
-**Error codes:** `4091` — same `roleName` already exists for this `typeId`.
-
----
-
-### GET /api/v1/roles
-
-List roles for one tenant.
-
-**Query params:**
-
-| Param    | Type   | Required | Notes                    |
-|----------|--------|----------|--------------------------|
-| typeId   | uuid   | Yes      | Tenant to list roles for |
-| roleType | string | No       | `DEALER` or `AGENT` filter |
-| page     | number | No       | Pagination               |
-| limit    | number | No       | Pagination               |
-
-**Response (200):** `data` is `{ data: Role[], meta: PaginationMeta }`.
-
----
-
-### GET /api/v1/roles/:id
-
-**Path params:** `id` — role UUID.
-
-**Error codes:** `4041` — role not found.
-
----
-
-### PATCH /api/v1/roles/:id
-
-Full update; **body** same shape as POST (all fields required).
-
-**Error codes:** `4041` — not found; `4091` — duplicate name for target `(typeId, roleName)`.
-
----
-
-### DELETE /api/v1/roles/:id
-
-**Error codes:** `4041` — role not found.
-
----
-
-## RBAC navigation (modules, pages, actions)
-
-Sync endpoints follow the same pattern as **Dealer Task Statuses**: send the full list for a scope; rows with an id are updated, rows without id are created, and **rows missing from the payload are deleted** (cascades to children / permissions). **`sortOrder` is not sent by the client** — it is set from the **array index** (0-based) on each sync.
-
-**Auth:** Bearer token required for all endpoints in this section.
-
-### GET /api/v1/rbac/catalog
-
-Returns all modules for one app surface with nested pages and actions, ordered by `sortOrder`.
-
-**Query params:**
-
-| Param       | Type   | Required | Notes        |
-|------------|--------|----------|--------------|
-| moduleType | string | Yes      | `DEALER` or `AGENT` |
-
-**Response (200):** `data` is an array of modules; each module has `pages[]`, each page has `actions[]`.
-
----
-
-### POST /api/v1/rbac/modules/sync
-
-Replaces **all modules** for the given `moduleType`. Modules not included in `modules` are **deleted** (pages and actions under them cascade).
-
-**Request body:**
-
-| Field       | Type   | Required | Notes |
-|------------|--------|----------|--------|
-| moduleType | string | Yes      | `DEALER` or `AGENT` |
-| modules    | array  | Yes      | Min length 1 |
-
-Each item:
-
-| Field       | Type   | Required | Notes |
-|------------|--------|----------|--------|
-| moduleId   | uuid   | No       | If present → update; if absent → create |
-| moduleName | string | Yes      | Unique per `moduleType` (`@@unique([moduleType, moduleName])`) |
-| description| string | No       | Nullable |
-
-**Response (200):** `data` is the resulting `Module[]` after sync.
-
-**Error codes:** `4221` — empty array; `4222` — duplicate `moduleName` in payload; `4042` — `moduleId` not found; `4008` — id not for this `moduleType`; `4092` — unique constraint (name conflict).
-
----
-
-### POST /api/v1/rbac/pages/sync
-
-Replaces **all pages** under one module.
-
-**Request body:**
-
-| Field    | Type | Required | Notes |
-|---------|------|----------|--------|
-| moduleId   | uuid   | Yes | Target module |
-| pages      | array  | Yes | Can be empty (deletes all pages) |
-
-Each item:
-
-| Field       | Type   | Required | Notes |
-|------------|--------|----------|--------|
-| pageId     | uuid   | No       | If present → update; if absent → create |
-| pageName   | string | Yes      | |
-| slug       | string | Yes      | Unique per `moduleId` (URL-safe slug) |
-| description| string | No       | Nullable |
-
-**Response (200):** `data` is `Page[]`.
-
-**Error codes:** `4223` — duplicate `slug` in payload; `4042` — module not found; `4043` / `4009` — page id invalid or wrong module; `4093` — slug conflict.
-
----
-
-### POST /api/v1/rbac/page-actions/sync
-
-Replaces **all actions** under one page.
-
-**Request body:**
-
-| Field     | Type   | Required | Notes |
-|----------|--------|----------|--------|
-| pageId   | uuid   | Yes | Target page |
-| actions  | array  | Yes | Can be empty (deletes all actions) |
-
-Each item:
-
-| Field       | Type   | Required | Notes |
-|------------|--------|----------|--------|
-| actionId   | uuid   | No       | If present → update; if absent → create |
-| actionName | string | Yes      | Unique per `pageId` (e.g. `VIEW`, `CREATE`) |
-| label      | string | No       | Nullable |
-
-**Response (200):** `data` is `PageAction[]`.
-
-**Error codes:** `4224` — duplicate `actionName` in payload; `4043` — page not found; `4044` / `4013` — action id invalid or wrong page; `4094` — name conflict.
 
 ---
 
@@ -3560,7 +4152,7 @@ Create a new agent. **Super-admin only** (`4038`).
 
 ### POST /api/v1/agents/with-user
 
-Create a **brand-new verified user** and link them to an agent in one call (super-admin onboarding of an agent owner). The user is created with `emailVerified = true` and a bcrypt-hashed password. **Unscoped** like `POST /agents` — `agentId` comes from the body.
+Create a **brand-new verified user** and link them to an agent in one call (super-admin onboarding of an agent owner). The user is created with `emailVerified = true` and a bcrypt-hashed password. The link becomes the agent's **owner** (`isOwner: true`) when the agent has no owner yet; otherwise it is created as staff. **Unscoped** like `POST /agents` — `agentId` comes from the body.
 
 **Auth:** Bearer token required.
 
@@ -3603,6 +4195,8 @@ Returns the **caller agent's own** profile, resolved from the token (no path id)
 ---
 
 ### PATCH /api/v1/agents/me
+
+**Permission:** `settings.edit-profile`.
 
 The agent edits **their own** profile. Same body fields as create **except `isSubscribe`**, which is never accepted here and is preserved server-side (only a super-admin may change it via the subscription route). Uniqueness for `emailId` / `mobileNo` / `whatsappNo` is enforced against other agents.
 
@@ -3688,41 +4282,23 @@ Delete an agent by ID. **Super-admin only** (`4038`).
 
 ## Agent users
 
-Links a **user** to **exactly one agent** across the system: **`userId` is globally unique** in `agent_wise_user`. **Agent-scoped** — the agent is resolved from the JWT (or explicit `agentId` for `ADMIN`).
+Links a **user** to **exactly one agent** across the system: **`userId` is globally unique** in `agent_wise_user`. This row is the agent firm's **team member** (owner or staff). **Agent-scoped** — the agent is resolved from the JWT (or explicit `agentId` for `ADMIN`). The member's role and one-off permissions are managed with [`/access/members`](#access-roles--permissions).
 
 **Auth:** Bearer JWT required.
 
 ### Model (Prisma `AgentWiseUser`, table `agent_wise_user`)
 
-- `awuId` (UUID, PK; column `awu_id`)
+- `awuId` (UUID, PK; column `awu_id`) — the `memberId` in `/access/members`
 - `userId` (FK to `User`, **globally unique** in this table), `agentId` (FK to `Agent`)
+- `isOwner` (bool, default `false`) — the agent firm's own login (full access to every switched-on page and action, manages the team and roles). Set for the login that self-registers the agent, the invited agent's first login (`POST /agent-invitations/accept/:token`), and `POST /agents/with-user` when the agent has no owner yet. A firm can have **several owners**: an owner (or the super admin) adds one with `POST /access/members` (`isOwner: true`) or turns a member into one with `PUT /access/members/:memberId/owner`.
+- `accessRoleId` (FK to `Role`, nullable, `onDelete: Restrict`) — the member's access role. `null` = the agent's built-in **Staff** role.
 - `createdAt`, `updatedAt`
 
-**Response shape:** rows include nested `user` (`userId`, `userName`, `emailId`, `mobileNo` only; no password).
+**Response shape:** rows include `isOwner` and nested `user` (`userId`, `userName`, `emailId`, `mobileNo` only; no password).
 
----
+**Team guards:** an owner's link cannot be deleted (**403 `4256`** `An owner cannot be removed. Take away their owner access first.`); a member cannot delete their own link (**403 `4260`** `You cannot remove yourself`).
 
-### POST /api/v1/agent-wise-users
-
-Link an existing user to the agent. Enforces the cross-persona rule: a user already linked to a **dealer** cannot be linked to an agent.
-
-**Body:** `userId` (UUID, required). **`agentId` optional** — from JWT for non-admin; **`ADMIN` must send `agentId`**.
-
-**Response (201):** the created assignment row with nested `user`.
-
-**Error codes:** `4044` — agent not found; `4045` — user not found; `4106` — user already linked to an agent; `4097` — user already linked to a dealer (the other persona); `4035`–`4036`, `4226` — agent scope.
-
----
-
-### POST /api/v1/agent-wise-users/with-user
-
-Create a **brand-new verified user** and link them to the agent in one call (so an agent can add a staff sub-user who can log in immediately). The user is created with `emailVerified = true` and a bcrypt-hashed password.
-
-**Body:** `userName`, `emailId` (valid email), `mobileNo`, `password` (min 8). **`agentId` optional** — from JWT for non-admin; **`ADMIN` must send `agentId`**.
-
-**Response (201):** the created assignment row with nested `user`.
-
-**Error codes:** `4044` — agent not found; `4091` — email already exists; `4106` — user already linked to an agent; `4035`–`4036`, `4226` — agent scope.
+**Adding a member** is [`POST /access/members`](#post-apiv1accessmembers) (email confirmed with a code first, then a role or owner). The old `POST /agent-wise-users`, `POST /agent-wise-users/with-user` and `PATCH /agent-wise-users/:id` were **removed** (2026-12) and now answer 404.
 
 ---
 
@@ -3742,21 +4318,15 @@ Create a **brand-new verified user** and link them to the agent in one call (so 
 
 ---
 
-### PATCH /api/v1/agent-wise-users/:id
-
-**Body:** `userId` (UUID; replaces the linked user). `agentId` is not changed.
-
-**Error codes:** `4053` — assignment not found; `4045` — user not found; `4106` — user already linked to an agent; `4037`, `4035`.
-
----
-
 ### DELETE /api/v1/agent-wise-users/:id
+
+**Permission:** `team.remove-member`.
 
 **Path:** `id` = `awuId`.
 
 **Response (200):** `data` is `{}`.
 
-**Error codes:** `4053` — assignment not found; `4037`, `4035`.
+**Error codes:** `4053` — assignment not found; `4037`, `4035`; `4256` (403) — an owner cannot be removed (take away their owner access first); `4260` (403) — you cannot remove yourself.
 
 ---
 
@@ -3778,6 +4348,8 @@ Per-agent kanban statuses for RTO work (mirror **Dealer Task Statuses**). **`sta
 ---
 
 ### POST /api/v1/agent-statuses
+
+**Permission:** `settings.manage-statuses` (agent app only).
 
 Sync all statuses for an agent in a single request. This endpoint **creates, updates, deletes, and reorders** statuses for the agent (same semantics as dealer task status sync).
 
@@ -3808,6 +4380,8 @@ Each `statusData` item: `statusId` (UUID, optional — present → update, absen
 ---
 
 ### PUT /api/v1/agent-statuses/order
+
+**Permission:** `settings.manage-statuses` (agent app only).
 
 Update `statusRank` for multiple statuses for an agent in one request. Only reorders; does not create, delete, or rename.
 
@@ -3860,6 +4434,8 @@ The **agent** equivalent of **Dealer-wise upload categories**: an agent's own se
 
 **Auth:** Bearer JWT required. **Agent-scoped** — the agent is resolved from the JWT (or explicit `agentId` for `ADMIN`).
 
+**Permission:** `settings.manage-documents` for `POST /`, `PUT /order`, `PATCH /:id` and `DELETE /:id`. The GET routes have no gate.
+
 Endpoints (identical shapes to the dealer-wise slice, with `awucId`/`agentId` in place of `dwucId`/`dealerId`; `/order` and `/view-in-step` are declared before `/:id`):
 
 | Method / path | Purpose |
@@ -3893,6 +4469,8 @@ The cap is **enforced**: any action that newly consumes a slot (a fresh grant, a
 ---
 
 ### POST /api/v1/dealer-agents
+
+**Permission:** `agents.add` (dealer app only).
 
 Grant agent-site access to an agent for the calling dealer. Upserts an **ACTIVE `DEALER_GRANT`** (re-activating a previously revoked row). The cap is **enforced** (`4231`) when the grant would newly consume a slot; re-granting an agent that is already an ACTIVE `DEALER_GRANT` is idempotent and never blocked.
 
@@ -3931,6 +4509,8 @@ Grant agent-site access to an agent for the calling dealer. Upserts an **ACTIVE 
 
 ### GET /api/v1/dealer-agents/search
 
+**Permission:** `agents.add` (dealer app only).
+
 Search agents the calling dealer could grant (partial, case-insensitive match on email / mobile / whatsapp / agentName / firmName / displayName), **excluding** agents already an ACTIVE grant of the caller. Backs the dealer's "Add agent" search box.
 
 **Auth:** Bearer token required.
@@ -3954,6 +4534,8 @@ Search agents the calling dealer could grant (partial, case-insensitive match on
 ---
 
 ### GET /api/v1/dealer-agents/switch-preview
+
+**Permission:** `agents.switch` (dealer app only).
 
 Preview what a switch off an agent would touch: the agent's **OPEN** assignments (which will be auto-completed) and the current khata **balance** (which can be settled or kept). See [`POST /switch`](#post-apiv1dealer-agentsswitch).
 
@@ -3991,6 +4573,8 @@ Preview what a switch off an agent would touch: the agent's **OPEN** assignments
 ---
 
 ### POST /api/v1/dealer-agents/switch
+
+**Permission:** `agents.switch` (dealer app only).
 
 Atomically switch the dealer **off** an agent (optionally **onto** a replacement) in one transaction: **(1)** if `settleDecision = SETTLE` and the balance ≠ 0, post a balancing `"Settlement on agent switch"` ledger entry (history preserved — nothing deleted); **(2)** mark every OPEN assignment for the pair `COMPLETED`; **(3)** revoke the old grant; **(4)** if `newAgentId` is given, grant it — after the revoke, so the freed slot counts against the cap. The plain `DELETE /:id` remains for a raw revoke; this is the guided flow.
 
@@ -4069,6 +4653,8 @@ List the calling dealer's **ACTIVE** grants (newest first), each with a compact 
 
 ### DELETE /api/v1/dealer-agents/:id
 
+**Permission:** `agents.remove` (dealer app only).
+
 Revoke a grant (sets `status = REVOKED`). The grant must belong to the calling dealer.
 
 **Auth:** Bearer token required.
@@ -4099,6 +4685,8 @@ The **management** endpoints (create/list/resend/cancel) require a dealer JWT; t
 ---
 
 ### POST /api/v1/agent-invitations
+
+**Permission:** `agents.add` (dealer app only).
 
 Invite a new agent by email. Enforces the dealer's agent cap (`4231`); rejects an email/mobile that already belongs to an agent (`4112` — steer to search + grant) or another account (`4091`). Creates a PENDING row and emails the onboarding link `${FRONTEND_URL}/agent-onboarding/<token>`.
 
@@ -4135,6 +4723,8 @@ Invite a new agent by email. Enforces the dealer's agent cap (`4231`); rejects a
 
 ### GET /api/v1/agent-invitations
 
+**Permission:** `agents.list` (dealer app only).
+
 List the calling dealer's **PENDING** invitations (newest first). `data` is an array of invitations (without `tokenHash`).
 
 **Auth:** Bearer token required (dealer scope).
@@ -4142,6 +4732,8 @@ List the calling dealer's **PENDING** invitations (newest first). `data` is an a
 ---
 
 ### POST /api/v1/agent-invitations/:id/resend
+
+**Permission:** `agents.add` (dealer app only).
 
 Regenerate the token + expiry of a PENDING invitation and re-send the email. `data` is the updated invitation (with the dev `inviteLink` in non-production).
 
@@ -4152,6 +4744,8 @@ Regenerate the token + expiry of a PENDING invitation and re-send the email. `da
 ---
 
 ### DELETE /api/v1/agent-invitations/:id
+
+**Permission:** `agents.add` (dealer app only).
 
 Cancel a PENDING invitation (soft — the row is retained as `CANCELLED`). `data` is the updated invitation.
 
@@ -4200,7 +4794,7 @@ Complete onboarding: atomically create the agent (+ seeded kanban statuses), a *
 }
 ```
 
-**Error codes:** `4061` — unknown token; `4110` — already used/cancelled; `4111` — expired; `4091` — email already an account (race with another signup).
+**Error codes:** `4061` — unknown token; `4110` — already used/cancelled; `4111` — expired; `4091` — email already an account (race with another signup); `4096` (409) — `This mobile number is already used by another login` (the mobile number is also a login name).
 
 ---
 
@@ -4224,6 +4818,8 @@ A **dealer** assigns a **vehicle process + chosen RTO service** to a granted **a
 
 ### POST /api/v1/process-assignments
 
+**Permission:** `rto-work.assign` (dealer app only); setting a cost also needs `rto-work.edit-cost`.
+
 Assign a vehicle process + **one or more** RTO services to a granted agent — **one assignment row is created per service**, all in one transaction. **Dealer-scoped.** The process must belong to the dealer, the dealer must hold a live (`ACTIVE`) grant for the agent, and every requested service must exist. Each new assignment's kanban column defaults to the agent's lowest-ranked status (or `null`). `assignedByUserId` is taken from the authenticated user.
 
 **Auth:** Bearer token required.
@@ -4240,7 +4836,7 @@ Assign a vehicle process + **one or more** RTO services to a granted agent — *
 | costDate   | string   | No       | ISO date — the ledger entry's book date (defaults to now) |
 | costNote   | string   | No       | Max 2000 — the ledger entry's description (defaults to `"Agent cost"`) |
 
-When `cost > 0`, a khata `CREDIT` ledger entry (dealer owes the agent) is posted **atomically per created service**, linked to each new assignment via `assignmentId`.
+When `cost > 0`, a khata `CREDIT` ledger entry (dealer owes the agent) is posted **atomically per created service**, linked to each new assignment via `assignmentId`. Without `rto-work.edit-cost` the caller's `cost`, `costDate` and `costNote` are ignored (the assignment is still created, with no cost).
 
 The `(processId, agentId, serviceId)` triple is unique. Services **already actively assigned** to that agent for the process are **skipped** (returned in `skippedServiceIds`); a triple whose assignment was previously **CANCELLED** is transparently **reactivated** (same `assignmentId`; its `createdAt` becomes the time of the re-assignment and any cost left from its earlier life is reversed). If **every** requested service is already live, `4230` is returned.
 
@@ -4264,19 +4860,23 @@ The `(processId, agentId, serviceId)` triple is unique. Services **already activ
 
 ### GET /api/v1/process-assignments?processId=
 
+**Permission:** `rto-work.view` (dealer app only).
+
 List the **non-cancelled** assignments for a vehicle process (oldest first). **Dealer-scoped** — the process must belong to the calling dealer.
 
 **Auth:** Bearer token required.
 
 **Query params:** `processId` (UUID, required).
 
-**Response (200):** `data` is an array of assignments (same nested shape as create, **including `cost`** — the current live ledger cost per assignment, or `null`). The cost is the latest live `CREDIT` linked to the assignment that the **dealer side posted in the assignment's own dealer↔agent book**; an entry in any other book, or a credit the agent posted against the job, is never shown here (it stays an ordinary ledger entry).
+**Response (200):** `data` is an array of assignments (same nested shape as create, **including `cost`** — the current live ledger cost per assignment, or `null`; also `null` when the caller has neither `rto-work.show-cost` nor `rto-work.edit-cost`). The cost is the latest live `CREDIT` linked to the assignment that the **dealer side posted in the assignment's own dealer↔agent book**; an entry in any other book, or a credit the agent posted against the job, is never shown here (it stays an ordinary ledger entry).
 
 **Error codes:** `4040` — process not found; `4034` — process belongs to another dealer; `4032`–`4033`, `4226` — dealer scope.
 
 ---
 
 ### PATCH /api/v1/process-assignments/:id/cost
+
+**Permission:** `rto-work.edit-cost` (dealer app only).
 
 Set / change / remove the **agent cost** recorded in the ledger for an assignment. **Dealer-scoped** — the assignment must belong to the calling dealer. Because the ledger is append-only, editing behaves as follows:
 
@@ -4308,6 +4908,8 @@ Set / change / remove the **agent cost** recorded in the ledger for an assignmen
 
 ### DELETE /api/v1/process-assignments/:id
 
+**Permission:** `rto-work.cancel` (dealer app only).
+
 Cancel a single assignment (sets `status = CANCELLED`). **Dealer-scoped** — the assignment must belong to the calling dealer.
 
 **Auth:** Bearer token required.
@@ -4321,6 +4923,8 @@ Cancel a single assignment (sets `status = CANCELLED`). **Dealer-scoped** — th
 ---
 
 ### GET /api/v1/process-assignments/by-agent/:agentId
+
+**Permission:** `agents.view` (dealer app only).
 
 List the work the **calling dealer** has assigned to **one agent**, paginated, newest first — one row per assignment (a process + one RTO service). Each row carries the RTO service, the **agent's own kanban status**, the live ledger **cost**, and a summary of the source vehicle process. **Dealer-scoped** — dealer resolved from the JWT. `CANCELLED` assignments and assignments whose process is in the recycle bin are left out. The dealer must have (or have had) a grant with the agent; it still works after the grant is revoked, so past work stays visible.
 
@@ -4368,7 +4972,7 @@ List the work the **calling dealer** has assigned to **one agent**, paginated, n
 ```
 
 - **`agentStatus`** — the agent's own status for this job, or `null` when the agent has not set one.
-- **`cost`** — the current live ledger cost of the assignment (same rule as `GET /process-assignments?processId=`), or `null`. Only a **dealer-posted** entry in the assignment's **own** dealer↔agent book counts.
+- **`cost`** — the current live ledger cost of the assignment (same rule as `GET /process-assignments?processId=`), or `null`. Only a **dealer-posted** entry in the assignment's **own** dealer↔agent book counts. `null` too when the caller may not see agent costs (`rto-work.show-cost` / `rto-work.edit-cost`).
 - **`process.status`** — the dealer's lifecycle status; `null` = open.
 - **`process.trackingNumber`** / **`process.hasReceipt`** — the RC-book tracking number the agent entered and whether the agent has uploaded an RTO receipt. The receipt file itself comes from `GET /vehicle-processes/:id/details`.
 - **`process.tags`** — ordered by `tagName`, `[]` when none. `process.vehicle` is `null` when the process has no vehicle.
@@ -4379,6 +4983,8 @@ List the work the **calling dealer** has assigned to **one agent**, paginated, n
 ---
 
 ### GET /api/v1/process-assignments/by-agent/:agentId/summary
+
+**Permission:** `agents.view` (dealer app only).
 
 Totals for **all** the work the calling dealer has assigned to one agent — the same rows as the list above, but independent of its `search` / `agentStatusId` / page. **Dealer-scoped.**
 
@@ -4401,7 +5007,7 @@ Totals for **all** the work the calling dealer has assigned to one agent — the
 }
 ```
 
-- **`totals.assignments`** — live assignments; **`processes`** — distinct vehicle processes among them; **`costedAssignments`** — how many carry a live cost; **`totalCost`** — the sum of those costs (always equals the sum of the list rows' `cost.amount`).
+- **`totals.assignments`** — live assignments; **`processes`** — distinct vehicle processes among them; **`costedAssignments`** — how many carry a live cost; **`totalCost`** — the sum of those costs (always equals the sum of the list rows' `cost.amount`), or **`null`** when the caller may not see agent costs (`rto-work.show-cost` / `rto-work.edit-cost`).
 - **`byStatus`** — every one of the agent's statuses in the agent's board order (**zero counts included**), followed by a `statusId: null` "No status" entry **only when** some assignment has no status. Its counts add up to `totals.assignments`.
 - **`grantStatus`** — whether the dealer's grant to the agent is still live.
 
@@ -4410,6 +5016,8 @@ Totals for **all** the work the calling dealer has assigned to one agent — the
 ---
 
 ### GET /api/v1/process-assignments/agent
+
+**Permission:** any of `assignments.list`, `dashboard.view`, `agent-board.view`, `ledger.view`.
 
 List the **caller agent's** non-cancelled assignments (newest first), optionally filtered to one source dealer. **Agent-scoped** — agent resolved from the JWT.
 
@@ -4425,19 +5033,23 @@ List the **caller agent's** non-cancelled assignments (newest first), optionally
 
 ### GET /api/v1/process-assignments/:id/details
 
+**Permission:** `assignments.view` (agent app only).
+
 Return the assignment, the **full vehicle-process detail** (same shape as `GET /vehicle-processes/:id/details` — vehicle, owner, buyer, references, photos with URLs), and the source dealer summary. **Agent-scoped** — the assignment must belong to the caller agent.
 
 **Auth:** Bearer token required.
 
 **Path params:** `id` = `assignmentId` (UUID).
 
-**Response (200):** `data` is `{ assignment, process, dealer }` where `assignment` carries `service` + `agentStatus`, `process` is the full process-detail DTO, and `dealer` is the source dealer summary (or `null`).
+**Response (200):** `data` is `{ assignment, process, dealer }` where `assignment` carries `service` + `agentStatus`, `process` is the full process-detail DTO, and `dealer` is the source dealer summary (or `null`). The vehicle is the dealer's, so **`process` never carries the dealer's money** for an agent: `process.purchasePrice` and `process.salePrice` are always `null` (the super admin sees them).
 
 **Error codes:** `4040` — assignment not found; `4037` — assignment belongs to another agent; `4035` — not linked to an agent.
 
 ---
 
 ### PATCH /api/v1/process-assignments/:id/agent-status
+
+**Permission:** any of `assignments.change-status`, `agent-board.move`.
 
 Move the caller agent's assignment into one of the agent's own kanban statuses. **Agent-scoped** — the assignment must belong to the caller agent, and the target status must belong to the same agent. Does not change the coarse `status`.
 
@@ -4478,6 +5090,8 @@ Name-only **placeholder dealers** owned by an agent (`Dealer` rows with `isPlace
 
 ### POST /api/v1/placeholder-dealers
 
+**Permission:** `dealers.create` (agent app only).
+
 Create a name-only placeholder dealer owned by the calling agent.
 
 **Auth:** Bearer token required.
@@ -4502,6 +5116,8 @@ Create a name-only placeholder dealer owned by the calling agent.
 
 ### GET /api/v1/placeholder-dealers
 
+**Permission:** any of `dealers.list`, `vehicles.list` (the vehicles screens pick a dealer from this list).
+
 List all placeholder dealers owned by the calling agent (newest first), each with its `connectedDealer` summary (or `null`). No pagination.
 
 **Auth:** Bearer token required.
@@ -4513,6 +5129,8 @@ List all placeholder dealers owned by the calling agent (newest first), each wit
 ---
 
 ### PATCH /api/v1/placeholder-dealers/:id
+
+**Permission:** `dealers.update` (agent app only).
 
 Update the name fields of a placeholder dealer owned by the calling agent. All body fields optional.
 
@@ -4530,6 +5148,8 @@ Update the name fields of a placeholder dealer owned by the calling agent. All b
 
 ### DELETE /api/v1/placeholder-dealers/:id
 
+**Permission:** `dealers.delete` (agent app only).
+
 Delete a placeholder dealer owned by the calling agent. **Blocked** when the placeholder has any vehicle processes attached.
 
 **Auth:** Bearer token required.
@@ -4543,6 +5163,8 @@ Delete a placeholder dealer owned by the calling agent. **Blocked** when the pla
 ---
 
 ### POST /api/v1/placeholder-dealers/:id/connect
+
+**Permission:** `dealers.connect` (agent app only).
 
 Connect a placeholder to a **real subscribed dealer** AND **migrate** everything the agent managed under the placeholder onto that real dealer — atomically. In one transaction it re-points the placeholder's `VehicleProcess`, `ProcessAssignment`, `ProcessReference`, and `DealerReference` rows to the real dealer (process children ride along via `processId`), **merges the placeholder's khata** into the real dealer's account (moves the `LedgerEntry` rows tagged with `sourceDealerId = placeholderId`, recomputes the account's running balance/totals, drops the emptied placeholder account), then creates/reactivates the `CONNECT` grant and sets `connectedDealerId`. Both the real dealer (on their own login) and the agent (via the CONNECT grant) then see the same data on the dealer's name.
 
@@ -4569,6 +5191,8 @@ Connect a placeholder to a **real subscribed dealer** AND **migrate** everything
 ---
 
 ### POST /api/v1/placeholder-dealers/:id/disconnect
+
+**Permission:** `dealers.connect` (agent app only).
 
 Disconnect a placeholder dealer from its real dealer. Clears `connectedDealerId` and revokes the `CONNECT` grant when one was present. **Migrated data stays with the real dealer** (disconnect does not un-migrate — the placeholder is left empty).
 
@@ -4639,6 +5263,8 @@ Other invariants:
 
 ### GET /api/v1/khata/accounts
 
+**Permission:** `ledger.view`.
+
 List the **caller's** khata accounts (a dealer caller → one per agent; an agent caller → one per dealer), newest-updated first (paginated). Each account carries a `counterparty` summary of the other party.
 
 **Auth:** Bearer token required. Persona from the token (see **Dual-persona**).
@@ -4685,6 +5311,8 @@ List the **caller's** khata accounts (a dealer caller → one per agent; an agen
 ---
 
 ### GET /api/v1/khata/accounts/:counterpartyId/statement
+
+**Permission:** `ledger.view`.
 
 Return the running-balance statement (account summary + ledger entries, newest first) for one dealer↔agent pair. **Reads do not require an active grant.**
 
@@ -4763,6 +5391,8 @@ Return the running-balance statement (account summary + ledger entries, newest f
 
 ### POST /api/v1/khata/entries
 
+**Permission:** `ledger.create`.
+
 Post a single credit/debit entry to the pair (caller + counterparty). Resolves the pair, asserts an `ACTIVE` grant, then writes the entry and updates the account atomically.
 
 **Auth:** Bearer token required. Persona from the token.
@@ -4833,6 +5463,8 @@ Post a single credit/debit entry to the pair (caller + counterparty). Resolves t
 
 ### POST /api/v1/khata/entries/:id/reverse
 
+**Permission:** `ledger.reverse`.
+
 Reverse a ledger entry the caller is a party to. Posts an **opposite-direction** counter-entry and stamps the original `isReversed: true` (the original is never hard-deleted). Either side of the pair may reverse a shared entry. Requires an `ACTIVE` grant.
 
 **Auth:** Bearer token required. Persona from the token.
@@ -4886,6 +5518,8 @@ Reverse a ledger entry the caller is a party to. Posts an **opposite-direction**
 ---
 
 ### POST /api/v1/khata/accounts/:counterpartyId/settle
+
+**Permission:** `ledger.settle`.
 
 Settle the pair by posting a balancing entry that drives `balance` toward `0`. Omit `amount` for a **full** settle; send a smaller `amount` for a **partial** settle (capped at the outstanding magnitude). The settle amount is computed inside a locked transaction from the current balance, so concurrent posts cannot desync it. Requires an `ACTIVE` grant.
 
@@ -5058,11 +5692,11 @@ Self-service signup for dealers/agents. A visitor registers (choosing dealer or 
 
 Body: `registerAs` (`DEALER`|`AGENT`, req), `applicantName` (req), `firmName` (req), `emailId` (req), `mobileNo` (req), `password` (req, min 8), `whatsappNo?`, `address?`, `city?`, `state?`, `pincode?`.
 
-Success `201`: `{ emailId, registerAs }`. Then verify via `POST /auth/verify-otp` (`purpose: SIGNUP_EMAIL_VERIFICATION`). Errors: `4091` (email already an account), `4220`.
+Success `201`: `{ emailId, registerAs }`. Then verify via `POST /auth/verify-otp` (`purpose: SIGNUP_EMAIL_VERIFICATION`). The mobile number is also a login name (`POST /auth/login`). Errors: `4091` (email already an account), `4096` (409, `This mobile number is already used by another login` — logins whose email was never confirmed do not count), `4220`.
 
 ### GET /api/v1/auth/me
 
-**Auth (any).** Returns `{ user: { userId, emailId, userName, emailVerified, dealerId, agentId, isSuperAdmin, approvalStatus, approvalReason } }` with a fresh approval state. Allowed even for a pending/rejected firm — but **not** for a paused one: it returns **403 `4022`** like every other authenticated route, which is what lets a signed-in tab polling this endpoint detect a pause.
+**Auth (any).** Returns `{ user: { userId, emailId, userName, emailVerified, dealerId, agentId, isSuperAdmin, approvalStatus, approvalReason } }` with a fresh approval state. Allowed even for a pending/rejected firm — but **not** for a paused one or a login whose access is turned off: it returns **403 `4022`** / **`4023`** like every other authenticated route. (Open tabs now poll the lighter `GET /auth/session` for this.)
 
 ### GET /api/v1/registrations
 

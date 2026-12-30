@@ -24,13 +24,18 @@ const sideErrors = (errors, side) =>
  *
  * @param {object} props
  * @param {Array<{referenceId,referenceName,referenceNumber}>} [props.references]
+ * @param {boolean} [props.showPurchasePrice] - The user may see (and so enter) the purchase price.
+ * @param {boolean} [props.showSalePrice] - The user may see (and so enter) the sale price.
  * @param {boolean} [props.showPayments] - Dealer who can record payments: show how each price is paid.
+ *   The payment fields of a side show only with its price.
  * @param {{purchase: object, sale: object}} [props.paymentPlan] - See components/payments/dealPlan.js.
  * @param {(side: 'purchase'|'sale', patch: object) => void} [props.onPaymentPlanChange]
  * @param {Record<string,string>} [props.paymentErrors]
  */
 export function StepReferencesPrices({
   references = [],
+  showPurchasePrice = true,
+  showSalePrice = true,
   showPayments = false,
   paymentPlan,
   onPaymentPlanChange,
@@ -57,13 +62,17 @@ export function StepReferencesPrices({
         <div>
           <h3 className="text-sm font-semibold text-muted-foreground">{t('Seller')}</h3>
           <p className="text-xs text-muted-foreground">
-            {t('Record what you paid the seller and, optionally, who referred them. All optional — leave blank and continue.')}
+            {showPurchasePrice
+              ? t('Record what you paid the seller and, optionally, who referred them. All optional — leave blank and continue.')
+              : t('Record the purchase date and, optionally, who referred the seller. All optional — leave blank and continue.')}
           </p>
         </div>
         <div className={rowClass}>
-          <Field label={t('Purchase price (₹)')} id="purchasePrice" error={errors.purchasePrice?.message}>
-            <MoneyInput id="purchasePrice" placeholder="0.00" {...register('purchasePrice')} />
-          </Field>
+          {showPurchasePrice && (
+            <Field label={t('Purchase price (₹)')} id="purchasePrice" error={errors.purchasePrice?.message}>
+              <MoneyInput id="purchasePrice" placeholder="0.00" {...register('purchasePrice')} />
+            </Field>
+          )}
           <Field label={t('Purchase date')} id="purchaseDate" error={errors.purchaseDate?.message}>
             <Input id="purchaseDate" type="date" {...register('purchaseDate')} />
           </Field>
@@ -77,7 +86,7 @@ export function StepReferencesPrices({
             />
           )}
         </div>
-        {showPayments && paymentPlan && (
+        {showPayments && showPurchasePrice && paymentPlan && (
           <PurchasePaymentFields
             idPrefix="wizard-purchase"
             price={purchasePrice}
@@ -93,13 +102,17 @@ export function StepReferencesPrices({
           <div>
             <h3 className="text-sm font-semibold text-muted-foreground">{t('Buyer')}</h3>
             <p className="text-xs text-muted-foreground">
-              {t('Record what the buyer paid and, optionally, who referred them.')}
+              {showSalePrice
+                ? t('Record what the buyer paid and, optionally, who referred them.')
+                : t('Record the sale date and, optionally, who referred the buyer.')}
             </p>
           </div>
           <div className={rowClass}>
-            <Field label={t('Sale price (₹)')} id="salePrice" error={errors.salePrice?.message}>
-              <MoneyInput id="salePrice" placeholder="0.00" {...register('salePrice')} />
-            </Field>
+            {showSalePrice && (
+              <Field label={t('Sale price (₹)')} id="salePrice" error={errors.salePrice?.message}>
+                <MoneyInput id="salePrice" placeholder="0.00" {...register('salePrice')} />
+              </Field>
+            )}
             <Field label={t('Sale date')} id="saleDate" error={errors.saleDate?.message}>
               <Input id="saleDate" type="date" aria-describedby="saleDate-hint" {...register('saleDate')} />
               <p id="saleDate-hint" className="text-xs text-muted-foreground">
@@ -116,7 +129,7 @@ export function StepReferencesPrices({
               />
             )}
           </div>
-          {showPayments && paymentPlan && (
+          {showPayments && showSalePrice && paymentPlan && (
             <SalePaymentFields
               idPrefix="wizard-sale"
               price={salePrice}

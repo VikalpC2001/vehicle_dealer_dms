@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAppAccess } from '../middlewares/access.middleware';
 import {
   syncDealerTaskStatusesHandler,
   listDealerTaskStatusesForSessionHandler,
@@ -16,6 +17,7 @@ import {
 } from '../validations/dealer-task-status.validation';
 
 const router = Router();
+const canManage = requireAppAccess({ DEALER: ['settings', 'manage-task-statuses'] });
 
 /** All dealer task status routes require a valid JWT. */
 router.use(authenticate);
@@ -23,6 +25,7 @@ router.use(authenticate);
 // Sync all task statuses for a dealer
 router.post(
   '/',
+  canManage,
   validate(syncDealerTaskStatusesSchema),
   asyncHandler(syncDealerTaskStatusesHandler),
 );
@@ -30,6 +33,7 @@ router.post(
 // Update task status order for a dealer (must be before :dealerId so "order" is not captured)
 router.put(
   '/order',
+  canManage,
   validate(updateDealerTaskStatusOrderSchema),
   asyncHandler(updateDealerTaskStatusOrderHandler),
 );

@@ -17,5 +17,12 @@ export function AccessPausedNotice() {
     navigate('/login', { replace: true })
   }
 
-  return <AccessPausedDialog open={!!pausedNotice} message={t(pausedNotice?.message)} onConfirm={handleConfirm} />
+  return (
+    <AccessPausedDialog
+      open={!!pausedNotice}
+      message={t(pausedNotice?.message)}
+      code={pausedNotice?.code}
+      onConfirm={handleConfirm}
+    />
+  )
 }

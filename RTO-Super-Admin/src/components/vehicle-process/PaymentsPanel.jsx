@@ -16,7 +16,7 @@ import { DealPricePanel } from '@/components/vehicle-process/DealPricePanel'
 import { VoidDialog } from '@/components/payments/VoidDialog'
 import { FlowAmount, FlowIcon, FlowWord } from '@/components/payments/MoneyFlow'
 import { paymentService, getPaymentId } from '@/services/paymentService'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { getErrorMessage } from '@/lib/authErrors'
 import {
   METHOD_LABEL,
@@ -151,8 +151,9 @@ function PendingAmount({ direction, amount }) {
  * for a financed sale, from the bank), the sale terms, and the full payment history. Payments are
  * never edited or deleted — a mistake is voided (kept, struck through, out of the totals).
  *
- * Reads need `payments.view` (the tab is hidden without it); every write button needs
- * `payments.manage`. The Deal card (prices; Edit opens prices with how they are paid) sits at the top,
+ * Reads need the `payments` page's `view` permission (the tab is hidden without it). Write buttons
+ * follow their own permission: `record` (pay / receive), `void`, and `edit-deal` (prices, sale terms
+ * and the reason money is held). The Deal card (prices; Edit opens prices with how they are paid) sits at the top,
  * next to the Pending card. Money out is red ↑ (debit), money in is green ↓ (credit) — see MoneyFlow.
  *
  * @param {object} props
@@ -160,8 +161,10 @@ function PendingAmount({ direction, amount }) {
  */
 export function PaymentsPanel({ processId }) {
   const queryClient = useQueryClient()
-  const { can } = useCapabilities()
-  const canManage = can('payments.manage')
+  const { can } = useAccess()
+  const canRecord = can('payments', 'record')
+  const canVoid = can('payments', 'void')
+  const canEditDeal = can('payments', 'edit-deal')
 
   const [payParty, setPayParty] = useState(null) // 'SELLER' | 'BUYER' | 'BANK' | null
   const [dealTab, setDealTab] = useState(null) // Edit deal open on 'purchase' | 'sale'; null = closed
@@ -344,7 +347,7 @@ export function PaymentsPanel({ processId }) {
         </div>
       ),
     },
-    ...(canManage
+    ...(canVoid
       ? [
           {
             label: t('Action'),
@@ -376,7 +379,7 @@ export function PaymentsPanel({ processId }) {
       {/* One row: the deal (prices and profit; Edit opens prices with how they are paid) on the left,
           what is still pending on the right. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <DealPricePanel processId={processId} canEdit={canManage} onEdit={() => setDealTab('purchase')} compact />
+        <DealPricePanel processId={processId} canEdit={canEditDeal} onEdit={() => setDealTab('purchase')} compact />
         <PendingCard summary={summary} />
       </div>
 
@@ -387,7 +390,7 @@ export function PaymentsPanel({ processId }) {
             <CardTitle className="flex items-center gap-2 text-base">
               <FlowIcon direction="out" className="h-6 w-6" /> {t('Purchase')}
             </CardTitle>
-            {canManage && purchase.agreed != null && purchase.pending > 0 && (
+            {canRecord && purchase.agreed != null && purchase.pending > 0 && (
               <Button size="sm" onClick={() => setPayParty('SELLER')}>
                 <Plus className="h-4 w-4" /> {t('Pay seller')}
               </Button>
@@ -395,7 +398,7 @@ export function PaymentsPanel({ processId }) {
           </CardHeader>
           <CardContent className="space-y-4">
             {purchase.agreed == null ? (
-              <PriceMissing text={t('The purchase price is not set yet.')} onEditDeal={canManage ? () => setDealTab('purchase') : undefined} />
+              <PriceMissing text={t('The purchase price is not set yet.')} onEditDeal={canEditDeal ? () => setDealTab('purchase') : undefined} />
             ) : (
               <>
                 <dl className="grid grid-cols-3 gap-3">
@@ -445,7 +448,7 @@ export function PaymentsPanel({ processId }) {
                         <p className={cn('min-w-0 flex-1 wrap-anywhere text-sm', !purchase.note && 'text-muted-foreground')}>
                           {purchase.note || t('No reason added')}
                         </p>
-                        {canManage && (
+                        {canEditDeal && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -473,7 +476,7 @@ export function PaymentsPanel({ processId }) {
             <CardTitle className="flex items-center gap-2 text-base">
               <FlowIcon direction="in" className="h-6 w-6" /> {t('Sale')}
             </CardTitle>
-            {canManage && sale.price != null && (
+            {canEditDeal && sale.price != null && (
               <Button variant="outline" size="sm" onClick={() => setDealTab('sale')}>
                 <Pencil className="h-4 w-4" /> {t('Edit deal')}
               </Button>
@@ -481,7 +484,7 @@ export function PaymentsPanel({ processId }) {
           </CardHeader>
           <CardContent className="space-y-4">
             {sale.price == null ? (
-              <PriceMissing text={t('The sale price is not set yet.')} onEditDeal={canManage ? () => setDealTab('sale') : undefined} />
+              <PriceMissing text={t('The sale price is not set yet.')} onEditDeal={canEditDeal ? () => setDealTab('sale') : undefined} />
             ) : (
               <>
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -505,7 +508,7 @@ export function PaymentsPanel({ processId }) {
                 <div className="space-y-3 rounded-lg border border-border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold">{finance ? t('Down payment from buyer') : t('From buyer')}</p>
-                    {canManage && sale.buyerPending > 0 && (
+                    {canRecord && sale.buyerPending > 0 && (
                       <Button size="sm" onClick={() => setPayParty('BUYER')}>
                         <Plus className="h-4 w-4" /> {t('Receive from buyer')}
                       </Button>
@@ -529,7 +532,7 @@ export function PaymentsPanel({ processId }) {
                           {finance.bankName}
                         </Link>
                       </p>
-                      {canManage && finance.pending > 0 && (
+                      {canRecord && finance.pending > 0 && (
                         <Button size="sm" onClick={() => setPayParty('BANK')}>
                           <Plus className="h-4 w-4" /> {t('Receive from bank')}
                         </Button>

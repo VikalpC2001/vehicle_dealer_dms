@@ -24,6 +24,7 @@ import { DateRangePicker } from '@/components/common/DateRangePicker'
 import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessService'
 import { PROCESS_STATUS_LABEL, PROCESS_STATUS_COLOUR } from '@/lib/processStatus'
 import { formatDate, formatManufacture } from '@/lib/utils'
+import { useAccess } from '@/hooks/useAccess'
 import { getDateLocale, localDigits, t, tn } from '@/i18n'
 
 const OPEN_COLOUR = '#94a3b8'
@@ -126,6 +127,11 @@ function KpiTile({ icon: Icon, label, value, colour, loading, index }) {
 
 export default function DealerDashboard() {
   const navigate = useNavigate()
+  // "New Process" needs `vehicles` `create`, "View all" the list, and a recent row the details.
+  const { can } = useAccess()
+  const canCreate = can('vehicles', 'create')
+  const canList = can('vehicles', 'list')
+  const canOpen = can('vehicles', 'view')
 
   // Analytics date-range filter (null = All time). Sent as ISO instants to the API.
   const [range, setRange] = useState(null)
@@ -192,9 +198,11 @@ export default function DealerDashboard() {
           <h1 className="text-3xl font-bold">{t('Dashboard')}</h1>
           <p className="text-muted-foreground mt-1">{t('Overview of your vehicle processes')}</p>
         </div>
-        <Button onClick={() => navigate('/dealer/processes/new')}>
-          <Plus className="mr-2 h-4 w-4" /> {t('New Process')}
-        </Button>
+        {canCreate && (
+          <Button onClick={() => navigate('/dealer/processes/new')}>
+            <Plus className="mr-2 h-4 w-4" /> {t('New Process')}
+          </Button>
+        )}
       </motion.div>
 
       {/* Hero search */}
@@ -273,9 +281,11 @@ export default function DealerDashboard() {
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base">{t('Recent Processes')}</CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/dealer/processes')}>
-            {t('View all')}
-          </Button>
+          {canList && (
+            <Button variant="ghost" size="sm" onClick={() => navigate('/dealer/processes')}>
+              {t('View all')}
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {listLoading ? (
@@ -298,8 +308,9 @@ export default function DealerDashboard() {
                   <button
                     key={id}
                     type="button"
+                    disabled={!canOpen}
                     onClick={() => id && navigate(`/dealer/processes/${id}`)}
-                    className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-muted/40"
+                    className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-muted/40 disabled:cursor-default disabled:hover:bg-transparent"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <VehicleAvatar photoUrl={proc.starredPhotoUrl} className="h-10 w-10" />

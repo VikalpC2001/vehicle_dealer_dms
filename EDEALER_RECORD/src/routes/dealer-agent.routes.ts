@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
   grantAgentHandler,
   listDealerAgentsHandler,
@@ -28,11 +29,17 @@ const router = Router();
 router.use(authenticate);
 
 // Grant agent-site access to an agent for the calling dealer
-router.post('/', validate(createDealerAgentSchema), asyncHandler(grantAgentHandler));
+router.post(
+  '/',
+  requireAccess('agents', 'add'),
+  validate(createDealerAgentSchema),
+  asyncHandler(grantAgentHandler),
+);
 
 // Search agents the calling dealer could grant (literal route — before '/:id')
 router.get(
   '/search',
+  requireAccess('agents', 'add'),
   validate(searchDealerAgentsSchema),
   asyncHandler(searchDealerAgentsHandler),
 );
@@ -40,12 +47,18 @@ router.get(
 // Preview a dealer's open work + ledger balance with an agent before switching
 router.get(
   '/switch-preview',
+  requireAccess('agents', 'switch'),
   validate(switchPreviewSchema),
   asyncHandler(switchPreviewHandler),
 );
 
 // Atomically switch off an agent (optionally onto a replacement), settling or keeping the ledger
-router.post('/switch', validate(switchAgentSchema), asyncHandler(switchAgentHandler));
+router.post(
+  '/switch',
+  requireAccess('agents', 'switch'),
+  validate(switchAgentSchema),
+  asyncHandler(switchAgentHandler),
+);
 
 // List the calling dealer's active agent grants
 router.get('/', asyncHandler(listDealerAgentsHandler));
@@ -53,6 +66,7 @@ router.get('/', asyncHandler(listDealerAgentsHandler));
 // Revoke a dealer-agent grant by id
 router.delete(
   '/:id',
+  requireAccess('agents', 'remove'),
   validate(dealerAgentIdParamsSchema),
   asyncHandler(revokeDealerAgentHandler),
 );

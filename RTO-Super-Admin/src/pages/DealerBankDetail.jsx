@@ -36,10 +36,9 @@ import { BankFormDialog } from '@/components/payments/BankFormDialog'
 import { BankSettlementDialog } from '@/components/payments/BankSettlementDialog'
 import { FlowAmount } from '@/components/payments/MoneyFlow'
 import { LoanStateBadge } from '@/components/payments/PaymentStatusBadge'
-import { PaymentsAccessGate } from '@/components/payments/PaymentsAccessGate'
 import { VoidDialog } from '@/components/payments/VoidDialog'
 import { bankService } from '@/services/bankService'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { getErrorCode, getErrorMessage } from '@/lib/authErrors'
 import {
   BANK_NOT_FOUND,
@@ -161,8 +160,10 @@ function VehicleLink({ processId, registrationNumber, from }) {
 function BankDetailContent() {
   const { bankId } = useParams()
   const queryClient = useQueryClient()
-  const { can } = useCapabilities()
-  const canManage = can('payments.manage')
+  const { can } = useAccess()
+  const canUpdate = can('banks', 'update')
+  const canSettle = can('banks', 'settle')
+  const canVoid = can('banks', 'void')
 
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
@@ -342,7 +343,7 @@ function BankDetailContent() {
             )}
             {bank?.note && <p className="mt-1 max-w-2xl wrap-anywhere text-sm text-muted-foreground">{bank.note}</p>}
           </div>
-          {bank && canManage && (
+          {bank && canUpdate && (
             <div className="flex shrink-0 flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
                 <Pencil className="h-4 w-4" /> {t('Edit')}
@@ -424,7 +425,7 @@ function BankDetailContent() {
                     placeholder={t('Search by vehicle number, vehicle or buyer name')}
                     className="w-full lg:max-w-md"
                   />
-                  {canManage && unsettled.length > 0 && (
+                  {canSettle && unsettled.length > 0 && (
                     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
                       <span className="text-sm text-muted-foreground" aria-live="polite">
                         {selectedLoans.length > 0
@@ -477,7 +478,7 @@ function BankDetailContent() {
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            {canManage && (
+                            {canSettle && (
                               <TableHead className="w-12">
                                 <Checkbox
                                   checked={allVisibleSelected}
@@ -505,10 +506,10 @@ function BankDetailContent() {
                               <TableRow
                                 key={loan.processId}
                                 data-state={checked ? 'selected' : undefined}
-                                className={cn(canManage && open && 'cursor-pointer')}
-                                onClick={canManage && open ? () => toggleLoan(loan.processId) : undefined}
+                                className={cn(canSettle && open && 'cursor-pointer')}
+                                onClick={canSettle && open ? () => toggleLoan(loan.processId) : undefined}
                               >
-                                {canManage && (
+                                {canSettle && (
                                   <TableCell onClick={(e) => e.stopPropagation()}>
                                     {open && (
                                       <Checkbox
@@ -582,7 +583,7 @@ function BankDetailContent() {
                         <TableHead>{t('Vehicles')}</TableHead>
                         <TableHead>{t('Total')}</TableHead>
                         <TableHead>{t('Note')}</TableHead>
-                        {canManage && <TableHead>{t('Action')}</TableHead>}
+                        {canVoid && <TableHead>{t('Action')}</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -633,7 +634,7 @@ function BankDetailContent() {
                                   )}
                                 </div>
                               </TableCell>
-                              {canManage && (
+                              {canVoid && (
                                 <TableCell>
                                   {s.voided ? (
                                     <span className="text-muted-foreground">—</span>
@@ -648,7 +649,7 @@ function BankDetailContent() {
                             {isOpen && (
                               <TableRow className="bg-muted/30 hover:bg-muted/30">
                                 <TableCell />
-                                <TableCell colSpan={canManage ? 7 : 6}>
+                                <TableCell colSpan={canVoid ? 7 : 6}>
                                   <ul className="space-y-1.5">
                                     {(s.lines ?? []).map((line) => (
                                       <li key={line.paymentId} className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -735,12 +736,9 @@ function BankDetailContent() {
  *   ones a payment covers and record ONE bank payment for all of them, fully or partly.
  * - Bank payments — the history of its payments (expand to see the vehicles; void a whole payment
  *   with a reason).
- * Needs `payments.view`; writes need `payments.manage`.
+ * The route guard needs the `banks` page; buttons follow their own permission (`update` for edit /
+ * deactivate, `settle` for recording a bank payment, `void` for voiding one).
  */
 export default function DealerBankDetail() {
-  return (
-    <PaymentsAccessGate>
-      <BankDetailContent />
-    </PaymentsAccessGate>
-  )
+  return <BankDetailContent />
 }

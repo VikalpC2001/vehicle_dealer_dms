@@ -29,25 +29,30 @@ import { PhotoBinPanel } from '@/components/vehicle-process/PhotoBinPanel'
 import { CommentsWidget } from '@/components/vehicle-process/CommentsWidget'
 import { VehicleEditDialog } from '@/components/vehicle-process/VehicleEditDialog'
 import { TagPicker } from '@/components/vehicle-process/TagPicker'
+import { AgentStatusPill } from '@/components/vehicle-process/AgentStatusPill'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { agentStatusService } from '@/services/agentStatusService'
 import { VehicleAvatar } from '@/components/vehicle-process/VehicleAvatar'
 import { PhotoGalleryDialog } from '@/components/vehicle-process/PhotoGalleryDialog'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
+import { useManagedDealerMoney } from '@/hooks/useManagedDealerMoney'
 import { formatDate, formatManufacture } from '@/lib/utils'
 import { exportProcessImagesZip } from '@/lib/zip'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
+// `page` is the permission-catalog page a tab needs (the owner has them all). The first tab needs
+// only the vehicle itself, which the route guard already checked.
 const TABS = [
   { value: 'overview', label: t('Vehicle & Deal') },
-  { value: 'persons', label: t('Seller & Buyer') },
-  { value: 'tasks', label: t('Tasks') },
-  { value: 'expenses', label: t('Expenses') },
-  { value: 'documents', label: t('Documents') },
-  { value: 'vehicle-photos', label: t('Vehicle Photos') },
-  { value: 'rto', label: t('RTO & RC Book') },
-  { value: 'bin', label: t('Bin') },
+  { value: 'persons', label: t('Seller & Buyer'), page: 'vehicle-persons' },
+  { value: 'tasks', label: t('Tasks'), page: 'vehicle-tasks' },
+  { value: 'expenses', label: t('Expenses'), page: 'vehicle-expenses' },
+  { value: 'documents', label: t('Documents'), page: 'vehicle-documents' },
+  { value: 'vehicle-photos', label: t('Vehicle Photos'), page: 'vehicle-photos' },
+  { value: 'rto', label: t('RTO & RC Book'), page: 'rto-receipt' },
+  { value: 'bin', label: t('Bin'), page: 'photo-bin' },
 ]
 
 /**
@@ -56,6 +61,9 @@ const TABS = [
  * dealer: edit persons/deal/expenses/tasks (dealer-scoped child calls carry the managed `dealerId`),
  * move it through their own kanban statuses, and delete it. Mirrors the dealer detail UI (animated
  * tabs + gallery + floating comments). The kanban control drives the AGENT status (Task Board column).
+ *
+ * Tabs and buttons follow the user's roles & permissions; prices follow the agent's money switches on
+ * their own placeholder dealer and are hidden on a real dealer (see `useManagedDealerMoney`).
  */
 export default function AgentVehicleProcessDetail() {
   const { dealerId, id } = useParams()
@@ -69,6 +77,15 @@ export default function AgentVehicleProcessDetail() {
   const [editVehicle, setEditVehicle] = useState(false)
   const [avatarPreviewOpen, setAvatarPreviewOpen] = useState(false)
   const [avatarIndex, setAvatarIndex] = useState(0)
+  // Gated tabs show once the rights are known (no flash of a tab that then goes).
+  const { can, canPage, loaded: rightsLoaded } = useAccess()
+  const visibleTabs = TABS.filter((item) => !item.page || (rightsLoaded && canPage(item.page)))
+  const activeTab = visibleTabs.some((item) => item.value === tab) ? tab : 'overview'
+  // The work status moves with either right (the same check as the server's PATCH /:id/agent-status).
+  const canMoveStatus = can('vehicles', 'change-status') || can('agent-board', 'move')
+  const canUpdate = can('vehicles', 'update')
+  const canDelete = can('vehicles', 'delete')
+  const money = useManagedDealerMoney(dealerId)
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['vehicle-process', id, 'details'],
@@ -170,33 +187,39 @@ export default function AgentVehicleProcessDetail() {
           </div>
           {data && (
             <div className="flex shrink-0 items-center gap-2">
-              <Select
-                value={statusValue}
-                onValueChange={(value) => statusMutation.mutate(value)}
-                disabled={statusMutation.isPending || statuses.length === 0}
-              >
-                <SelectTrigger className="w-48">
-                  <SelectValue placeholder={t('Set status')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {statuses.map((s) => (
-                    <SelectItem key={s.statusId} value={String(s.statusId)}>
-                      <span className="flex items-center gap-2">
-                        {s.colour && (
-                          <span
-                            className="h-2.5 w-2.5 rounded-full border border-border"
-                            style={{ backgroundColor: s.colour }}
-                          />
-                        )}
-                        {s.statusName}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button variant="outline" size="icon" onClick={() => setConfirmDelete(true)} aria-label={t('Delete process')}>
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
+              {canMoveStatus ? (
+                <Select
+                  value={statusValue}
+                  onValueChange={(value) => statusMutation.mutate(value)}
+                  disabled={statusMutation.isPending || statuses.length === 0}
+                >
+                  <SelectTrigger className="w-48">
+                    <SelectValue placeholder={t('Set status')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statuses.map((s) => (
+                      <SelectItem key={s.statusId} value={String(s.statusId)}>
+                        <span className="flex items-center gap-2">
+                          {s.colour && (
+                            <span
+                              className="h-2.5 w-2.5 rounded-full border border-border"
+                              style={{ backgroundColor: s.colour }}
+                            />
+                          )}
+                          {s.statusName}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <AgentStatusPill status={statuses.find((s) => String(s.statusId) === String(currentStatusId)) ?? null} />
+              )}
+              {canDelete && (
+                <Button variant="outline" size="icon" onClick={() => setConfirmDelete(true)} aria-label={t('Delete process')}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -216,8 +239,8 @@ export default function AgentVehicleProcessDetail() {
       ) : isError || !data ? (
         <EmptyState title={t('Process not found')} description={t("This process may have been removed or you don't manage this dealer.")} />
       ) : (
-        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-          <AnimatedTabsList tabs={TABS} value={tab} layoutId="agent-process-tab" className="w-full" />
+        <Tabs value={activeTab} onValueChange={setTab} className="space-y-4">
+          <AnimatedTabsList tabs={visibleTabs} value={activeTab} layoutId="agent-process-tab" className="w-full" />
 
           {/* Tab 1 — Vehicle info & Deal */}
           <AnimatedTabPanel value="overview" className="space-y-6">
@@ -227,7 +250,7 @@ export default function AgentVehicleProcessDetail() {
                   <Car className="h-4 w-4 text-muted-foreground" />
                   <CardTitle className="text-base">{t('Vehicle')}</CardTitle>
                 </div>
-                {data?.vehicleId && (
+                {data?.vehicleId && canUpdate && (
                   <Button variant="outline" size="sm" onClick={() => setEditVehicle(true)}>
                     <Pencil className="mr-2 h-4 w-4" /> {t('Edit details')}
                   </Button>
@@ -245,12 +268,12 @@ export default function AgentVehicleProcessDetail() {
               </CardContent>
             </Card>
 
-            <DealPricePanel processId={id} dealerId={dealerId} />
+            <DealPricePanel processId={id} dealerId={dealerId} money={money} canEdit={canUpdate} />
           </AnimatedTabPanel>
 
           {/* Tab 2 — Seller / Owner & Buyer (+ references) */}
           <AnimatedTabPanel value="persons" className="space-y-6">
-            <PersonsPanel processId={id} dealerId={dealerId} stacked processDate={data?.processDate} processCreatedAt={data?.createdAt} />
+            <PersonsPanel processId={id} dealerId={dealerId} money={money} stacked processDate={data?.processDate} processCreatedAt={data?.createdAt} />
 
             {(data.references?.seller || data.references?.buyer) && (
               <Card>

@@ -15,6 +15,7 @@ const agentWiseUserWithUserSelect = {
   awuId: true,
   userId: true,
   agentId: true,
+  isOwner: true,
   createdAt: true,
   updatedAt: true,
   user: { select: userSelect },
@@ -28,6 +29,8 @@ export type AgentWiseUserWithUser = Prisma.AgentWiseUserGetPayload<{
 export interface CreateAgentWiseUserData {
   userId: string;
   agentId: string;
+  /** The agent firm's own login (full access). Staff are created with false. */
+  isOwner?: boolean;
 }
 
 /** Update mutable assignment: replace linked `userId` (still globally unique). */
@@ -48,9 +51,19 @@ export async function createAgentWiseUser(
     data: {
       userId: data.userId,
       agentId: data.agentId,
+      isOwner: data.isOwner ?? false,
     },
     select: agentWiseUserWithUserSelect,
   });
+}
+
+/**
+ * Whether the agent already has an owner login.
+ *
+ * @param agentId - Agent UUID.
+ */
+export async function agentHasOwner(agentId: string): Promise<boolean> {
+  return (await prisma.agentWiseUser.count({ where: { agentId, isOwner: true } })) > 0;
 }
 
 /**

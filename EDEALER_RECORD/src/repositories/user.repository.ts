@@ -129,15 +129,54 @@ export async function updateUserProfile(
   });
 }
 
+/** What `authenticate` needs to know about a user on every request. */
+export interface UserSessionState {
+  /** `User.tokenVersion`: a token with an older `tv` claim is no longer valid. */
+  tokenVersion: number;
+  /** False when the user's firm login (dealer employee or agent staff) has its access turned off. */
+  memberActive: boolean;
+}
+
 /**
- * Reads only the user's session version (`tokenVersion`); `null` when the user doesn't exist.
- * Used by `authenticate` on every request (through a short-lived cache).
+ * Reads the user's session version and whether their firm login's access is on; `null` when the
+ * user doesn't exist. Used by `authenticate` on every request (through a short-lived cache) and,
+ * read fresh, by sign-in and token refresh.
  *
  * @param userId - User id.
  */
-export async function findUserTokenVersion(userId: string): Promise<number | null> {
-  const row = await prisma.user.findUnique({ where: { userId }, select: { tokenVersion: true } });
-  return row?.tokenVersion ?? null;
+export async function findUserSessionState(userId: string): Promise<UserSessionState | null> {
+  const row = await prisma.user.findUnique({
+    where: { userId },
+    select: {
+      tokenVersion: true,
+      dealerWiseUsers: { select: { isActive: true } },
+      agentWiseUsers: { select: { isActive: true } },
+    },
+  });
+  if (!row) return null;
+  const links = [...row.dealerWiseUsers, ...row.agentWiseUsers];
+  return { tokenVersion: row.tokenVersion, memberActive: links.every((link) => link.isActive) };
+}
+
+/**
+ * Finds the users whose stored mobile number is this 10-digit number. Stored numbers are compared
+ * with their spaces, dashes and `+` removed, and a leading `91` or `0` is allowed, so older
+ * numbers saved as `+91 98765 43210` still match.
+ *
+ * @param mobile10 - A 10-digit mobile number (see `normalizeMobile`).
+ * @param limit - The most users to return.
+ */
+export async function findUsersByMobile(mobile10: string, limit = 5): Promise<User[]> {
+  const rows = await prisma.$queryRaw<Array<{ user_id: string }>>`
+    SELECT "user_id" FROM "users"
+    WHERE regexp_replace("mobile_no", '[^0-9]', '', 'g') IN (${mobile10}, ${'91' + mobile10}, ${'0' + mobile10})
+    ORDER BY "creation_date" ASC
+    LIMIT ${limit}`;
+  if (rows.length === 0) return [];
+  return prisma.user.findMany({
+    where: { userId: { in: rows.map((r) => r.user_id) } },
+    orderBy: { creationDate: 'asc' },
+  });
 }
 
 /**

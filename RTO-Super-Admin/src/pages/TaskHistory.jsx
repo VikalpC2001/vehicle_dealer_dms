@@ -18,7 +18,7 @@ import { DataTable } from '@/components/tables/DataTable'
 import { TaskDetailDialog } from '@/components/vehicle-process/TaskDetailDialog'
 import { processTaskService } from '@/services/processTaskService'
 import { dealerUserService } from '@/services/dealerUserService'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { PAGE_SIZE } from '@/lib/pagination'
 import { formatDate } from '@/lib/utils'
 import { t, localDigits } from '@/i18n'
@@ -27,7 +27,9 @@ const HISTORY_PAGE_SIZE = PAGE_SIZE.crud
 const ALL = '__all__'
 
 export default function TaskHistory() {
-  const { can, isLoading: capsLoading } = useCapabilities()
+  const { can, loaded: rightsLoaded } = useAccess()
+  // Without `view-all` the server returns only the user's own tasks, so the scope controls are hidden.
+  const canViewAll = rightsLoaded && can('task-board', 'view-all')
 
   const [page, setPage] = useState(1)
   const [assignee, setAssignee] = useState(ALL)
@@ -35,13 +37,13 @@ export default function TaskHistory() {
   const [selectedTask, setSelectedTask] = useState(null)
 
   // Land employees on their own completed tasks: default "My tasks" ON when the user lacks
-  // `tasks.viewAll` (once capabilities have loaded). Applied once so it never fights a manual toggle.
+  // the task board's `view-all` permission (once the rights have loaded). Applied once so it never fights a manual toggle.
   const defaultScopeApplied = useRef(false)
   useEffect(() => {
-    if (defaultScopeApplied.current || capsLoading) return
+    if (defaultScopeApplied.current || !rightsLoaded) return
     defaultScopeApplied.current = true
-    setMine(!can('tasks.viewAll'))
-  }, [capsLoading, can])
+    setMine(!canViewAll)
+  }, [rightsLoaded, canViewAll])
 
   // `mine` overrides the assignee filter (matches the backend contract).
   const filters = {
@@ -117,24 +119,28 @@ export default function TaskHistory() {
           <p className="text-muted-foreground mt-1">{t('Completed tasks across all your vehicle processes')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Select value={assignee} onValueChange={changeAssignee} disabled={mine}>
-            <SelectTrigger className="w-48">
-              <SelectValue placeholder={t('All assignees')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t('All assignees')}</SelectItem>
-              {users.map((u) => (
-                <SelectItem key={u.userId} value={u.userId}>
-                  {u.userName || u.emailId}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {canViewAll && (
+            <>
+              <Select value={assignee} onValueChange={changeAssignee} disabled={mine}>
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder={t('All assignees')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t('All assignees')}</SelectItem>
+                  {users.map((u) => (
+                    <SelectItem key={u.userId} value={u.userId}>
+                      {u.userName || u.emailId}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <Switch checked={mine} onCheckedChange={changeMine} aria-label={t('My tasks')} />
-            {t('My tasks')}
-          </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                <Switch checked={mine} onCheckedChange={changeMine} aria-label={t('My tasks')} />
+                {t('My tasks')}
+              </label>
+            </>
+          )}
 
           <Button variant="outline" asChild>
             <Link to="/dealer/board">

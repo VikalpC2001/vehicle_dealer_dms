@@ -26,14 +26,13 @@ import { AnimatedTabPanel, AnimatedTabsList } from '@/components/common/Animated
 import { SearchInput } from '@/components/common/SearchInput'
 import { DataTable } from '@/components/tables/DataTable'
 import { PaymentOverviewCards } from '@/components/payments/PaymentOverviewCards'
-import { PaymentsAccessGate } from '@/components/payments/PaymentsAccessGate'
 import { PaymentStatusBadge } from '@/components/payments/PaymentStatusBadge'
 import { FlowAmount } from '@/components/payments/MoneyFlow'
 import { PaymentFormDialog } from '@/components/payments/PaymentFormDialog'
 import { PaymentsPanel } from '@/components/vehicle-process/PaymentsPanel'
 import { paymentService } from '@/services/paymentService'
 import { bankService, getBankId } from '@/services/bankService'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { useDebounce } from '@/hooks/useDebounce'
 import { toast } from '@/hooks/use-toast'
 import { getErrorMessage } from '@/lib/authErrors'
@@ -74,10 +73,10 @@ const vehiclesText = (n) => (n === 1 ? t('{count} vehicle', { count: n }) : t('{
 
 /**
  * Column set of one pending list. The last column holds the row's actions: record a payment (with
- * `payments.manage`) and open the vehicle's full payments in a dialog. Both stop the row click, so
+ * the `payments` page's `record` permission) and open the vehicle's full payments in a dialog. Both stop the row click, so
  * they never open the vehicle page.
  */
-function buildColumns(party, { canManage, onRecord, onManage }) {
+function buildColumns(party, { canRecord, onRecord, onManage }) {
   const recordLabel = RECORD_LABEL[party]
 
   const person = {
@@ -173,7 +172,7 @@ function buildColumns(party, { canManage, onRecord, onManage }) {
       label: t('Actions'),
       render: (row) => (
         <div className="flex items-center gap-1">
-          {canManage && Number(row.pending ?? 0) > 0 && (
+          {canRecord && Number(row.pending ?? 0) > 0 && (
             <Button
               variant="ghost"
               size="icon"
@@ -218,8 +217,9 @@ const EMPTY = {
 function PendingList({ party, tabValue }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { can } = useCapabilities()
-  const canManage = can('payments.manage')
+  const { can } = useAccess()
+  const canRecord = can('payments', 'record')
+  const canListBanks = can('banks', 'list')
   const [page, setPage] = useState(1)
   // One dialog of each kind per list; they hold a snapshot of the row they were opened from, so they
   // stay open even when a payment moves that row off the list.
@@ -235,7 +235,7 @@ function PendingList({ party, tabValue }) {
   const { data: banks = [] } = useQuery({
     queryKey: ['dealer-banks', 'list', true],
     queryFn: () => bankService.getAll({ includeInactive: true }),
-    enabled: party === 'BANK',
+    enabled: party === 'BANK' && canListBanks,
   })
 
   const bankFilter = party === 'BANK' && bankId !== ALL_BANKS ? bankId : undefined
@@ -260,8 +260,8 @@ function PendingList({ party, tabValue }) {
   if (data && !isFetching && page > lastPage) setPage(lastPage)
 
   const columns = useMemo(
-    () => buildColumns(party, { canManage, onRecord: setPayRow, onManage: setManageRow }),
-    [party, canManage]
+    () => buildColumns(party, { canRecord, onRecord: setPayRow, onManage: setManageRow }),
+    [party, canRecord]
   )
   const filtered = Boolean(search) || Boolean(bankFilter) || overdueFilter
 
@@ -463,13 +463,9 @@ function PaymentsContent() {
 /**
  * Dealer Payments (`/dealer/payments`): the three dealer-wide totals and three pending lists — what
  * I have to pay sellers, what buyers have to pay (overdue first) and what banks have to pay. A row
- * opens that vehicle on its Payments tab; its Actions record a payment (`payments.manage`) or open the
- * vehicle's full payments in a dialog. Needs `payments.view`.
+ * opens that vehicle on its Payments tab; its Actions record a payment (`record` permission) or open the
+ * vehicle's full payments in a dialog. The route guard needs the `payments` page.
  */
 export default function DealerPayments() {
-  return (
-    <PaymentsAccessGate>
-      <PaymentsContent />
-    </PaymentsAccessGate>
-  )
+  return <PaymentsContent />
 }

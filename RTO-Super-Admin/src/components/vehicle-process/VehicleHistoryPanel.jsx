@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { DataTable } from '@/components/tables/DataTable'
 import { vehicleHistoryService } from '@/services/vehicleHistoryService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useMoneyVisibility } from '@/hooks/useAccess'
 import { formatDate } from '@/lib/utils'
 import { localDigits, t } from '@/i18n'
 
@@ -35,12 +36,15 @@ const signedClass = (value) =>
  * Vehicle history for one registration number — the dealer's buy/sell timeline across ALL their
  * processes for the vehicle, plus a profit summary and cross-dealer "changed hands" info. Reuses the
  * shipped `GET /vehicles/history` feature; rendered inside the History tab of the process detail page.
+ * Money follows the user's switches (the API sends hidden figures as null): a BUY amount needs the
+ * purchase price, a SELL amount the sale price, and the totals need profit.
  *
  * @param {object} props
  * @param {string} props.registrationNumber
  * @param {string} [props.currentProcessId] Highlighted in the timeline as "This process".
  */
 export function VehicleHistoryPanel({ registrationNumber, currentProcessId }) {
+  const money = useMoneyVisibility()
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['vehicle-history', registrationNumber],
     queryFn: () => vehicleHistoryService.getHistory(registrationNumber),
@@ -51,6 +55,9 @@ export function VehicleHistoryPanel({ registrationNumber, currentProcessId }) {
   const summary = data?.summary ?? null
   const market = data?.market ?? null
   const events = data?.events ?? []
+
+  // A BUY row's amount is the purchase price; a SELL row's is the sale price.
+  const amountShown = (row) => (row.kind === 'SELL' ? money.sale : money.purchase)
 
   const columns = [
     {
@@ -83,16 +90,22 @@ export function VehicleHistoryPanel({ registrationNumber, currentProcessId }) {
           <Badge variant="secondary">{t('Self')}</Badge>
         ),
     },
-    {
-      key: 'amount',
-      label: t('Amount'),
-      render: (row) =>
-        row.amount != null ? (
-          <span className="whitespace-nowrap font-medium">{formatMoney(row.amount)}</span>
-        ) : (
-          <span className="text-muted-foreground">{t('Not recorded')}</span>
-        ),
-    },
+    ...(money.purchase || money.sale
+      ? [
+          {
+            key: 'amount',
+            label: t('Amount'),
+            render: (row) =>
+              !amountShown(row) ? (
+                <span className="text-muted-foreground">—</span>
+              ) : row.amount != null ? (
+                <span className="whitespace-nowrap font-medium">{formatMoney(row.amount)}</span>
+              ) : (
+                <span className="text-muted-foreground">{t('Not recorded')}</span>
+              ),
+          },
+        ]
+      : []),
     {
       label: t('Process'),
       render: (row) =>
@@ -155,22 +168,26 @@ export function VehicleHistoryPanel({ registrationNumber, currentProcessId }) {
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="flex flex-col">
-                <dt className="text-xs text-muted-foreground">{t('Gross margin (total)')}</dt>
-                <dd className={signedClass(summary.grossMarginTotal)}>
-                  {summary.grossMarginTotal == null ? t('Not recorded') : formatMoney(summary.grossMarginTotal)}
-                </dd>
-              </div>
-              <div className="flex flex-col">
-                <dt className="text-xs text-muted-foreground">{t('Expenses (total)')}</dt>
-                <dd className="text-sm font-medium">{formatMoney(summary.expenseTotal)}</dd>
-              </div>
-              <div className="flex flex-col">
-                <dt className="text-xs text-muted-foreground">{t('Net profit (total)')}</dt>
-                <dd className={signedClass(summary.netProfitTotal)}>
-                  {summary.netProfitTotal == null ? t('Not recorded') : formatMoney(summary.netProfitTotal)}
-                </dd>
-              </div>
+              {money.profit && (
+                <>
+                  <div className="flex flex-col">
+                    <dt className="text-xs text-muted-foreground">{t('Gross margin (total)')}</dt>
+                    <dd className={signedClass(summary.grossMarginTotal)}>
+                      {summary.grossMarginTotal == null ? t('Not recorded') : formatMoney(summary.grossMarginTotal)}
+                    </dd>
+                  </div>
+                  <div className="flex flex-col">
+                    <dt className="text-xs text-muted-foreground">{t('Expenses (total)')}</dt>
+                    <dd className="text-sm font-medium">{formatMoney(summary.expenseTotal)}</dd>
+                  </div>
+                  <div className="flex flex-col">
+                    <dt className="text-xs text-muted-foreground">{t('Net profit (total)')}</dt>
+                    <dd className={signedClass(summary.netProfitTotal)}>
+                      {summary.netProfitTotal == null ? t('Not recorded') : formatMoney(summary.netProfitTotal)}
+                    </dd>
+                  </div>
+                </>
+              )}
               <div className="flex flex-col">
                 <dt className="text-xs text-muted-foreground">{t('Processes')}</dt>
                 <dd className="text-sm font-medium">

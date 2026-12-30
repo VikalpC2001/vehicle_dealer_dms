@@ -1,5 +1,5 @@
 import { User, CheckCircle2 } from 'lucide-react'
-import { formatDate } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import { t } from '@/i18n'
 import { TagChip } from './TagChip'
 
@@ -12,14 +12,18 @@ import { TagChip } from './TagChip'
  *   vehicleRegistrationNumber, tags: [{tagId,tagName,colour}], ... }.
  * @param {(e: DragEvent, card: object) => void} props.onDragStart
  * @param {(card: object) => void} [props.onClick]
+ * @param {boolean} [props.movable] - False: the card cannot be dragged (no permission to edit tasks).
  */
-export function TaskCard({ card, onDragStart, onClick }) {
+export function TaskCard({ card, onDragStart, onClick, movable = true }) {
   return (
     <div
-      draggable
-      onDragStart={(e) => onDragStart(e, card)}
+      draggable={movable}
+      onDragStart={movable ? (e) => onDragStart(e, card) : undefined}
       onClick={() => onClick?.(card)}
-      className="cursor-grab rounded-lg border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing"
+      className={cn(
+        'rounded-lg border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md',
+        movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+      )}
     >
       <p className="text-sm font-semibold">{card.taskName}</p>
       {card.vehicleRegistrationNumber && (

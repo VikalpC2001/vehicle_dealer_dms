@@ -139,13 +139,63 @@ export default {
   'This user is already linked to a dealer': 'આ યુઝર પહેલેથી કોઈ ડીલર સાથે જોડાયેલો છે',
   'This user is already linked to an agent': 'આ યુઝર પહેલેથી કોઈ એજન્ટ સાથે જોડાયેલો છે',
 
-  // Dealer roles and permissions
-  'Dealer role not found': 'ડીલર ભૂમિકા મળી નથી',
-  'This user is not a member of your dealer': 'આ યુઝર તમારી ડીલરશિપનો સભ્ય નથી',
-  'The dealership owner already has full access and cannot be assigned a role':
-    'ડીલરશિપના માલિક પાસે પહેલેથી પૂરો ઍક્સેસ છે, તેમને ભૂમિકા સોંપી શકાય નહીં',
-  'Duplicate capability keys are not allowed': 'એક જ પરવાનગી બે વાર ઉમેરી શકાય નહીં',
-  'Provide roleName and/or capabilities to update': 'અપડેટ કરવા માટે ભૂમિકાનું નામ અથવા પરવાનગીઓ આપો',
+  // Roles and permissions (access roles, team members, the super-admin permission list)
+  'You do not have permission to do this. Ask your firm owner to allow it.':
+    'તમને આ કરવાની પરવાનગી નથી. તમારી ફર્મના માલિકને મંજૂરી આપવા કહો.',
+  'Someone else changed this role. Reload to see the latest permissions.':
+    'આ ભૂમિકા બીજા કોઈએ બદલી છે. નવી પરવાનગીઓ જોવા માટે ફરી લોડ કરો.',
+  'This role is still given to team members. Give them another role first.':
+    'આ ભૂમિકા હજી ટીમના સભ્યોને આપેલી છે. પહેલા તેમને બીજી ભૂમિકા આપો.',
+  'The built-in role cannot be switched off': 'મૂળ ભૂમિકા બંધ કરી શકાય નહીં',
+  'The built-in role cannot be deleted': 'મૂળ ભૂમિકા કાઢી શકાય નહીં',
+  'Role not found': 'ભૂમિકા મળી નથી',
+  'Unknown page in the permissions': 'પરવાનગીઓમાં અજાણ્યું પેજ છે',
+  'Unknown action in the permissions': 'પરવાનગીઓમાં અજાણ્યું કામ છે',
+  'The owner always has full access. Roles and one-off permissions do not apply.':
+    'માલિક પાસે હંમેશા પૂરી પરવાનગી હોય છે. ભૂમિકા અને ખાસ પરવાનગીઓ લાગુ પડતી નથી.',
+  'Team member not found': 'ટીમનો સભ્ય મળ્યો નથી',
+  'A role with this name already exists': 'આ નામની ભૂમિકા પહેલેથી છે',
+  'Roles and permissions are managed inside a dealer or agent firm':
+    'ભૂમિકા અને પરવાનગીઓ ડીલર અથવા એજન્ટ ફર્મની અંદર સંભાળાય છે',
+  'You cannot change your own role or permissions. Ask your firm owner.':
+    'તમે તમારી પોતાની ભૂમિકા કે પરવાનગીઓ બદલી શકતા નથી. તમારી ફર્મના માલિકને પૂછો.',
+  'You cannot change the role you hold yourself. Ask your firm owner.':
+    'તમારી પોતાની ભૂમિકા તમે બદલી શકતા નથી. તમારી ફર્મના માલિકને પૂછો.',
+  'Catalog item not found': 'પરવાનગી યાદીમાં આ વસ્તુ મળી નથી',
+  'This role is switched off. Switch it on first.': 'આ ભૂમિકા બંધ છે. પહેલા તેને ચાલુ કરો.',
+  'Invalid team member ID': 'ટીમના સભ્યનું ID માન્ય નથી',
+  'Invalid page ID': 'પેજ ID માન્ય નથી',
+  'Invalid action ID': 'કામનું ID માન્ય નથી',
+  'Invalid catalog item ID': 'પરવાનગી યાદીની વસ્તુનું ID માન્ય નથી',
+  'Nothing to change': 'બદલવા માટે કંઈ નથી',
+  'Invalid role ID': 'ભૂમિકા ID માન્ય નથી',
+  'Role name is required': 'ભૂમિકાનું નામ જરૂરી છે',
+  'An owner cannot be removed. Take away their owner access first.':
+    'માલિકને દૂર કરી શકાય નહીં. પહેલા તેમની માલિકની પરવાનગી પાછી લો.',
+  'You cannot remove yourself': 'તમે પોતાને દૂર કરી શકતા નથી',
+  'Only an owner can add or change owners': 'ફક્ત માલિક જ માલિકો ઉમેરી કે બદલી શકે છે',
+  'A firm needs at least one owner whose access is on. Make someone else an owner first.':
+    'ફર્મમાં ઍક્સેસ ચાલુ હોય એવો ઓછામાં ઓછો એક માલિક જોઈએ. પહેલા બીજા કોઈને માલિક બનાવો.',
+  'A firm needs at least one owner whose access is on. Turn on or add another owner first.':
+    'ફર્મમાં ઍક્સેસ ચાલુ હોય એવો ઓછામાં ઓછો એક માલિક જોઈએ. પહેલા બીજા માલિકનો ઍક્સેસ ચાલુ કરો અથવા નવો માલિક ઉમેરો.',
+  'Only an owner can turn access on or off': 'ફક્ત માલિક જ ઍક્સેસ ચાલુ કે બંધ કરી શકે છે',
+  'You cannot turn off your own access': 'તમે તમારો પોતાનો ઍક્સેસ બંધ કરી શકતા નથી',
+  'Your access has been turned off. Please contact your firm owner.':
+    'તમારો ઍક્સેસ બંધ કરી દેવામાં આવ્યો છે. કૃપા કરી તમારી ફર્મના માલિકનો સંપર્ક કરો.',
+  'This mobile number is already used by another login': 'આ મોબાઇલ નંબર બીજા લૉગિનમાં પહેલેથી વપરાયેલો છે',
+  'Invalid mobile number or password': 'મોબાઇલ નંબર અથવા પાસવર્ડ ખોટો છે',
+  'More than one account uses this mobile number. Please log in with your email.':
+    'આ મોબાઇલ નંબર એકથી વધુ એકાઉન્ટમાં વપરાયો છે. કૃપા કરી તમારા ઈમેલથી લૉગિન કરો.',
+  'You cannot change your own owner access': 'તમે તમારી પોતાની માલિકની પરવાનગી બદલી શકતા નથી',
+  'This dealer is kept by an agent and has no logins': 'આ ડીલર એજન્ટ રાખે છે અને તેના કોઈ લૉગિન નથી',
+  'Please wait a moment before asking for a new code.': 'નવો કોડ માગતા પહેલા થોડી રાહ જુઓ.',
+  'Too many wrong codes. Ask for a new code.': 'ઘણા ખોટા કોડ નાખ્યા. નવો કોડ માગો.',
+  'Confirm the email with a code first. The check may have expired.':
+    'પહેલા કોડથી ઇમેઇલ ચકાસો. ચકાસણીની મુદત પૂરી થઈ ગઈ હોઈ શકે.',
+  'Confirm the email with a code first': 'પહેલા કોડથી ઇમેઇલ ચકાસો',
+  'Enter the 6-digit code': '૬ અંકનો કોડ નાખો',
+  'Enter a 10-digit mobile number': '૧૦ અંકનો મોબાઇલ નંબર નાખો',
+  'Invalid firm ID': 'ફર્મ ID માન્ય નથી',
 
   // Dealer ↔ agent access, agent slots and switching agents
   'Dealer-agent grant not found': 'ડીલર-એજન્ટ ઍક્સેસ મળ્યો નથી',
@@ -433,36 +483,6 @@ export default {
   'orderRank must be a non-negative integer': 'ક્રમ શૂન્ય અથવા તેથી મોટી પૂર્ણ સંખ્યા હોવો જોઈએ',
   'At least one item is required': 'ઓછામાં ઓછી એક આઇટમ જરૂરી છે',
   'Duplicate serviceId not allowed': 'એક જ સેવા બે વાર ન ચાલે',
-
-  // Roles and navigation (RBAC, super admin)
-  'Role not found': 'ભૂમિકા મળી નથી',
-  'Invalid role ID': 'ભૂમિકા ID માન્ય નથી',
-  'Role name is required': 'ભૂમિકાનું નામ જરૂરી છે',
-  'Role name already exists for this tenant (typeId)': 'આ નામની ભૂમિકા પહેલેથી છે',
-  'roleType must be DEALER or AGENT': 'ભૂમિકાનો પ્રકાર ડીલર અથવા એજન્ટ હોવો જોઈએ',
-  'typeId must be a valid UUID': 'typeId માન્ય UUID હોવો જોઈએ',
-  'typeId is required and must be a valid UUID': 'typeId જરૂરી છે અને તે માન્ય UUID હોવો જોઈએ',
-  'Module not found': 'મોડ્યુલ મળ્યું નથી',
-  'Invalid module ID': 'મોડ્યુલ ID માન્ય નથી',
-  'moduleName is required': 'મોડ્યુલનું નામ જરૂરી છે',
-  'At least one module is required': 'ઓછામાં ઓછું એક મોડ્યુલ જરૂરી છે',
-  'Module does not belong to this module type': 'આ મોડ્યુલ આ મોડ્યુલ પ્રકારનું નથી',
-  'A module with this name already exists for this module type': 'આ મોડ્યુલ પ્રકારમાં આ નામનું મોડ્યુલ પહેલેથી છે',
-  'Duplicate moduleName in payload for this module type': 'એક જ નામનું મોડ્યુલ બે વાર છે',
-  'Page not found': 'પેજ મળ્યું નથી',
-  'Invalid page ID': 'પેજ ID માન્ય નથી',
-  'pageName is required': 'પેજનું નામ જરૂરી છે',
-  'slug is required': 'slug જરૂરી છે',
-  'slug must be URL-safe (letters, numbers, hyphens)': 'slug માં ફક્ત અક્ષર, અંક અને હાઇફન (-) ચાલે',
-  'Page does not belong to this module': 'આ પેજ આ મોડ્યુલનું નથી',
-  'A page with this slug already exists in this module': 'આ મોડ્યુલમાં આ slug વાળું પેજ પહેલેથી છે',
-  'Duplicate slug in payload for this module': 'એક જ slug બે વાર છે',
-  'Page action not found': 'પેજની ક્રિયા મળી નથી',
-  'Invalid action ID': 'ક્રિયા ID માન્ય નથી',
-  'actionName is required': 'ક્રિયાનું નામ જરૂરી છે',
-  'Action does not belong to this page': 'આ ક્રિયા આ પેજની નથી',
-  'An action with this name already exists on this page': 'આ પેજ પર આ નામની ક્રિયા પહેલેથી છે',
-  'Duplicate actionName in payload for this page': 'એક જ નામની ક્રિયા બે વાર છે',
 
   // AI document scan
   'AI returned invalid JSON response': 'AI તરફથી ખોટો જવાબ મળ્યો. કૃપા કરી ફરી પ્રયાસ કરો',

@@ -32,7 +32,12 @@ import {
   assertAgentCanWriteProcess,
 } from '../utils/managed-dealer-scope';
 import { resolveUploadPublicOrigin } from '../utils/request-origin';
-import { resolveDealerCapabilities } from '../utils/dealer-capabilities';
+import { requestCan } from '../middlewares/access.middleware';
+import {
+  getMoneyVisibilityByDealer,
+  getMoneyVisibilityForDealer,
+  redactProcessMoney,
+} from '../utils/money-visibility';
 import { getPaymentStatuses } from '../services/process-payment.service';
 import type { PaginationQuery } from '../types';
 import type {
@@ -61,15 +66,38 @@ export async function startVehicleProcessWithVehicleHandler(
   const body = req.body as StartVehicleProcessWithVehicleBody;
   const { dealerId: bodyDealerId, ...rest } = body;
   const dealerId = await resolveManagedDealerId(req, bodyDealerId);
-  const data = await startVehicleProcessWithVehicle(dealerId, rest);
-  sendSuccess(res, 'Vehicle process started', data, StatusCodes.CREATED);
+  // A member who may not see a price cannot set it either: the hidden price is ignored (an agent
+  // never sees, so never sets, a real dealer's prices).
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  const data = await startVehicleProcessWithVehicle(dealerId, {
+    ...rest,
+    purchasePrice: money.purchase ? rest.purchasePrice : undefined,
+    salePrice: money.sale ? rest.salePrice : undefined,
+  });
+  sendSuccess(
+    res,
+    'Vehicle process started',
+    { ...data, process: redactProcessMoney(data.process, money) },
+    StatusCodes.CREATED,
+  );
 }
 
 export async function createVehicleProcessHandler(req: Request, res: Response): Promise<void> {
   const body = req.body as CreateVehicleProcessBody;
   const dealerId = await resolveManagedDealerId(req, body.dealerId);
-  const process = await createVehicleProcess({ ...body, dealerId });
-  sendSuccess(res, 'Vehicle process created', process, StatusCodes.CREATED);
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  const process = await createVehicleProcess({
+    ...body,
+    dealerId,
+    purchasePrice: money.purchase ? body.purchasePrice : undefined,
+    salePrice: money.sale ? body.salePrice : undefined,
+  });
+  sendSuccess(
+    res,
+    'Vehicle process created',
+    redactProcessMoney(process, money),
+    StatusCodes.CREATED,
+  );
 }
 
 export async function listVehicleProcessesHandler(req: Request, res: Response): Promise<void> {
@@ -116,16 +144,21 @@ export async function listVehicleProcessesHandler(req: Request, res: Response): 
     dateTo,
     publicOrigin,
   );
+  // Per row: an agent's list can mix its own placeholder dealers with granted real dealers.
+  const moneyFor = await getMoneyVisibilityByDealer(
+    req,
+    result.data.map((row) => row.dealerId),
+  );
+  const rows = result.data.map((row) => redactProcessMoney(row, moneyFor(row.dealerId)));
   // Dealer users allowed to see money get each row's payment state (list badge). Everyone else gets
   // the list unchanged, so no payment information leaks to agents or restricted employees.
-  if (req.user.dealerId && result.data.length > 0) {
-    const { capabilities } = await resolveDealerCapabilities(req);
-    if (capabilities.includes('payments.view')) {
+  if (req.user.dealerId && rows.length > 0) {
+    if (await requestCan(req, 'payments', 'view')) {
       const statuses = await getPaymentStatuses(
         req.user.dealerId,
-        result.data.map((row) => row.processId),
+        rows.map((row) => row.processId),
       );
-      const data = result.data.map((row) => ({
+      const data = rows.map((row) => ({
         ...row,
         paymentStatus: statuses.get(row.processId) ?? 'NONE',
       }));
@@ -133,7 +166,7 @@ export async function listVehicleProcessesHandler(req: Request, res: Response): 
       return;
     }
   }
-  sendSuccess(res, 'Vehicle processes retrieved', result);
+  sendSuccess(res, 'Vehicle processes retrieved', { ...result, data: rows });
 }
 
 /**
@@ -166,7 +199,11 @@ export async function updateVehicleProcessAgentStatusHandler(
     );
   }
   const process = await updateVehicleProcessAgentStatus(id, existing.dealerId, agentStatusId);
-  sendSuccess(res, 'Vehicle process status updated', process);
+  sendSuccess(
+    res,
+    'Vehicle process status updated',
+    redactProcessMoney(process, await getMoneyVisibilityForDealer(req, process.dealerId)),
+  );
 }
 
 /**
@@ -179,7 +216,8 @@ export async function setVehicleProcessReceiptHandler(req: Request, res: Respons
   const existing = await getVehicleProcessById(id);
   await assertAgentCanWriteProcess(req, existing);
   const process = await setProcessReceipt(id, imageName);
-  sendSuccess(res, 'Receipt uploaded', process);
+  const money = await getMoneyVisibilityForDealer(req, process.dealerId);
+  sendSuccess(res, 'Receipt uploaded', redactProcessMoney(process, money));
 }
 
 /**
@@ -193,7 +231,8 @@ export async function deleteVehicleProcessReceiptHandler(
   const existing = await getVehicleProcessById(id);
   await assertAgentCanWriteProcess(req, existing);
   const process = await clearProcessReceipt(id);
-  sendSuccess(res, 'Receipt removed', process);
+  const money = await getMoneyVisibilityForDealer(req, process.dealerId);
+  sendSuccess(res, 'Receipt removed', redactProcessMoney(process, money));
 }
 
 /**
@@ -206,7 +245,11 @@ export async function setVehicleProcessTrackingHandler(req: Request, res: Respon
   const existing = await getVehicleProcessById(id);
   await assertAgentCanWriteProcess(req, existing);
   const process = await setProcessTrackingNumber(id, trackingNumber);
-  sendSuccess(res, 'Tracking number updated', process);
+  sendSuccess(
+    res,
+    'Tracking number updated',
+    redactProcessMoney(process, await getMoneyVisibilityForDealer(req, process.dealerId)),
+  );
 }
 
 /**
@@ -220,7 +263,11 @@ export async function setVehicleProcessStatusHandler(req: Request, res: Response
   const existing = await getVehicleProcessById(id);
   await assertManagedDealerMatches(req, existing.dealerId);
   const process = await setVehicleProcessStatus(id, status);
-  sendSuccess(res, 'Vehicle process status updated', process);
+  sendSuccess(
+    res,
+    'Vehicle process status updated',
+    redactProcessMoney(process, await getMoneyVisibilityForDealer(req, process.dealerId)),
+  );
 }
 
 /**
@@ -233,7 +280,11 @@ export async function setVehicleProcessSoldDateHandler(req: Request, res: Respon
   const existing = await getVehicleProcessById(id);
   await assertManagedDealerMatches(req, existing.dealerId);
   const process = await updateVehicleProcessSoldDate(id, soldDate);
-  sendSuccess(res, 'Vehicle process sold date updated', process);
+  sendSuccess(
+    res,
+    'Vehicle process sold date updated',
+    redactProcessMoney(process, await getMoneyVisibilityForDealer(req, process.dealerId)),
+  );
 }
 
 /**
@@ -260,7 +311,11 @@ export async function getVehicleProcessByIdHandler(req: Request, res: Response):
   const { id } = req.params as unknown as VehicleProcessIdParams;
   const process = await getVehicleProcessById(id);
   await assertManagedDealerMatches(req, process.dealerId);
-  sendSuccess(res, 'Vehicle process retrieved', process);
+  sendSuccess(
+    res,
+    'Vehicle process retrieved',
+    redactProcessMoney(process, await getMoneyVisibilityForDealer(req, process.dealerId)),
+  );
 }
 
 /**
@@ -272,7 +327,11 @@ export async function getVehicleProcessDetailsHandler(req: Request, res: Respons
   const publicOrigin = resolveUploadPublicOrigin(req);
   const data = await getVehicleProcessDetails(id, publicOrigin);
   await assertManagedDealerMatches(req, data.dealerId);
-  sendSuccess(res, 'Vehicle process details retrieved', data);
+  sendSuccess(
+    res,
+    'Vehicle process details retrieved',
+    redactProcessMoney(data, await getMoneyVisibilityForDealer(req, data.dealerId)),
+  );
 }
 
 export async function updateVehicleProcessHandler(req: Request, res: Response): Promise<void> {
@@ -288,8 +347,17 @@ export async function updateVehicleProcessHandler(req: Request, res: Response): 
       4226,
     );
   }
-  const process = await updateVehicleProcess(id, { ...body, dealerId: existing.dealerId });
-  sendSuccess(res, 'Vehicle process updated', process);
+  // A caller who may not see a price (an agent always, on a real dealer's process) cannot
+  // overwrite it: the stored value is kept (the update writes every price, so leaving one out
+  // would clear it).
+  const money = await getMoneyVisibilityForDealer(req, existing.dealerId);
+  const process = await updateVehicleProcess(id, {
+    ...body,
+    dealerId: existing.dealerId,
+    purchasePrice: money.purchase ? body.purchasePrice : existing.purchasePrice?.toNumber(),
+    salePrice: money.sale ? body.salePrice : existing.salePrice?.toNumber(),
+  });
+  sendSuccess(res, 'Vehicle process updated', redactProcessMoney(process, money));
 }
 
 /**
@@ -313,7 +381,11 @@ export async function restoreVehicleProcessHandler(req: Request, res: Response):
   const existing = await getVehicleProcessByIdIncludingDeleted(id);
   await assertManagedDealerMatches(req, existing.dealerId);
   const process = await restoreVehicleProcess(id);
-  sendSuccess(res, 'Vehicle process restored', process);
+  sendSuccess(
+    res,
+    'Vehicle process restored',
+    redactProcessMoney(process, await getMoneyVisibilityForDealer(req, process.dealerId)),
+  );
 }
 
 /**

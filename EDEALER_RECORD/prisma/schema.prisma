@@ -47,6 +47,9 @@ enum RoleType {
 enum OtpPurpose {
   SIGNUP_EMAIL_VERIFICATION
   PASSWORD_RESET
+  /// A firm owner (or the super admin) confirms a new team member's email before adding them.
+  /// `EmailOtp.userId` is then the person ADDING the member, not the new member (who has no login yet).
+  MEMBER_EMAIL_VERIFICATION
 }
 
 /// Dealer↔agent grant lifecycle.
@@ -200,6 +203,8 @@ model EmailOtp {
   userId     String     @map("user_id") @db.Uuid
   purpose    OtpPurpose @map("purpose")
   otpHash    String     @map("otp_hash") @db.VarChar(64)
+  /// Wrong codes entered so far (team-member codes are deleted after 5).
+  attempts   Int        @default(0)
   expiresAt  DateTime   @map("expires_at") @db.Timestamp(6)
   createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamp(6)
 
@@ -328,16 +333,29 @@ model Agent {
 
 /// Links a platform user to exactly one agent (`userId` is globally unique in this table).
 model AgentWiseUser {
-  awuId     String   @id @default(dbgenerated("gen_random_uuid()")) @map("awu_id") @db.Uuid
-  userId    String   @unique @map("user_id") @db.Uuid
-  agentId   String   @map("agent_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+  awuId         String    @id @default(dbgenerated("gen_random_uuid()")) @map("awu_id") @db.Uuid
+  userId        String    @unique @map("user_id") @db.Uuid
+  agentId       String    @map("agent_id") @db.Uuid
+  // The agent firm's own login (full access, manages roles). Staff added later are isOwner=false and
+  // get access from their role (accessRoleId; null = the agent's built-in Staff role).
+  isOwner       Boolean   @default(false) @map("is_owner")
+  /// Access role (RBAC `Role` with roleType AGENT and typeId = this agentId). Null = built-in Staff role.
+  accessRoleId  String?   @map("access_role_id") @db.Uuid
+  /// False = an owner (or the super admin) turned this login's access off: it cannot sign in, and
+  /// all of its sessions end. Turning it back on lets the person sign in again.
+  isActive      Boolean   @default(true) @map("is_active")
+  /// When the access was last turned off (null while it is on).
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamp(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  user  User  @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  agent Agent @relation(fields: [agentId], references: [agentId], onDelete: Cascade)
+  user       User                       @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  agent      Agent                      @relation(fields: [agentId], references: [agentId], onDelete: Cascade)
+  accessRole Role?                      @relation("AgentMemberAccessRole", fields: [accessRoleId], references: [roleId], onDelete: Restrict)
+  overrides  MemberPermissionOverride[]
 
   @@index([agentId])
+  @@index([accessRoleId])
   @@map("agent_wise_user")
 }
 
@@ -580,22 +598,34 @@ model AgentWiseUploadCategory {
 
 /// Links a platform user to exactly one dealer (`userId` is globally unique in this table).
 model DealerWiseUser {
-  dwuId     String   @id @default(dbgenerated("gen_random_uuid()")) @map("dwu_id") @db.Uuid
-  userId    String   @unique @map("user_id") @db.Uuid
-  dealerId  String   @map("dealer_id") @db.Uuid
+  dwuId         String    @id @default(dbgenerated("gen_random_uuid()")) @map("dwu_id") @db.Uuid
+  userId        String    @unique @map("user_id") @db.Uuid
+  dealerId      String    @map("dealer_id") @db.Uuid
   // The registering dealership account is the OWNER (full access, manages roles). Employees added
-  // later default to isOwner=false and get access via their assigned roleId (null = read-only default).
-  isOwner   Boolean  @default(false) @map("is_owner")
-  roleId    String?  @map("role_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+  // later default to isOwner=false and get access from their role (accessRoleId; null = the dealer's
+  // built-in Employee role).
+  isOwner       Boolean   @default(false) @map("is_owner")
+  /// LEGACY (fixed-capability DealerRole). Kept only so a rollback still works; replaced by accessRoleId.
+  roleId        String?   @map("role_id") @db.Uuid
+  /// Access role (RBAC `Role` with roleType DEALER and typeId = this dealerId). Null = built-in Employee role.
+  accessRoleId  String?   @map("access_role_id") @db.Uuid
+  /// False = an owner (or the super admin) turned this login's access off: it cannot sign in, and
+  /// all of its sessions end. Turning it back on lets the person sign in again.
+  isActive      Boolean   @default(true) @map("is_active")
+  /// When the access was last turned off (null while it is on).
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamp(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  user   User        @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  dealer Dealer      @relation(fields: [dealerId], references: [dealerId], onDelete: Cascade)
-  role   DealerRole? @relation(fields: [roleId], references: [roleId], onDelete: SetNull)
+  user       User                       @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  dealer     Dealer                     @relation(fields: [dealerId], references: [dealerId], onDelete: Cascade)
+  role       DealerRole?                @relation(fields: [roleId], references: [roleId], onDelete: SetNull)
+  accessRole Role?                      @relation("DealerMemberAccessRole", fields: [accessRoleId], references: [roleId], onDelete: Restrict)
+  overrides  MemberPermissionOverride[]
 
   @@index([dealerId])
   @@index([roleId])
+  @@index([accessRoleId])
   @@map("dealer_wise_user")
 }
 
@@ -1087,35 +1117,64 @@ model ProcessReference {
 }
 
 // ---------------------------------------------------------------------------
-// RBAC — modules, pages, actions, roles, permissions
+// RBAC — access catalog (modules → pages → actions), roles, grants, per-member overrides
 // ---------------------------------------------------------------------------
-// Effective rule in app code: missing RolePermission row = deny.
-// Rows with isAllowed = false are explicit denies (optional; rare).
+// The catalog is defined in code (src/config/access-catalog.ts) and synced into these tables on API
+// start. Rights are resolved at request time (src/services/access-rights.service.ts):
+//   effective[page][action] = memberOverride ?? roleDefault ?? false
+// for pages the role grants (RolePage.canAccess) plus pages a member override opens. Deny by default.
+// Owners (DealerWiseUser.isOwner / AgentWiseUser.isOwner) and super admins get every active row.
 // ---------------------------------------------------------------------------
+
+/// ACTION = a button/verb on a page (list, create…). FIELD = a figure the member may see (money).
+enum PermissionKind {
+  ACTION
+  FIELD
+}
 
 /// RBAC role. `roleType` = dealer vs agent app. `typeId` = dealer id or agent id (required); meaning follows `roleType`.
 model Role {
-  roleId    String   @id @default(dbgenerated("gen_random_uuid()")) @map("role_id") @db.Uuid
-  roleName  String   @map("role_name") @db.VarChar(255)
-  roleType  RoleType @map("role_type")
-  typeId    String   @map("type_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+  roleId             String   @id @default(dbgenerated("gen_random_uuid()")) @map("role_id") @db.Uuid
+  roleName           String   @map("role_name") @db.VarChar(255)
+  roleType           RoleType @map("role_type")
+  typeId             String   @map("type_id") @db.Uuid
+  description        String?  @db.Text
+  /// Optimistic-concurrency token, bumped on every matrix save (stale save → 409/4251).
+  version            Int      @default(1)
+  /// An inactive role grants nothing (its members keep only what their overrides grant).
+  isActive           Boolean  @default(true) @map("is_active")
+  /// Built-in role marker (`EMPLOYEE` for dealers, `STAFF` for agents); null = made by the firm.
+  /// One per firm, created on demand, editable, never deleted or deactivated.
+  systemKey          String?  @map("system_key") @db.VarChar(32)
+  /// Set when this role was converted from a legacy fixed-capability DealerRole (one-time conversion).
+  legacyDealerRoleId String?  @unique @map("legacy_dealer_role_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  permissions RolePermission[]
-  userRoles   UserRole[]
+  rolePages     RolePage[]
+  permissions   RolePermission[]
+  userRoles     UserRole[]
+  dealerMembers DealerWiseUser[] @relation("DealerMemberAccessRole")
+  agentMembers  AgentWiseUser[]  @relation("AgentMemberAccessRole")
 
   @@unique([typeId, roleName])
+  @@unique([typeId, systemKey])
   @@index([roleType, typeId])
   @@map("roles")
 }
 
-/// Groups pages (e.g. Vehicles, Dealers). Scoped to dealer vs agent UI.
+/// Groups pages (e.g. Vehicles, Money). Scoped to dealer vs agent UI.
 model Module {
   moduleId    String   @id @default(dbgenerated("gen_random_uuid()")) @map("module_id") @db.Uuid
   moduleName  String   @map("module_name") @db.VarChar(255)
   moduleType  RoleType @map("module_type")
+  /// Stable key from the code catalog. Null = a legacy row that the resolver ignores.
+  code        String?  @db.VarChar(64)
   description String?  @db.Text
+  /// Super-admin rename; shown instead of `moduleName` when set.
+  customLabel String?  @map("custom_label") @db.VarChar(255)
+  /// Super-admin switch: false hides every page of the module from everyone, owners included.
+  isActive    Boolean  @default(true) @map("is_active")
   sortOrder   Int      @default(0) @map("sort_order")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
@@ -1123,6 +1182,7 @@ model Module {
   pages Page[]
 
   @@unique([moduleType, moduleName])
+  @@unique([moduleType, code])
   @@map("modules")
 }
 
@@ -1130,15 +1190,25 @@ model Page {
   pageId      String   @id @default(dbgenerated("gen_random_uuid()")) @map("page_id") @db.Uuid
   moduleId    String   @map("module_id") @db.Uuid
   pageName    String   @map("page_name") @db.VarChar(255)
-  /// Unique within module (same slug allowed in another module).
+  /// The page code used by API gates and the frontend (`requireAccess('vehicles', 'create')`).
+  /// Unique within module; the code catalog also keeps it unique per app (dealer / agent).
   slug        String   @map("slug") @db.VarChar(255)
+  /// Frontend route the page guard pins on. Null = a section inside another screen (e.g. a detail tab).
+  route       String?  @db.VarChar(255)
   description String?  @db.Text
+  /// Super-admin rename; shown instead of `pageName` when set.
+  customLabel String?  @map("custom_label") @db.VarChar(255)
+  /// Super-admin switch: false hides the page from everyone, owners included.
+  isActive    Boolean  @default(true) @map("is_active")
+  /// Set by the catalog sync: false = no longer in the code catalog (kept so grants survive a revert).
+  inCatalog   Boolean  @default(true) @map("in_catalog")
   sortOrder   Int      @default(0) @map("sort_order")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
 
   module      Module           @relation(fields: [moduleId], references: [moduleId], onDelete: Cascade)
   actions     PageAction[]
+  rolePages   RolePage[]
   permissions RolePermission[]
 
   @@unique([moduleId, slug])
@@ -1146,25 +1216,51 @@ model Page {
   @@map("pages")
 }
 
-/// Actions on a page: use stable keys like VIEW, CREATE, UPDATE, DELETE, EXPORT.
+/// One permission on a page: an ACTION (button/verb) or a FIELD (money figure). Stable keys like
+/// `list`, `create`, `show-profit`.
 model PageAction {
-  actionId   String   @id @default(dbgenerated("gen_random_uuid()")) @map("action_id") @db.Uuid
-  pageId     String   @map("page_id") @db.Uuid
-  actionName String   @map("action_name") @db.VarChar(64)
-  label      String?  @db.VarChar(128)
-  sortOrder  Int      @default(0) @map("sort_order")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+  actionId    String         @id @default(dbgenerated("gen_random_uuid()")) @map("action_id") @db.Uuid
+  pageId      String         @map("page_id") @db.Uuid
+  actionName  String         @map("action_name") @db.VarChar(64)
+  label       String?        @db.VarChar(128)
+  kind        PermissionKind @default(ACTION)
+  /// Super-admin rename; shown instead of `label` when set.
+  customLabel String?        @map("custom_label") @db.VarChar(255)
+  /// Super-admin switch: false turns the action off for everyone, owners included.
+  isActive    Boolean        @default(true) @map("is_active")
+  /// Set by the catalog sync: false = no longer in the code catalog.
+  inCatalog   Boolean        @default(true) @map("in_catalog")
+  sortOrder   Int            @default(0) @map("sort_order")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  page        Page             @relation(fields: [pageId], references: [pageId], onDelete: Cascade)
+  page        Page                       @relation(fields: [pageId], references: [pageId], onDelete: Cascade)
   permissions RolePermission[]
+  overrides   MemberPermissionOverride[]
 
   @@unique([pageId, actionName])
   @@index([pageId])
   @@map("page_actions")
 }
 
-/// Grants (or explicit denies) for a role on a page + action.
+/// Page-level grant: a role "has" a page when canAccess = true. Without it none of the page's
+/// action defaults count for the role.
+model RolePage {
+  rolePageId String   @id @default(dbgenerated("gen_random_uuid()")) @map("role_page_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  pageId     String   @map("page_id") @db.Uuid
+  canAccess  Boolean  @default(true) @map("can_access")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  role Role @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
+  page Page @relation(fields: [pageId], references: [pageId], onDelete: Cascade)
+
+  @@unique([roleId, pageId])
+  @@index([pageId])
+  @@map("role_pages")
+}
+
+/// A role's default allow/deny for one action of a page it grants. Missing row = deny.
 model RolePermission {
   rolePermissionId String   @id @default(dbgenerated("gen_random_uuid()")) @map("role_permission_id") @db.Uuid
   roleId           String   @map("role_id") @db.Uuid
@@ -1185,7 +1281,30 @@ model RolePermission {
   @@map("role_permissions")
 }
 
-/// Assigns application RBAC roles to users (separate from JWT `role` claim if you keep both during migration).
+/// Per-member exception that WINS over the role default: forces one action allowed or denied.
+/// Exactly one of dwuId (dealer employee) / awuId (agent staff) is set (CHECK constraint in SQL).
+/// No row = use the role default. Deleted with the member link, and when the member's role changes.
+model MemberPermissionOverride {
+  overrideId String   @id @default(dbgenerated("gen_random_uuid()")) @map("override_id") @db.Uuid
+  dwuId      String?  @map("dwu_id") @db.Uuid
+  awuId      String?  @map("awu_id") @db.Uuid
+  actionId   String   @map("action_id") @db.Uuid
+  allowed    Boolean
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  dealerMember DealerWiseUser? @relation(fields: [dwuId], references: [dwuId], onDelete: Cascade)
+  agentMember  AgentWiseUser?  @relation(fields: [awuId], references: [awuId], onDelete: Cascade)
+  action       PageAction      @relation(fields: [actionId], references: [actionId], onDelete: Cascade)
+
+  @@unique([dwuId, actionId])
+  @@unique([awuId, actionId])
+  @@index([actionId])
+  @@map("member_permission_overrides")
+}
+
+/// LEGACY many-to-many user↔role link from the first RBAC draft. Unused: a member's role lives on
+/// DealerWiseUser.accessRoleId / AgentWiseUser.accessRoleId. Kept so older code and data still load.
 model UserRole {
   userId    String   @map("user_id") @db.Uuid
   roleId    String   @map("role_id") @db.Uuid

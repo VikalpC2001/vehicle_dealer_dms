@@ -40,7 +40,8 @@ export async function createAgentHandler(req: Request, res: Response): Promise<v
 export async function createAgentWithUserHandler(req: Request, res: Response): Promise<void> {
   assertSuperAdmin(req);
   const body = req.body as CreateAgentWithUserBody;
-  const link = await createAgentWiseUserWithUser(body);
+  // The super admin onboards the agent's own login: it becomes the owner when the agent has none.
+  const link = await createAgentWiseUserWithUser({ ...body, isOwner: true });
   sendSuccess(res, 'Agent user created', link, StatusCodes.CREATED);
 }
 

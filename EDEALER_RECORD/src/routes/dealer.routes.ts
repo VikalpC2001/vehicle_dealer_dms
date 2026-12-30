@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
   createDealerHandler,
   listDealersHandler,
@@ -47,6 +48,7 @@ router.get(
 
 router.patch(
   '/:id',
+  requireAccess('settings', 'edit-profile'),
   validate(updateDealerSchema),
   asyncHandler(updateDealerHandler),
 );

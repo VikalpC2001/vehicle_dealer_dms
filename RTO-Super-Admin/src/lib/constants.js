@@ -77,27 +77,32 @@ export const NAV_ITEMS = [
   { label: t('Document Categories'), path: '/document-categories', icon: 'FileStack' },
   { label: t('State & City'), path: '/state-city', icon: 'MapPin' },
   { label: t('Subscriptions'), path: '/subscriptions', icon: 'CreditCard' },
+  { label: t('Permission List'), path: '/access-catalog', icon: 'ShieldCheck' },
   { label: t('Settings'), path: '/settings', icon: 'Settings' },
 ]
 
+/*
+ * Dealer and agent menus are filtered by the user's roles & permissions (`useAccess().canRoute`):
+ * an item shows only when its `path` (or `accessRoute`, when the menu path differs from the
+ * permission catalog's route) is a page the user may open. The catalog lives in the backend
+ * (`EDEALER_RECORD/src/config/access-catalog.ts`).
+ */
 export const NAV_ITEMS_DEALER = [
   { label: t('Dashboard'), path: '/dealer/dashboard', icon: 'LayoutDashboard' },
   { label: t('Vehicle Processes'), path: '/dealer/processes', icon: 'Car' },
   // Task History has no sidebar item of its own: it is opened from a button on the Task Board, so
   // the board's item also shows as the current one while that page is open (`alsoActiveOn`).
   { label: t('Task Board'), path: '/dealer/board', icon: 'LayoutGrid', alsoActiveOn: ['/dealer/tasks/history'] },
-  { label: t('Agents'), path: '/dealer/agents', icon: 'UserCog', capability: 'agents.manage' },
-  { label: t('Ledger'), path: '/dealer/ledger', icon: 'BookOpen', capability: 'ledger.view' },
+  { label: t('Agents'), path: '/dealer/agents', icon: 'UserCog' },
+  { label: t('Ledger'), path: '/dealer/ledger', icon: 'BookOpen' },
   // Money per vehicle (paid to sellers, received from buyers / banks) and the finance banks. The bank
   // detail page (/dealer/banks/:bankId) keeps "Banks" highlighted (NavLink matches sub-paths).
-  { label: t('Payments'), path: '/dealer/payments', icon: 'Wallet', capability: 'payments.view' },
-  { label: t('Banks'), path: '/dealer/banks', icon: 'Landmark', capability: 'payments.view' },
+  { label: t('Payments'), path: '/dealer/payments', icon: 'Wallet' },
+  { label: t('Banks'), path: '/dealer/banks', icon: 'Landmark' },
   { label: t('Export'), path: '/dealer/export', icon: 'FileDown' },
   { label: t('Vehicle History'), path: '/dealer/vehicle-history', icon: 'History' },
-  // Mirrors the "Vehicle Processes" item (no `capability`) so the Bin shows for exactly the same
-  // dealer users who see the processes list — keeping the capability-gated Sidebar consistent.
   { label: t('Bin'), path: '/dealer/bin', icon: 'Trash2' },
-  { label: t('Roles & Permissions'), path: '/dealer/roles', icon: 'ShieldCheck', capability: 'roles.manage' },
+  { label: t('Roles & Permissions'), path: '/dealer/roles', icon: 'ShieldCheck' },
   { label: t('Settings'), path: '/dealer/settings', icon: 'Settings' },
 ]
 
@@ -108,6 +113,7 @@ export const NAV_ITEMS_AGENT = [
   { label: t('Dealers'), path: '/agent/dealers', icon: 'Store' },
   { label: t('Bin'), path: '/agent/bin', icon: 'Trash2' },
   { label: t('Ledger'), path: '/agent/ledger', icon: 'BookOpen' },
+  { label: t('Roles & Permissions'), path: '/agent/roles', icon: 'ShieldCheck' },
   { label: t('Settings'), path: '/agent/settings', icon: 'Settings' },
 ]
 

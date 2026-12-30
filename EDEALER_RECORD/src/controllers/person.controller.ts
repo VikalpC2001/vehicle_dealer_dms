@@ -13,6 +13,11 @@ import { getVehicleProcessById } from '../services/vehicle-process.service';
 import { sendSuccess } from '../utils/api-response';
 import { resolveManagedDealerId } from '../utils/managed-dealer-scope';
 import { resolveUploadPublicOrigin } from '../utils/request-origin';
+import {
+  getMoneyVisibilityForDealer,
+  redactPersonMoney,
+  redactProcessMoney,
+} from '../utils/money-visibility';
 import type {
   CreatePersonBody,
   UpdatePersonBody,
@@ -29,7 +34,8 @@ export async function createPersonHandler(req: Request, res: Response): Promise<
   const { dealerId: bodyDealerId, ...rest } = body;
   const dealerId = await resolveManagedDealerId(req, bodyDealerId, { gateSubscription: false });
   const row = await createPerson(dealerId, rest);
-  sendSuccess(res, 'Person created', row, StatusCodes.CREATED);
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  sendSuccess(res, 'Person created', redactPersonMoney(row, money), StatusCodes.CREATED);
 }
 
 /**
@@ -39,7 +45,12 @@ export async function listPersonsHandler(req: Request, res: Response): Promise<v
   const q = req.query as { processId: string; dealerId?: string };
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
   const items = await listPersonsByProcess(dealerId, q.processId, resolveUploadPublicOrigin(req));
-  sendSuccess(res, 'Persons retrieved', items);
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  sendSuccess(
+    res,
+    'Persons retrieved',
+    items.map((item) => redactPersonMoney(item, money)),
+  );
 }
 
 /**
@@ -51,7 +62,8 @@ export async function changeBuyerHandler(req: Request, res: Response): Promise<v
   const { dealerId: bodyDealerId, processId, ...rest } = body;
   const dealerId = await resolveManagedDealerId(req, bodyDealerId, { gateSubscription: false });
   const buyer = await changeBuyer(dealerId, processId, rest);
-  sendSuccess(res, 'Buyer changed', buyer, StatusCodes.CREATED);
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  sendSuccess(res, 'Buyer changed', redactPersonMoney(buyer, money), StatusCodes.CREATED);
 }
 
 /**
@@ -62,7 +74,8 @@ export async function getPersonByIdHandler(req: Request, res: Response): Promise
   const q = req.query as { dealerId?: string };
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
   const row = await getPersonById(dealerId, id);
-  sendSuccess(res, 'Person retrieved', row);
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  sendSuccess(res, 'Person retrieved', redactPersonMoney(row, money));
 }
 
 /**
@@ -74,7 +87,8 @@ export async function updatePersonHandler(req: Request, res: Response): Promise<
   const q = req.query as { dealerId?: string };
   const dealerId = await resolveManagedDealerId(req, q.dealerId, { gateSubscription: false });
   const row = await updatePerson(dealerId, id, body);
-  sendSuccess(res, 'Person updated', row);
+  const money = await getMoneyVisibilityForDealer(req, dealerId);
+  sendSuccess(res, 'Person updated', redactPersonMoney(row, money));
 }
 
 /**
@@ -97,5 +111,9 @@ export async function revokeBuyerHandler(req: Request, res: Response): Promise<v
   const dealerId = await resolveManagedDealerId(req, bodyDealerId, { gateSubscription: false });
   await revokeBuyer(dealerId, processId, reason);
   const process = await getVehicleProcessById(processId);
-  sendSuccess(res, 'Buyer revoked; the vehicle is open again', process);
+  sendSuccess(
+    res,
+    'Buyer revoked; the vehicle is open again',
+    redactProcessMoney(process, await getMoneyVisibilityForDealer(req, dealerId)),
+  );
 }

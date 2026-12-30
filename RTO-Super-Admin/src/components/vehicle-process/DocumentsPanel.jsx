@@ -22,6 +22,7 @@ import { uploadCategoryService } from '@/services/uploadCategoryService'
 import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { printDocument, shareDocument } from '@/lib/printShare'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
 
@@ -37,13 +38,19 @@ import { t } from '@/i18n'
  * @param {Array<{processUploadPhotoId?: string, imageName?: string, category?: string, photoUrl: string}>} [props.photos]
  * @param {string} [props.processId]
  * @param {string} [props.dealerId] - passed by agents managing a dealer; omitted by a dealer.
- * @param {boolean} [props.editable]
+ * @param {boolean} [props.editable] - The process may be edited here. Each write button also needs its
+ *   own permission (`vehicle-documents` `upload` / `replace` / `delete`); Export ZIP needs `export`.
  * @param {() => void} [props.onExport] - when provided, renders an "Export ZIP" button beside "Add document".
  * @param {boolean} [props.exporting] - export-in-progress state for the Export ZIP button.
  */
 export function DocumentsPanel({ photos = [], processId, dealerId, editable = false, onExport, exporting = false }) {
   const queryClient = useQueryClient()
   const isAgent = Boolean(dealerId)
+  const { can } = useAccess()
+  const canUpload = editable && can('vehicle-documents', 'upload')
+  const canReplace = editable && can('vehicle-documents', 'replace')
+  const canDelete = editable && can('vehicle-documents', 'delete')
+  const showExport = Boolean(onExport) && can('vehicle-documents', 'export')
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [galleryIndex, setGalleryIndex] = useState(0)
   const [addOpen, setAddOpen] = useState(false)
@@ -59,18 +66,18 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
 
   // The dealer's (or agent's) whole document list from Settings → Wizard Documents — ALL of it, also
   // the documents not shown in the wizard — so "Add missing document" offers every one not uploaded
-  // yet. Same query as the Settings screen (its changes show here). Only fetched when editable.
+  // yet. Same query as the Settings screen (its changes show here). Only fetched when the user may add.
   const categoryService = isAgent ? agentWiseUploadCategoryService : dealerWiseUploadCategoryService
   const { data: checklist = [] } = useQuery({
     queryKey: [isAgent ? 'agent-wise-upload-categories' : 'dealer-wise-upload-categories', 'config'],
     queryFn: () => categoryService.getAll(),
-    enabled: editable,
+    enabled: canUpload,
   })
   // The master catalog says which categories are two-sided ("Capture both sides").
   const { data: masterCategories = [] } = useQuery({
     queryKey: ['upload-categories'],
     queryFn: () => uploadCategoryService.getAll(),
-    enabled: editable,
+    enabled: canUpload || canReplace,
   })
   const normalize = (value) => (value || '').trim().toLowerCase()
   const twoSidedNames = new Set(masterCategories.filter((c) => c.bothSide).map((c) => normalize(c.categoryName)))
@@ -174,14 +181,14 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
           <FileText className="h-4 w-4 text-muted-foreground" />
           {t('Documents ({count})', { count: photos.length })}
         </CardTitle>
-        {(editable || onExport) && (
+        {(canUpload || showExport) && (
           <div className="flex flex-wrap justify-end gap-2">
-            {editable && (
+            {canUpload && (
               <Button variant="outline" size="sm" onClick={() => setAddOpen(true)}>
                 <Plus className="mr-1.5 h-4 w-4" /> {t('Add document')}
               </Button>
             )}
-            {editable && remainingCategories.length > 0 && (
+            {canUpload && remainingCategories.length > 0 && (
               <Button
                 variant="outline"
                 size="sm"
@@ -196,7 +203,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                 <AlertTriangle className="mr-1.5 h-4 w-4" /> {t('Add missing document ({count})', { count: remainingCategories.length })}
               </Button>
             )}
-            {onExport && (
+            {showExport && (
               <Button variant="outline" size="sm" onClick={onExport} disabled={!photos.length || exporting}>
                 {exporting ? (
                   <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t('Exporting…')}</>
@@ -214,7 +221,9 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {photos.map((photo, i) => {
-            const canManage = editable && Boolean(photo.processUploadPhotoId)
+            // Legacy rows (no processUploadPhotoId) have no edit/delete endpoint.
+            const tileReplace = canReplace && Boolean(photo.processUploadPhotoId)
+            const tileDelete = canDelete && Boolean(photo.processUploadPhotoId)
             const docKey = photo.processUploadPhotoId ?? photo.imageName
             return (
               <div
@@ -284,25 +293,25 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                           <Share2 className="h-3.5 w-3.5" />
                         )}
                       </button>
-                      {canManage && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setEditTarget(photo)}
-                            aria-label={t('Replace {name}', { name: photo.category || t('document') })}
-                            className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 text-foreground shadow-sm transition hover:bg-card cursor-pointer"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(photo)}
-                            aria-label={t('Delete {name}', { name: photo.category || t('document') })}
-                            className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 shadow-sm transition hover:bg-card cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                          </button>
-                        </>
+                      {tileReplace && (
+                        <button
+                          type="button"
+                          onClick={() => setEditTarget(photo)}
+                          aria-label={t('Replace {name}', { name: photo.category || t('document') })}
+                          className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 text-foreground shadow-sm transition hover:bg-card cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      {tileDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(photo)}
+                          aria-label={t('Delete {name}', { name: photo.category || t('document') })}
+                          className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 shadow-sm transition hover:bg-card cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                        </button>
                       )}
                     </div>
 
@@ -325,19 +334,19 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
                           <DropdownMenuItem onSelect={() => handleShare(photo)}>
                             <Share2 className="mr-2 h-4 w-4" /> {t('Share')}
                           </DropdownMenuItem>
-                          {canManage && (
-                            <>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem onSelect={() => setEditTarget(photo)}>
-                                <Pencil className="mr-2 h-4 w-4" /> {t('Replace')}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onSelect={() => setDeleteTarget(photo)}
-                                className="text-destructive focus:text-destructive"
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" /> {t('Delete')}
-                              </DropdownMenuItem>
-                            </>
+                          {(tileReplace || tileDelete) && <DropdownMenuSeparator />}
+                          {tileReplace && (
+                            <DropdownMenuItem onSelect={() => setEditTarget(photo)}>
+                              <Pencil className="mr-2 h-4 w-4" /> {t('Replace')}
+                            </DropdownMenuItem>
+                          )}
+                          {tileDelete && (
+                            <DropdownMenuItem
+                              onSelect={() => setDeleteTarget(photo)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> {t('Delete')}
+                            </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -366,7 +375,7 @@ export function DocumentsPanel({ photos = [], processId, dealerId, editable = fa
         photo={shareTarget}
       />
 
-      {editable && (
+      {(canUpload || canReplace || canDelete) && (
         <>
           <UploadFileDialog
             open={addOpen}

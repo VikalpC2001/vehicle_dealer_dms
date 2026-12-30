@@ -15,15 +15,6 @@ export const dealerUserService = {
     return Array.isArray(result) ? result : []
   },
 
-  /**
-   * POST /dealer-wise-users/with-user — create a brand-new verified user and link
-   * them to the dealer in one call. Body: { userName, emailId, mobileNo, password }.
-   */
-  async createUser(payload) {
-    const { data } = await api.post('/dealer-wise-users/with-user', payload)
-    return unwrap(data)
-  },
-
   /** DELETE /dealer-wise-users/:id — unlink a user from the dealer (by dwuId). */
   async remove(dwuId) {
     const { data } = await api.delete(`/dealer-wise-users/${dwuId}`)

@@ -213,6 +213,22 @@ export async function findProcessUploadPhotoById(
 }
 
 /**
+ * Reads only a photo's kind (DOCUMENT / VEHICLE), e.g. to pick the permission a route needs.
+ *
+ * @param processUploadPhotoId - UUID.
+ * @returns The kind, or null when the row does not exist.
+ */
+export async function findProcessUploadPhotoKindById(
+  processUploadPhotoId: string,
+): Promise<ProcessPhotoKind | null> {
+  const row = await prisma.processUploadPhoto.findUnique({
+    where: { processUploadPhotoId },
+    select: { kind: true },
+  });
+  return row?.kind ?? null;
+}
+
+/**
  * Lists photos for a process, oldest first.
  *
  * @param processId - Vehicle process UUID.

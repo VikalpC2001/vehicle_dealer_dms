@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
   syncAgentStatusesHandler,
   listAgentStatusesForSessionHandler,
@@ -16,6 +17,7 @@ import {
 } from '../validations/agent-status.validation';
 
 const router = Router();
+const canManage = requireAccess('settings', 'manage-statuses');
 
 /** All agent status routes require a valid JWT. */
 router.use(authenticate);
@@ -23,6 +25,7 @@ router.use(authenticate);
 // Sync all statuses for an agent
 router.post(
   '/',
+  canManage,
   validate(syncAgentStatusesSchema),
   asyncHandler(syncAgentStatusesHandler),
 );
@@ -30,6 +33,7 @@ router.post(
 // Update status order for an agent (must be before :agentId so "order" is not captured)
 router.put(
   '/order',
+  canManage,
   validate(updateAgentStatusOrderSchema),
   asyncHandler(updateAgentStatusOrderHandler),
 );

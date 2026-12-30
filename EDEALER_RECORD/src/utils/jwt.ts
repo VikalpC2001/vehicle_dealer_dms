@@ -55,3 +55,47 @@ export const signRefreshToken = (sub: string, tokenVersion: number): string => {
 export const verifyToken = (token: string): JwtPayload => {
   return jwt.verify(token, config.JWT_SECRET) as JwtPayload;
 };
+
+/** Claims of a member-email token: who checked the email, and which email. */
+export interface MemberEmailTokenPayload {
+  /** The user who entered the code (the owner or super admin adding the member). */
+  sub: string;
+  /** The checked email (lower case). */
+  email: string;
+  purpose: 'MEMBER_EMAIL';
+}
+
+/** Minutes a checked email stays usable for adding the member. */
+export const MEMBER_EMAIL_TOKEN_MINUTES = 30;
+
+// Signed with its own key, so `authenticate` (which verifies with JWT_SECRET) can never take it as a
+// login token, and a login token can never pass as one of these.
+const memberEmailSecret = (): string => `${config.JWT_SECRET}:member-email`;
+
+/**
+ * Signs the short-lived proof that `sub` confirmed `email` with a code (adding a team member).
+ *
+ * @param sub - The user who entered the code.
+ * @param email - The checked email (lower case).
+ * @returns A signed token, valid for {@link MEMBER_EMAIL_TOKEN_MINUTES} minutes.
+ */
+export const signMemberEmailToken = (sub: string, email: string): string => {
+  const payload: MemberEmailTokenPayload = { sub, email, purpose: 'MEMBER_EMAIL' };
+  return jwt.sign(payload, memberEmailSecret(), { expiresIn: `${MEMBER_EMAIL_TOKEN_MINUTES}m` });
+};
+
+/**
+ * Verifies a member-email token.
+ *
+ * @param token - The token from `POST /access/members/email-code/verify`.
+ * @returns The claims, or `null` when the token is invalid, expired or not a member-email token.
+ */
+export const verifyMemberEmailToken = (token: string): MemberEmailTokenPayload | null => {
+  try {
+    const payload = jwt.verify(token, memberEmailSecret()) as Partial<MemberEmailTokenPayload>;
+    if (payload.purpose !== 'MEMBER_EMAIL' || !payload.sub || !payload.email) return null;
+    return { sub: payload.sub, email: payload.email, purpose: 'MEMBER_EMAIL' };
+  } catch {
+    return null;
+  }
+};

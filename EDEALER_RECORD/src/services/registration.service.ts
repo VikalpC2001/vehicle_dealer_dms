@@ -9,6 +9,7 @@ import { createAgent } from './agent.service';
 import { createDealerWiseUserWithUser, getPrimaryDealerIdForUser } from './dealer-wise-user.service';
 import { createAgentWiseUserWithUser, getPrimaryAgentIdForUser } from './agent-wise-user.service';
 import { issueSignupOtp } from './otp-auth.service';
+import { assertMobileNotTaken } from './password-auth.service';
 import { sendTransactionalEmail } from './email.service';
 import { renderEmailHtml } from '../utils/email-template';
 import { AppError } from '../utils/app-error';
@@ -113,6 +114,8 @@ export async function selfRegister(input: SelfRegisterBody): Promise<SelfRegiste
   const applicantName = input.applicantName.trim();
   const firmName = input.firmName.trim();
   const mobileNo = input.mobileNo.trim();
+  // Checked before the firm is made: the mobile number is also a login name (409/4096).
+  await assertMobileNotTaken(mobileNo);
 
   // 1) Provision the firm (PENDING approval).
   let firmId: string;
@@ -172,6 +175,8 @@ export async function selfRegister(input: SelfRegisterBody): Promise<SelfRegiste
         mobileNo,
         password: input.password,
         emailVerified: false,
+        // The account that registers the agent firm is its OWNER (full access, manages roles).
+        isOwner: true,
       });
       userId = link.user.userId;
     }

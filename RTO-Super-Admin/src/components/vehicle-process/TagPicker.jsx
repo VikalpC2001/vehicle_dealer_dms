@@ -13,6 +13,7 @@ import { TagChip } from '@/components/vehicle-process/TagChip'
 import { dealerTagService } from '@/services/dealerTagService'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { useAuth } from '@/context/AuthContext'
+import { useAccess } from '@/hooks/useAccess'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
@@ -26,6 +27,10 @@ function tagId(tag) {
  * as chips next to a dropdown of all the dealer's tags (checkbox list); toggling stages a selection
  * and Save replaces the process's tag set via PUT /vehicle-processes/:id/tags, then invalidates the
  * process + list queries so they refresh.
+ *
+ * "Edit tags" needs the `vehicles` `manage-tags` permission (without it the chips are read-only).
+ * The "create tags" link needs the tag-list permission: dealer `settings` `manage-tags`, agent
+ * `dealers` `manage-tags`.
  *
  * @param {object} props
  * @param {string} props.processId
@@ -41,6 +46,9 @@ export function TagPicker({ processId, value = [], dealerId }) {
   // Where the "no tags yet" link sends the user to define tags: dealers manage them in Settings;
   // agents manage a managed dealer's tags on that dealer's vehicle workspace (the "Manage tags" dialog).
   const isAgent = user?.role === 'agent'
+  const { can } = useAccess()
+  const canEdit = can('vehicles', 'manage-tags')
+  const canManageList = isAgent ? can('dealers', 'manage-tags') : can('settings', 'manage-tags')
   const manageTagsTo = isAgent
     ? dealerId
       ? `/agent/dealers/${dealerId}/vehicles`
@@ -51,6 +59,7 @@ export function TagPicker({ processId, value = [], dealerId }) {
     // Key on dealerId so an agent switching managed dealers doesn't reuse another dealer's tag list.
     queryKey: ['dealer-tags', dealerId ?? null],
     queryFn: () => dealerTagService.getAll(dealerId),
+    enabled: canEdit,
   })
 
   // Re-seed the staged selection from the server value each time the menu opens, so it always
@@ -90,56 +99,60 @@ export function TagPicker({ processId, value = [], dealerId }) {
         <span className="text-sm text-muted-foreground">{t('No tags')}</span>
       )}
 
-      <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-7">
-            <Tags className="mr-1.5 h-3.5 w-3.5" /> {t('Edit tags')}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64 p-0">
-          {isLoading ? (
-            <p className="px-3 py-4 text-sm text-muted-foreground">{t('Loading…')}</p>
-          ) : tags.length === 0 ? (
-            <div className="px-3 py-4 text-sm text-muted-foreground">
-              <p>{t('No tags defined yet.')}</p>
-              <Link
-                to={manageTagsTo}
-                onClick={() => setOpen(false)}
-                className="mt-1 inline-flex items-center text-primary hover:underline"
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" /> {isAgent ? t('Manage tags for this dealer') : t('Create tags in Settings')}
-              </Link>
-            </div>
-          ) : (
-            <>
-              <div className="max-h-64 overflow-y-auto p-1">
-                {tags.map((tag) => {
-                  const id = tagId(tag)
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={id}
-                      checked={selected.has(id)}
-                      onCheckedChange={() => toggle(id)}
-                      onSelect={(e) => e.preventDefault()}
-                    >
-                      <TagChip name={tag.tagName} colour={tag.colour} />
-                    </DropdownMenuCheckboxItem>
-                  )
-                })}
+      {canEdit && (
+        <DropdownMenu open={open} onOpenChange={handleOpenChange}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-7">
+              <Tags className="mr-1.5 h-3.5 w-3.5" /> {t('Edit tags')}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-64 p-0">
+            {isLoading ? (
+              <p className="px-3 py-4 text-sm text-muted-foreground">{t('Loading…')}</p>
+            ) : tags.length === 0 ? (
+              <div className="px-3 py-4 text-sm text-muted-foreground">
+                <p>{t('No tags defined yet.')}</p>
+                {canManageList && (
+                  <Link
+                    to={manageTagsTo}
+                    onClick={() => setOpen(false)}
+                    className="mt-1 inline-flex items-center text-primary hover:underline"
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> {isAgent ? t('Manage tags for this dealer') : t('Create tags in Settings')}
+                  </Link>
+                )}
               </div>
-              <div className="flex justify-end border-t border-border p-2">
-                <Button size="sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
-                  {saveMutation.isPending ? (
-                    <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> {t('Saving…')}</>
-                  ) : (
-                    <><Check className="mr-1.5 h-3.5 w-3.5" /> {t('Save')}</>
-                  )}
-                </Button>
-              </div>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            ) : (
+              <>
+                <div className="max-h-64 overflow-y-auto p-1">
+                  {tags.map((tag) => {
+                    const id = tagId(tag)
+                    return (
+                      <DropdownMenuCheckboxItem
+                        key={id}
+                        checked={selected.has(id)}
+                        onCheckedChange={() => toggle(id)}
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        <TagChip name={tag.tagName} colour={tag.colour} />
+                      </DropdownMenuCheckboxItem>
+                    )
+                  })}
+                </div>
+                <div className="flex justify-end border-t border-border p-2">
+                  <Button size="sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+                    {saveMutation.isPending ? (
+                      <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> {t('Saving…')}</>
+                    ) : (
+                      <><Check className="mr-1.5 h-3.5 w-3.5" /> {t('Save')}</>
+                    )}
+                  </Button>
+                </div>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   )
 }

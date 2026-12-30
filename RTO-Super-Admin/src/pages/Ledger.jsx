@@ -37,6 +37,7 @@ import { getErrorMessage, parseValidationErrors } from '@/lib/authErrors'
 import { formatDate } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { useAccess } from '@/hooks/useAccess'
 import { localDigits, t } from '@/i18n'
 
 /** 2-decimal INR formatter (the shared `formatCurrency` is whole-rupee — not used here). */
@@ -243,6 +244,10 @@ export default function Ledger() {
   const counterpartyLabel = role === 'dealer' ? t('Agent') : t('Dealer')
   const selectPlaceholder = role === 'dealer' ? t('Select agent') : t('Select dealer')
   const queryClient = useQueryClient()
+  const { can } = useAccess()
+  const canCreate = can('ledger', 'create')
+  const canReverse = can('ledger', 'reverse')
+  const canSettle = can('ledger', 'settle')
 
   const [selected, setSelected] = useState(null) // { id, name } | null
   const [entryOpen, setEntryOpen] = useState(false)
@@ -287,6 +292,8 @@ export default function Ledger() {
       })
       return Array.from(seen.values())
     },
+    // Only the new-entry form needs the picker.
+    enabled: canCreate,
   })
 
   const counterpartyOptions = useMemo(() => {
@@ -395,24 +402,28 @@ export default function Ledger() {
           <span className="font-medium whitespace-nowrap">{formatMoney(row.balanceAfter)}</span>
         ),
       },
-      {
-        label: t('Actions'),
-        render: (row) =>
-          !row.isReversed && !row.reversesEntryId ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setReverseTarget(row)}
-              aria-label={t('Reverse entry')}
-            >
-              <RotateCcw className="mr-1 h-3.5 w-3.5" /> {t('Reverse')}
-            </Button>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
-      },
+      ...(canReverse
+        ? [
+          {
+            label: t('Actions'),
+            render: (row) =>
+              !row.isReversed && !row.reversesEntryId ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setReverseTarget(row)}
+                  aria-label={t('Reverse entry')}
+                >
+                  <RotateCcw className="mr-1 h-3.5 w-3.5" /> {t('Reverse')}
+                </Button>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              ),
+          },
+        ]
+        : []),
     ],
-    []
+    [canReverse]
   )
 
   // ---- Statement view ----
@@ -435,14 +446,20 @@ export default function Ledger() {
                 <span>{t('Total debit: {amount}', { amount: formatMoney(account?.totalDebit ?? 0) })}</span>
               </div>
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setSettleOpen(true)}>
-                <Wallet className="mr-2 h-4 w-4" /> {t('Settle up')}
-              </Button>
-              <Button onClick={() => setEntryOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" /> {t('Add entry')}
-              </Button>
-            </div>
+            {(canSettle || canCreate) && (
+              <div className="flex gap-2">
+                {canSettle && (
+                  <Button variant="outline" onClick={() => setSettleOpen(true)}>
+                    <Wallet className="mr-2 h-4 w-4" /> {t('Settle up')}
+                  </Button>
+                )}
+                {canCreate && (
+                  <Button onClick={() => setEntryOpen(true)}>
+                    <Plus className="mr-2 h-4 w-4" /> {t('Add entry')}
+                  </Button>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -454,13 +471,15 @@ export default function Ledger() {
           isFetching={statementFetching}
           itemLabel="entries"
           emptyTitle={t('No entries yet')}
-          emptyDescription={t('Post the first credit or debit entry to start the statement.')}
+          emptyDescription={
+            canCreate ? t('Post the first credit or debit entry to start the statement.') : undefined
+          }
           showExport={false}
           selectable={false}
           getRowId={(row) => row.ledgerEntryId}
         />
 
-        <Dialog open={entryOpen} onOpenChange={setEntryOpen}>
+        <Dialog open={entryOpen && canCreate} onOpenChange={setEntryOpen}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{t('Add ledger entry')}</DialogTitle>
@@ -480,7 +499,7 @@ export default function Ledger() {
         </Dialog>
 
         <ConfirmModal
-          open={!!reverseTarget}
+          open={!!reverseTarget && canReverse}
           onOpenChange={() => setReverseTarget(null)}
           title={t('Reverse entry')}
           description={
@@ -499,7 +518,7 @@ export default function Ledger() {
         />
 
         <ConfirmModal
-          open={settleOpen}
+          open={settleOpen && canSettle}
           onOpenChange={setSettleOpen}
           title={t('Settle up')}
           description={t('Post a balancing entry to settle the account with {name} in full?', { name: selected.name })}
@@ -527,9 +546,11 @@ export default function Ledger() {
               : t('Khata book of money between you and your dealers')}
           </p>
         </div>
-        <Button onClick={() => setEntryOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> {t('Add entry')}
-        </Button>
+        {canCreate && (
+          <Button onClick={() => setEntryOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" /> {t('Add entry')}
+          </Button>
+        )}
       </motion.div>
 
       {accountsLoading ? (
@@ -547,9 +568,11 @@ export default function Ledger() {
         <EmptyState
           title={t('No accounts yet')}
           description={
-            role === 'dealer'
-              ? t('Post an entry against an agent to open a khata account.')
-              : t('Post an entry against an dealer to open a khata account.')
+            !canCreate
+              ? undefined
+              : role === 'dealer'
+                ? t('Post an entry against an agent to open a khata account.')
+                : t('Post an entry against an dealer to open a khata account.')
           }
         />
       ) : (
@@ -589,7 +612,7 @@ export default function Ledger() {
         </div>
       )}
 
-      <Dialog open={entryOpen} onOpenChange={setEntryOpen}>
+      <Dialog open={entryOpen && canCreate} onOpenChange={setEntryOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('Add ledger entry')}</DialogTitle>

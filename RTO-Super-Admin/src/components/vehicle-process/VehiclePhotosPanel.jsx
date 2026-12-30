@@ -10,6 +10,7 @@ import { uploadService } from '@/services/uploadService'
 import { processUploadPhotoService } from '@/services/processUploadPhotoService'
 import { toAppImageUrl, isPdfUrl } from '@/lib/vehicleProcess'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/hooks/use-toast'
 import { localDigits, t } from '@/i18n'
 
@@ -26,7 +27,8 @@ const MAX_VEHICLE_PHOTOS = 5
  * @param {Array<{processUploadPhotoId?: string, imageName?: string, category?: string, photoUrl: string, isStarred?: boolean}>} [props.vehiclePhotos]
  * @param {string} [props.processId]
  * @param {string} [props.dealerId] - passed by agents managing a dealer; omitted by a dealer.
- * @param {boolean} [props.editable]
+ * @param {boolean} [props.editable] - The process may be edited here. Each write button also needs its
+ *   own `vehicle-photos` permission: `upload`, `set-profile` or `delete`.
  */
 export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, editable = false }) {
   const queryClient = useQueryClient()
@@ -34,6 +36,10 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
   const [galleryIndex, setGalleryIndex] = useState(0)
   const [addOpen, setAddOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const { can } = useAccess()
+  const canUpload = editable && can('vehicle-photos', 'upload')
+  const canSetProfile = editable && can('vehicle-photos', 'set-profile')
+  const canDelete = editable && can('vehicle-photos', 'delete')
 
   const count = vehiclePhotos.length
   const atCap = count >= MAX_VEHICLE_PHOTOS
@@ -103,7 +109,7 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
           <ImageIcon className="h-4 w-4 text-muted-foreground" />
           {t('Vehicle Photos')} <span className="text-muted-foreground">{localDigits(count)} / {localDigits(MAX_VEHICLE_PHOTOS)}</span>
         </CardTitle>
-        {editable && (
+        {canUpload && (
           <Button variant="outline" size="sm" onClick={() => setAddOpen(true)} disabled={atCap}>
             <Plus className="mr-1.5 h-4 w-4" /> {t('Add photo')}
           </Button>
@@ -157,11 +163,11 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
                   </span>
                 )}
 
-                {editable && Boolean(photo.processUploadPhotoId) && (
+                {Boolean(photo.processUploadPhotoId) && ((canSetProfile && !photo.isStarred) || canDelete) && (
                   <div className="absolute right-1 top-1 z-10 flex gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
                     {/* Only NON-starred tiles get a star toggle — the starred tile already shows the
                         persistent badge (top-left), so it never renders a second star here. */}
-                    {!photo.isStarred && (
+                    {canSetProfile && !photo.isStarred && (
                       <button
                         type="button"
                         onClick={() => setStarredMutation.mutate(photo.processUploadPhotoId)}
@@ -173,14 +179,16 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
                         <Star className="h-3.5 w-3.5 text-warning" />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(photo)}
-                      aria-label={t('Delete vehicle photo')}
-                      className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 shadow-sm transition hover:bg-card cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(photo)}
+                        aria-label={t('Delete vehicle photo')}
+                        className="flex h-7 w-7 items-center justify-center rounded-md bg-card/90 shadow-sm transition hover:bg-card cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -188,7 +196,7 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
           </div>
         )}
 
-        {editable && atCap && (
+        {canUpload && atCap && (
           <p className="mt-3 text-xs text-muted-foreground">{t('Maximum of {count} vehicle photos reached.', { count: MAX_VEHICLE_PHOTOS })}</p>
         )}
       </CardContent>
@@ -201,7 +209,7 @@ export function VehiclePhotosPanel({ vehiclePhotos = [], processId, dealerId, ed
         onIndexChange={setGalleryIndex}
       />
 
-      {editable && (
+      {(canUpload || canDelete) && (
         <>
           <UploadFileDialog
             open={addOpen}

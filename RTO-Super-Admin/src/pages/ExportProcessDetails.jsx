@@ -8,6 +8,7 @@ import { DateRangePicker } from '@/components/common/DateRangePicker'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { useMoneyVisibility } from '@/hooks/useAccess'
 import { PROCESS_STATUSES } from '@/lib/processStatus'
 import { cn } from '@/lib/utils'
 import { getDateLocale, t } from '@/i18n'
@@ -65,6 +66,15 @@ export default function ExportProcessDetails() {
   const [selected, setSelected] = useState(() => selectionOf(false)) // default: nothing selected
   const [busy, setBusy] = useState(null) // 'excel' | 'pdf' | null
 
+  // The Amount section is only offered when the role may see at least one of its figures (the
+  // server drops the hidden money columns either way).
+  const money = useMoneyVisibility()
+  const showAmount = money.purchase || money.sale || money.expenses || money.profit
+  const sections = useMemo(
+    () => SECTIONS.filter((s) => s.key !== 'amount' || showAmount),
+    [showAmount],
+  )
+
   const selectedStatuses = useMemo(
     () => STATUS_OPTIONS.filter((s) => statusSel[s.value]).map((s) => s.value),
     [statusSel],
@@ -74,10 +84,10 @@ export default function ExportProcessDetails() {
   const toggleStatus = (value) => setStatusSel((s) => ({ ...s, [value]: !s[value] }))
 
   const selectedKeys = useMemo(
-    () => SECTIONS.filter((s) => selected[s.key]).map((s) => s.key),
-    [selected],
+    () => sections.filter((s) => selected[s.key]).map((s) => s.key),
+    [sections, selected],
   )
-  const allSelected = selectedKeys.length === SECTIONS.length
+  const allSelected = selectedKeys.length === sections.length
   const noneSelected = selectedKeys.length === 0
 
   const toggle = (key) => setSelected((s) => ({ ...s, [key]: !s[key] }))
@@ -181,7 +191,7 @@ export default function ExportProcessDetails() {
           <div>
             <h2 className="text-base font-semibold">{t('Details to include')}</h2>
             <p className="text-xs text-muted-foreground">
-              {noneSelected ? t('Nothing selected yet.') : t('{count} of {total} selected', { count: selectedKeys.length, total: SECTIONS.length })}
+              {noneSelected ? t('Nothing selected yet.') : t('{count} of {total} selected', { count: selectedKeys.length, total: sections.length })}
             </p>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
@@ -191,7 +201,7 @@ export default function ExportProcessDetails() {
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          {SECTIONS.map((s) => {
+          {sections.map((s) => {
             const isOn = Boolean(selected[s.key])
             const Icon = s.icon
             return (

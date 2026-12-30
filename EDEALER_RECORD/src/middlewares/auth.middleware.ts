@@ -4,8 +4,9 @@ import { verifyToken } from '../utils/jwt';
 import { AppError } from '../utils/app-error';
 import { buildFirmAccessPausedError, isFirmAccessPaused } from '../services/firm-access.service';
 import {
+  buildMemberAccessOffError,
   buildSessionEndedError,
-  getSessionVersion,
+  getSessionState,
   isSessionVersionCurrent,
 } from '../services/session-version.service';
 import type { JwtPayload, Role } from '../types';
@@ -17,9 +18,11 @@ import type { JwtPayload, Role } from '../types';
  * Every token is also checked — live, through a short-lived cache — against the user's session
  * version, so a password change or reset signs the user out everywhere on their next request. For a
  * token linked to a dealer/agent firm it also checks that the firm's access is not paused by the
- * super-admin. Both checks apply to every guarded route, `/auth` included.
+ * super-admin, and that the user's own firm login has not had its access turned off by an owner.
+ * These checks apply to every guarded route, `/auth` included.
  *
  * @throws `AppError` with 401 when the token is missing or invalid.
+ * @throws `AppError` with 403 (4023) when an owner turned the user's access off.
  * @throws `AppError` with 401 (4014) when a password change/reset ended the token's session.
  * @throws `AppError` with 403 (4022) when the token's linked firm is paused.
  * @throws `AppError` with 403 (4021) when the linked firm is not approved (non-`/auth` routes).
@@ -79,17 +82,21 @@ export const authenticate: RequestHandler = (
   // Super-admins and users with no firm link are never paused.
   const checkPaused = !payload.isSuperAdmin && Boolean(payload.dealerId || payload.agentId);
 
-  // Session version (sign out everywhere after a password change) for every token, and the paused
-  // firm switch for firm users — both on EVERY guarded route, `/auth` included. Express 4 does not
-  // catch rejected promises, so both outcomes are handled right here: resolve → 4014 / 4022 /
-  // `admit()`; reject → `next(err)`. Fail closed — a failed lookup never admits the request, and it
-  // surfaces as a 5xx (a 401 would make the client refresh and sign the user out).
+  // Session state (sign out everywhere after a password change, access turned off by an owner) for
+  // every token, and the paused firm switch for firm users — all on EVERY guarded route, `/auth`
+  // included. Express 4 does not catch rejected promises, so both outcomes are handled right here:
+  // resolve → 4023 / 4014 / 4022 / `admit()`; reject → `next(err)`. Fail closed — a failed lookup
+  // never admits the request, and it surfaces as a 5xx (a 401 would make the client refresh and sign
+  // the user out).
   Promise.all([
-    getSessionVersion(payload.sub),
+    getSessionState(payload.sub),
     checkPaused ? isFirmAccessPaused(payload.dealerId, payload.agentId) : Promise.resolve(false),
   ]).then(
-    ([currentVersion, paused]) => {
-      if (!isSessionVersionCurrent(payload.tv, currentVersion)) {
+    ([state, paused]) => {
+      // Before the version check: turning access off also bumps the version, and the person should
+      // be told why they were signed out.
+      if (state && !state.memberActive) return next(buildMemberAccessOffError());
+      if (!isSessionVersionCurrent(payload.tv, state?.version ?? null)) {
         return next(buildSessionEndedError());
       }
       if (paused) return next(buildFirmAccessPausedError());

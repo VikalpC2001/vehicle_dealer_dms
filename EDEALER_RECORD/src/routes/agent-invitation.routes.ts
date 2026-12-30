@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
   createInvitationHandler,
   listInvitationsHandler,
@@ -34,15 +35,22 @@ router.post(
 // ---- Dealer-authenticated invitation management ----
 router.use(authenticate);
 
-router.post('/', validate(createAgentInvitationSchema), asyncHandler(createInvitationHandler));
-router.get('/', asyncHandler(listInvitationsHandler));
+router.post(
+  '/',
+  requireAccess('agents', 'add'),
+  validate(createAgentInvitationSchema),
+  asyncHandler(createInvitationHandler),
+);
+router.get('/', requireAccess('agents', 'list'), asyncHandler(listInvitationsHandler));
 router.post(
   '/:id/resend',
+  requireAccess('agents', 'add'),
   validate(agentInvitationIdParamsSchema),
   asyncHandler(resendInvitationHandler),
 );
 router.delete(
   '/:id',
+  requireAccess('agents', 'add'),
   validate(agentInvitationIdParamsSchema),
   asyncHandler(cancelInvitationHandler),
 );

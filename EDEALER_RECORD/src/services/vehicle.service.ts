@@ -6,6 +6,7 @@ import { AppError } from '../utils/app-error';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import type { PaginationQuery, PaginatedResult } from '../types';
 import type { CreateVehicleData } from '../repositories/vehicle.repository';
+import { ALL_MONEY_VISIBLE, type MoneyVisibility } from '../utils/money-visibility';
 
 /**
  * Canonicalizes a registration number for storage AND lookup so one physical vehicle can't split
@@ -302,6 +303,7 @@ export interface VehicleHistoryEvent {
   counterpartyName: string;
   counterpartyMobile: string;
   counterpartyAddress: string | null;
+  /** Null when not recorded, or hidden (BUY without the purchase switch, SELL without the sale one). */
   amount: number | null;
   currency: string;
   processId: string;
@@ -321,10 +323,11 @@ export interface VehicleHistoryDto {
     manufactureYear: number | null;
   };
   events: VehicleHistoryEvent[];
+  /** Margin, expense and profit totals are null when the caller may not see profit. */
   summary: {
     processCount: number;
     grossMarginTotal: number | null;
-    expenseTotal: number;
+    expenseTotal: number | null;
     netProfitTotal: number | null;
     currency: string;
   };
@@ -339,10 +342,12 @@ export interface VehicleHistoryDto {
  *
  * @param dealerId - The caller's resolved dealer.
  * @param registrationNumber - Reg number to look up (normalized).
+ * @param money - Which money figures the caller may see; hidden ones are returned as null.
  */
 export async function getVehicleHistory(
   dealerId: string,
   registrationNumber: string,
+  money: Pick<MoneyVisibility, 'purchase' | 'sale' | 'profit'> = ALL_MONEY_VISIBLE,
 ): Promise<VehicleHistoryDto> {
   const vehicle = await vehicleRepository.findVehicleByRegistrationNumber(
     normalizeRegistrationNumber(registrationNumber),
@@ -383,7 +388,7 @@ export async function getVehicleHistory(
         counterpartyName: seller.personName,
         counterpartyMobile: seller.mobileNumber,
         counterpartyAddress: seller.address,
-        amount: proc.purchasePrice ? proc.purchasePrice.toNumber() : null,
+        amount: money.purchase && proc.purchasePrice ? proc.purchasePrice.toNumber() : null,
         currency: proc.priceCurrency ?? 'INR',
         processId: proc.processId,
         referenceName: referenceNameFor(proc, 'SELL'),
@@ -396,7 +401,7 @@ export async function getVehicleHistory(
         counterpartyName: buyer.personName,
         counterpartyMobile: buyer.mobileNumber,
         counterpartyAddress: buyer.address,
-        amount: proc.salePrice ? proc.salePrice.toNumber() : null,
+        amount: money.sale && proc.salePrice ? proc.salePrice.toNumber() : null,
         currency: proc.priceCurrency ?? 'INR',
         processId: proc.processId,
         referenceName: referenceNameFor(proc, 'BUY'),
@@ -440,9 +445,9 @@ export async function getVehicleHistory(
     events,
     summary: {
       processCount: processes.length,
-      grossMarginTotal: marginTotal ? marginTotal.toNumber() : null,
-      expenseTotal: expenseTotal ? expenseTotal.toNumber() : 0,
-      netProfitTotal,
+      grossMarginTotal: money.profit && marginTotal ? marginTotal.toNumber() : null,
+      expenseTotal: money.profit ? (expenseTotal ? expenseTotal.toNumber() : 0) : null,
+      netProfitTotal: money.profit ? netProfitTotal : null,
       currency,
     },
     market,

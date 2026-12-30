@@ -16,6 +16,7 @@ import { DataTable } from '@/components/tables/DataTable'
 import { SearchInput } from '@/components/common/SearchInput'
 import { TagChip } from '@/components/vehicle-process/TagChip'
 import { useDebounce } from '@/hooks/useDebounce'
+import { useAccess } from '@/hooks/useAccess'
 import { vehicleProcessService, getProcessId } from '@/services/vehicleProcessService'
 import { dealerTagService } from '@/services/dealerTagService'
 import { PROCESS_STATUSES, PROCESS_STATUS_LABEL, PROCESS_STATUS_COLOUR } from '@/lib/processStatus'
@@ -50,6 +51,10 @@ export default function VehicleProcesses() {
   const [statusFilter, setStatusFilter] = useState(STATUS_ALL)
   const [searchInput, setSearchInput] = useState('')
   const search = useDebounce(searchInput.trim(), 300)
+  // "New Process" needs `create`; opening a row needs `view` (the list itself needs `list`).
+  const { can } = useAccess()
+  const canCreate = can('vehicles', 'create')
+  const canOpen = can('vehicles', 'view')
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['vehicle-processes', page, PROCESS_PAGE_SIZE, search, tagFilter, statusFilter],
@@ -151,24 +156,28 @@ export default function VehicleProcesses() {
         label: t('Process Date'),
         render: (row) => (row.processDate ? formatDate(row.processDate) : '—'),
       },
-      {
-        label: t('Action'),
-        render: (row) => (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={(e) => {
-              e.stopPropagation()
-              openDetail(row)
-            }}
-            aria-label={t('View process')}
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-        ),
-      },
+      ...(canOpen
+        ? [
+            {
+              label: t('Action'),
+              render: (row) => (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    openDetail(row)
+                  }}
+                  aria-label={t('View process')}
+                >
+                  <Eye className="h-4 w-4" />
+                </Button>
+              ),
+            },
+          ]
+        : []),
     ],
-    [hasPaymentStatus]
+    [hasPaymentStatus, canOpen]
   )
 
   return (
@@ -182,11 +191,13 @@ export default function VehicleProcesses() {
           <h1 className="text-3xl font-bold">{t('Vehicle Processes')}</h1>
           <p className="text-muted-foreground mt-1">{t('Manage your vehicle buy/sell records and RTO processes')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => navigate('/dealer/processes/new')}>
-            <Plus className="mr-2 h-4 w-4" /> {t('New Process')}
-          </Button>
-        </div>
+        {canCreate && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => navigate('/dealer/processes/new')}>
+              <Plus className="mr-2 h-4 w-4" /> {t('New Process')}
+            </Button>
+          </div>
+        )}
       </motion.div>
 
       <Tabs
@@ -267,7 +278,7 @@ export default function VehicleProcesses() {
         }
         showExport={false}
         selectable={false}
-        onRowClick={openDetail}
+        onRowClick={canOpen ? openDetail : undefined}
         getRowId={getProcessId}
       />
     </div>

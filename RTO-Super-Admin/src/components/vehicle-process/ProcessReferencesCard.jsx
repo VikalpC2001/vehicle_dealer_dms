@@ -18,6 +18,7 @@ import { MobileInput } from '@/components/common/MobileInput'
 import { dealerReferenceService } from '@/services/dealerReferenceService'
 import { vehicleProcessService } from '@/services/vehicleProcessService'
 import { getErrorMessage } from '@/lib/authErrors'
+import { useAccess } from '@/hooks/useAccess'
 import { MOBILE_MESSAGE, MOBILE_PATTERN } from '@/lib/inputMasks'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
@@ -40,7 +41,7 @@ const SIDES = [
 /**
  * Overview "References" card: who referred the seller and who referred the buyer, with an Edit window
  * to pick from the dealer's saved references, add a new one on the spot (saved to Settings →
- * References too) or remove one.
+ * References too) or remove one. The Edit window needs the `vehicles` `update` permission.
  *
  * @param {object} props
  * @param {string} props.processId
@@ -48,23 +49,27 @@ const SIDES = [
  */
 export function ProcessReferencesCard({ processId, references }) {
   const [open, setOpen] = useState(false)
+  const { can } = useAccess()
+  const canEdit = can('vehicles', 'update')
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
           <UserRoundSearch className="h-4 w-4 text-muted-foreground" /> {t('References')}
         </CardTitle>
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-          {references?.seller || references?.buyer ? (
-            <>
-              <Pencil className="mr-1.5 h-4 w-4" /> {t('Edit')}
-            </>
-          ) : (
-            <>
-              <Plus className="mr-1.5 h-4 w-4" /> {t('Add reference')}
-            </>
-          )}
-        </Button>
+        {canEdit && (
+          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+            {references?.seller || references?.buyer ? (
+              <>
+                <Pencil className="mr-1.5 h-4 w-4" /> {t('Edit')}
+              </>
+            ) : (
+              <>
+                <Plus className="mr-1.5 h-4 w-4" /> {t('Add reference')}
+              </>
+            )}
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">

@@ -1,7 +1,8 @@
 import axios from 'axios'
 import { TOKEN_KEY, REFRESH_TOKEN_KEY } from '@/lib/constants'
+import { getErrorCode } from '@/lib/authErrors'
 import {
-  ACCESS_PAUSED_CODE,
+  isForcedSignOutCode,
   isAccessPausedError,
   isAccessPausedPending,
   announceAccessPaused,
@@ -26,14 +27,16 @@ function isAuthPublicPath(url) {
 }
 
 // A failed `responseType: 'blob'` request (the export download) carries its JSON error envelope as
-// a Blob, which hides the app `code` — read it back so a paused export is recognised too.
-async function isAccessPausedBlobError(error) {
+// a Blob, which hides the app `code` — read it back so a paused / turned-off export is recognised
+// too. Returns `{ message, code }` for a forced sign-out, else null.
+async function readForcedSignOutBlob(error) {
   const body = error?.response?.data
-  if (error?.response?.status !== 403 || !(body instanceof Blob)) return false
+  if (error?.response?.status !== 403 || !(body instanceof Blob)) return null
   try {
-    return JSON.parse(await body.text())?.code === ACCESS_PAUSED_CODE
+    const parsed = JSON.parse(await body.text())
+    return isForcedSignOutCode(parsed?.code) ? { message: parsed?.message, code: parsed.code } : null
   } catch {
-    return false
+    return null
   }
 }
 
@@ -129,13 +132,16 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config
 
-    // The caller's firm was paused by the super admin (403/4022): wipe the session and raise the
-    // "Access paused" popup. Checked before the public-path return so a paused login is caught too —
-    // but a refused sign-in only raises the popup: it says nothing about the session stored here.
-    if (isAccessPausedError(error) || (await isAccessPausedBlobError(error))) {
-      const message = error.response.data?.message
-      if (isAuthPublicPath(originalRequest?.url)) announceAccessPaused(message)
-      else forceAccessPausedSignOut(message)
+    // The caller's firm was paused by the super admin (403/4022) or their own access was turned off
+    // (403/4023): wipe the session and raise the popup. Checked before the public-path return so a
+    // refused login is caught too — but a refused sign-in only raises the popup: it says nothing
+    // about the session stored here.
+    const blobNotice = isAccessPausedError(error) ? null : await readForcedSignOutBlob(error)
+    if (isAccessPausedError(error) || blobNotice) {
+      const message = blobNotice?.message ?? error.response.data?.message
+      const code = blobNotice?.code ?? getErrorCode(error)
+      if (isAuthPublicPath(originalRequest?.url)) announceAccessPaused(message, code)
+      else forceAccessPausedSignOut(message, { code })
       return Promise.reject(error)
     }
 
@@ -162,7 +168,9 @@ api.interceptors.response.use(
         // The refresh itself was refused because the firm is paused: sign out with the popup
         // instead of a silent hard redirect.
         if (isAccessPausedError(refreshError)) {
-          forceAccessPausedSignOut(refreshError.response.data?.message)
+          forceAccessPausedSignOut(refreshError.response.data?.message, {
+            code: getErrorCode(refreshError),
+          })
           return Promise.reject(refreshError)
         }
         // Only a refused (or missing) refresh token ends the sign-in. Offline, a timeout or the API

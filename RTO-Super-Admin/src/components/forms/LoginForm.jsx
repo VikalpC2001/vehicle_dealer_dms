@@ -14,12 +14,14 @@ import { useAuth } from '@/context/AuthContext'
 import { authService } from '@/services/authService'
 import { getErrorCode } from '@/lib/authErrors'
 import { isAccessPausedError } from '@/lib/accessPaused'
+import { loginNameField } from '@/lib/inputMasks'
 import { APP_NAME, homeForRole } from '@/lib/constants'
 import { toast } from '@/hooks/use-toast'
 import { t, tn } from '@/i18n'
 
 const loginSchema = z.object({
-  email: z.string().email(t('Please enter a valid email')),
+  // Email or 10-digit mobile number.
+  identifier: loginNameField,
   password: z.string().min(6, t('Password must be at least {count} characters', { count: 6 })),
   rememberMe: z.boolean().optional(),
 })
@@ -32,7 +34,7 @@ export function LoginForm() {
 
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '', rememberMe: false },
+    defaultValues: { identifier: '', password: '', rememberMe: false },
   })
 
   const rememberMe = watch('rememberMe')
@@ -44,12 +46,22 @@ export function LoginForm() {
       navigate(homeForRole(result?.user?.role))
     } catch (err) {
       // Registered but never verified (e.g. closed the browser before the OTP step) → let them finish.
+      // The code goes to the email, so a mobile-number login is asked to use the email for this.
       if (getErrorCode(err) === 4031) {
-        setVerifyEmail(data.email)
+        if (!data.identifier.includes('@')) {
+          toast({
+            title: t('Verify your email'),
+            description: t('Your email is not confirmed yet. Log in with your email to get a code.'),
+            variant: 'destructive',
+          })
+          return
+        }
+        setVerifyEmail(data.identifier.trim())
         toast({ title: t('Verify your email'), description: t('We sent a fresh code to your email.'), variant: 'success' })
         return
       }
-      // Firm paused by the super admin (4022): the app-wide "Access paused" popup is the message.
+      // Firm paused by the super admin (4022) or this login's access turned off (4023): the app-wide
+      // popup is the message.
       if (isAccessPausedError(err)) return
       toast({ title: t('Login failed'), description: authService.getErrorMessage(err), variant: 'destructive' })
     }
@@ -89,9 +101,17 @@ export function LoginForm() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="space-y-2">
-          <Label htmlFor="email">{t('Email')}</Label>
-          <Input id="email" type="email" placeholder="user@example.com" {...register('email')} />
-          {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
+          <Label htmlFor="identifier">{t('Email or mobile number')}</Label>
+          <Input
+            id="identifier"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={t('{email} or {mobile}', { email: 'user@example.com', mobile: '9876543210' })}
+            {...register('identifier')}
+          />
+          {errors.identifier && <p className="text-sm text-destructive">{errors.identifier.message}</p>}
         </div>
 
         <div className="space-y-2">

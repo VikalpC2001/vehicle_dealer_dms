@@ -14,6 +14,7 @@ import { useTheme } from '@/context/ThemeContext'
 import { useAuth } from '@/context/AuthContext'
 import { useLogoutConfirm } from '@/hooks/useLogoutConfirm'
 import { accountRoutesForRole } from '@/lib/constants'
+import { useAccess } from '@/hooks/useAccess'
 import { getInitials } from '@/lib/utils'
 
 export function Topbar({ onMenuClick, sidebarOpen }) {
@@ -27,8 +28,14 @@ export function Topbar({ onMenuClick, sidebarOpen }) {
 
   // Vehicle-process search exists for the two roles that work on processes; a super admin has no
   // process pages to open, so the header shows no search box for them.
-  const searchSource = user?.role === 'dealer' || user?.role === 'agent' ? user.role : null
-  const accountRoutes = accountRoutesForRole(user?.role)
+  // Dealer and agent users also need the vehicle list permission to search.
+  const { can, canRoute, gated } = useAccess()
+  const searchSource =
+    (user?.role === 'dealer' || user?.role === 'agent') && can('vehicles', 'list') ? user.role : null
+  // Profile and Settings both open the Settings page: hide them when the user's role may not open it.
+  const roleAccountRoutes = accountRoutesForRole(user?.role)
+  const accountRoutes =
+    roleAccountRoutes && (!gated || canRoute(roleAccountRoutes.settings)) ? roleAccountRoutes : null
 
   return (
     <header className="sticky top-0 z-30 flex h-[var(--topbar-height)] items-center justify-between border-b border-border bg-card/80 backdrop-blur-md px-4 lg:px-6">

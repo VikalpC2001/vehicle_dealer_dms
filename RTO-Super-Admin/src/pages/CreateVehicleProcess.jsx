@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useCapabilities } from '@/hooks/useCapabilities'
+import { useAccess } from '@/hooks/useAccess'
 import { paymentService } from '@/services/paymentService'
 import { invalidatePaymentQueries } from '@/lib/payments'
 import { useNavigate } from 'react-router-dom'
@@ -36,8 +36,9 @@ export default function CreateVehicleProcess() {
   const [created, setCreated] = useState(null)
   const [wizardKey, setWizardKey] = useState(0)
 
-  const { can } = useCapabilities()
-  const paymentOptions = can('payments.manage')
+  const { can } = useAccess()
+  // "How the prices are paid" is saved with the deal (PUT /process-payments/deal → `edit-deal`).
+  const paymentOptions = can('payments', 'edit-deal')
 
   const createMutation = useMutation({
     // Create the process, then (dealers who record payments) save how its prices are paid. The second

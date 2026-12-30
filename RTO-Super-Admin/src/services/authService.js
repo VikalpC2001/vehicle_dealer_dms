@@ -64,8 +64,13 @@ function normalizeAuthResponse(data) {
 }
 
 export const authService = {
-  async login({ email, password, rememberMe = false }) {
-    const { data } = await api.post('/auth/login', { email, password })
+  /**
+   * POST /auth/login. `identifier` is the email or the 10-digit mobile number (`email` still works
+   * for older callers).
+   */
+  async login({ identifier, email, password, rememberMe = false }) {
+    const loginName = (identifier ?? email ?? '').trim()
+    const { data } = await api.post('/auth/login', { identifier: loginName, password })
     const { token, refreshToken, user } = normalizeAuthResponse(data)
 
     if (!token) {
@@ -75,8 +80,8 @@ export const authService = {
     // Fall back to a no-access profile if the server omitted `user`: without the
     // `isSuperAdmin` flag we cannot grant the admin UI, so route to /no-access.
     const userProfile = user ?? {
-      email,
-      name: email.split('@')[0],
+      email: loginName.includes('@') ? loginName : '',
+      name: loginName.split('@')[0],
       dealerId: null,
       agentId: null,
       isSuperAdmin: false,
@@ -91,6 +96,14 @@ export const authService = {
   async register(formData) {
     const { data } = await api.post('/auth/register', formData)
     return data
+  },
+
+  /**
+   * GET /auth/session — heartbeat. Resolves while the session still works; a turned-off login
+   * (403/4023), a paused firm (403/4022) or an ended session (401) is handled by the interceptor.
+   */
+  async checkSession() {
+    await api.get('/auth/session')
   },
 
   /** GET /auth/me — current user with a fresh (DB-read) approval state. Allowed while pending. */

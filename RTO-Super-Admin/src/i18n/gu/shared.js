@@ -105,4 +105,7 @@ export default {
   'Could not read the document automatically. Please enter the details manually.':
     'દસ્તાવેજ આપમેળે વાંચી શકાયો નહીં. કૃપા કરી વિગતો જાતે ભરો.',
   'User not found': 'યુઝર મળ્યો નથી',
+
+  // Shown where the role may not see an amount or a list
+  'Hidden by your role': 'તમારી ભૂમિકા માટે છુપાવેલ છે',
 }

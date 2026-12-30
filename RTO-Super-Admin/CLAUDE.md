@@ -82,9 +82,16 @@ The whole app runs in English (default) or Gujarati, picked in the top bar or on
 
 - Every new **shared/ui** component gets a Storybook story under `src/stories/` mirroring its folder, and proper a11y (labels, `aria-*`, focus rings) as the existing primitives do.
 
-## Role-gating (coming — not built yet)
+## Role-gating and permissions
 
-There is **no role-based UI gating today** (`USER_ROLES` exists in constants but `ProtectedRoute` only checks auth, and all routes are super-admin). When dealer/agent views land, gating will be added via a role-aware `ProtectedRoute`, role-filtered `NAV_ITEMS`, and role-scoped landing pages. Don't assume role gating exists; add it deliberately. See FRONTEND_INTEGRATION.md and the backend ROADMAP.
+- **App role** (`useAuth().user.role`: `super_admin` / `dealer` / `agent` / `none`): `ProtectedRoute allowedRoles` keeps each route group to its role (App.jsx), and the sidebar shows `NAV_ITEMS` / `NAV_ITEMS_DEALER` / `NAV_ITEMS_AGENT`.
+- **Permissions inside a firm** come from `GET /access/me` through [`useAccess()`](src/hooks/useAccess.js): `can(page, action)` for buttons and fields, `canPage(page)` for sections and tabs, `canRoute(route)` for pages and menu items, and `useMoneyVisibility()` for prices, profit and agent cost. Codes are the backend catalog's (`EDEALER_RECORD/src/config/access-catalog.ts`); the same code is used in the dealer and agent screens for the same feature. Owners and the super admin pass every check.
+- **Pages:** wrap every dealer/agent route in `guard('<catalog route>', <Page />)` in App.jsx (detail pages use their list page's route). The sidebar filters by `canRoute(item.accessRoute ?? item.path)`.
+- **Buttons:** hide what the role can't do (the server refuses it anyway with 403/4250). `can` returns true while the rights load, so buttons don't flicker. Menus, guards and tabs wait for `loaded`.
+- **Money:** the server sends hidden amounts as `null`. Don't show a hidden figure as "not set" or 0, and don't show its input.
+- **Screens:** Roles & Permissions (`/dealer/roles`, `/agent/roles`, the role matrix and member pages) and the super-admin Permission List (`/access-catalog`).
+- **Team and owners:** one team list, [`TeamPanel`](src/components/access/TeamPanel.jsx), shows in Settings (Employees / Staff) and in Roles & Permissions (Team). Members are added with [`AddMemberDialog`](src/components/access/AddMemberDialog.jsx) (email code → details → role or owner); owner actions show only to owners (`useAccess().isOwner`): make/remove owner and **turn access off/on** (⋮ menu; an "Access off" badge marks the row). The super admin manages a firm's logins, owners and access with [`FirmTeamDialog`](src/components/access/FirmTeamDialog.jsx) from the Dealers and Agents pages.
+- **Login and forced sign-out:** the login box takes an email **or** a 10-digit mobile number (`loginNameField` in `lib/inputMasks.js`, sent as `identifier`). A `403` with `4022` (firm paused) or `4023` (this login's access turned off) from any request signs the user out with the blocking popup ([`lib/accessPaused.js`](src/lib/accessPaused.js), [`AccessPausedDialog`](src/components/modals/AccessPausedDialog.jsx): "Access paused" / "Access turned off"). Signed-in dealer/agent tabs poll `GET /auth/session` every 10 seconds so an idle tab is signed out within about 15 seconds.
 
 ## Conventions
 

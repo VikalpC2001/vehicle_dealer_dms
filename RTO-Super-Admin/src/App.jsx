@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import { PasswordResetProvider } from '@/context/PasswordResetContext'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { ProtectedRoute } from '@/components/common/ProtectedRoute'
+import { RequireAccess } from '@/components/common/RequireAccess'
 import { AccessPausedNotice } from '@/components/common/AccessPausedNotice'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { Toaster } from '@/components/ui/toaster'
@@ -35,7 +36,10 @@ import RtoServices from '@/pages/RtoServices'
 import DocumentCategories from '@/pages/DocumentCategories'
 import DealerAgents from '@/pages/DealerAgents'
 import DealerAgentWork from '@/pages/DealerAgentWork'
-import RolesPermissions from '@/pages/RolesPermissions'
+import AccessRolesPage from '@/pages/access/AccessRolesPage'
+import RoleMatrixPage from '@/pages/access/RoleMatrixPage'
+import MemberAccessPage from '@/pages/access/MemberAccessPage'
+import AccessCatalog from '@/pages/AccessCatalog'
 import AgentDashboard from '@/pages/AgentDashboard'
 import AgentBoard from '@/pages/AgentBoard'
 import AgentAssignments from '@/pages/AgentAssignments'
@@ -53,6 +57,12 @@ import DealerBankDetail from '@/pages/DealerBankDetail'
 import AgentOnboarding from '@/pages/AgentOnboarding'
 import RegistrationRequests from '@/pages/RegistrationRequests'
 import PendingApproval from '@/pages/PendingApproval'
+
+/**
+ * A dealer/agent page behind its roles & permissions check. `route` is the page's route in the
+ * permission catalog; detail pages use their list page's route.
+ */
+const guard = (route, element) => <RequireAccess route={route}>{element}</RequireAccess>
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -92,42 +102,48 @@ export default function App() {
                 <Route path="/document-categories" element={<DocumentCategories />} />
                 <Route path="/state-city" element={<StateCity />} />
                 <Route path="/subscriptions" element={<Subscriptions />} />
+                <Route path="/access-catalog" element={<AccessCatalog />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/profile" element={<Navigate to="/settings?tab=profile" replace />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['dealer']}><DashboardLayout /></ProtectedRoute>}>
-                <Route path="/dealer/dashboard" element={<DealerDashboard />} />
-                <Route path="/dealer/processes" element={<VehicleProcesses />} />
-                <Route path="/dealer/export" element={<ExportProcessDetails />} />
-                <Route path="/dealer/processes/new" element={<CreateVehicleProcess />} />
-                <Route path="/dealer/processes/:id" element={<VehicleProcessDetail />} />
-                <Route path="/dealer/bin" element={<DealerBin />} />
-                <Route path="/dealer/board" element={<TaskBoard />} />
-                <Route path="/dealer/tasks/history" element={<TaskHistory />} />
-                <Route path="/dealer/vehicle-history" element={<VehicleHistory />} />
-                <Route path="/dealer/settings" element={<DealerSettings />} />
-                <Route path="/dealer/agents" element={<DealerAgents />} />
-                <Route path="/dealer/agents/:agentId" element={<DealerAgentWork />} />
-                <Route path="/dealer/roles" element={<RolesPermissions />} />
-                <Route path="/dealer/ledger" element={<Ledger />} />
-                <Route path="/dealer/payments" element={<DealerPayments />} />
-                <Route path="/dealer/banks" element={<DealerBanks />} />
-                <Route path="/dealer/banks/:bankId" element={<DealerBankDetail />} />
+                <Route path="/dealer/dashboard" element={guard('/dealer/dashboard', <DealerDashboard />)} />
+                <Route path="/dealer/processes" element={guard('/dealer/processes', <VehicleProcesses />)} />
+                <Route path="/dealer/export" element={guard('/dealer/export', <ExportProcessDetails />)} />
+                <Route path="/dealer/processes/new" element={guard('/dealer/processes', <CreateVehicleProcess />)} />
+                <Route path="/dealer/processes/:id" element={guard('/dealer/processes', <VehicleProcessDetail />)} />
+                <Route path="/dealer/bin" element={guard('/dealer/bin', <DealerBin />)} />
+                <Route path="/dealer/board" element={guard('/dealer/board', <TaskBoard />)} />
+                <Route path="/dealer/tasks/history" element={guard('/dealer/board', <TaskHistory />)} />
+                <Route path="/dealer/vehicle-history" element={guard('/dealer/vehicle-history', <VehicleHistory />)} />
+                <Route path="/dealer/settings" element={guard('/dealer/settings', <DealerSettings />)} />
+                <Route path="/dealer/agents" element={guard('/dealer/agents', <DealerAgents />)} />
+                <Route path="/dealer/agents/:agentId" element={guard('/dealer/agents', <DealerAgentWork />)} />
+                <Route path="/dealer/roles" element={guard('/dealer/roles', <AccessRolesPage />)} />
+                <Route path="/dealer/roles/:roleId" element={guard('/dealer/roles', <RoleMatrixPage />)} />
+                <Route path="/dealer/team/:memberId" element={guard('/dealer/roles', <MemberAccessPage />)} />
+                <Route path="/dealer/ledger" element={guard('/dealer/ledger', <Ledger />)} />
+                <Route path="/dealer/payments" element={guard('/dealer/payments', <DealerPayments />)} />
+                <Route path="/dealer/banks" element={guard('/dealer/banks', <DealerBanks />)} />
+                <Route path="/dealer/banks/:bankId" element={guard('/dealer/banks', <DealerBankDetail />)} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['agent']}><DashboardLayout /></ProtectedRoute>}>
-                <Route path="/agent/dashboard" element={<AgentDashboard />} />
-                <Route path="/agent/board" element={<AgentBoard />} />
-                <Route path="/agent/assignments" element={<AgentAssignments />} />
-                <Route path="/agent/assignments/:id" element={<AgentAssignmentDetail />} />
-                <Route path="/agent/dealers" element={<AgentDealers />} />
-                <Route path="/agent/dealers/:dealerId/vehicles" element={<AgentDealerVehicles />} />
-                <Route path="/agent/dealers/:dealerId/vehicles/new" element={<AgentCreateVehicleProcess />} />
-                <Route path="/agent/dealers/:dealerId/vehicles/:id" element={<AgentVehicleProcessDetail />} />
-                <Route path="/agent/bin" element={<AgentBin />} />
-                <Route path="/agent/settings" element={<AgentSettings />} />
-                <Route path="/agent/ledger" element={<Ledger />} />
+                <Route path="/agent/dashboard" element={guard('/agent/dashboard', <AgentDashboard />)} />
+                <Route path="/agent/board" element={guard('/agent/board', <AgentBoard />)} />
+                <Route path="/agent/assignments" element={guard('/agent/assignments', <AgentAssignments />)} />
+                <Route path="/agent/assignments/:id" element={guard('/agent/assignments', <AgentAssignmentDetail />)} />
+                <Route path="/agent/dealers" element={guard('/agent/dealers', <AgentDealers />)} />
+                <Route path="/agent/dealers/:dealerId/vehicles" element={guard('/agent/dealers/:dealerId/vehicles', <AgentDealerVehicles />)} />
+                <Route path="/agent/dealers/:dealerId/vehicles/new" element={guard('/agent/dealers/:dealerId/vehicles', <AgentCreateVehicleProcess />)} />
+                <Route path="/agent/dealers/:dealerId/vehicles/:id" element={guard('/agent/dealers/:dealerId/vehicles', <AgentVehicleProcessDetail />)} />
+                <Route path="/agent/bin" element={guard('/agent/bin', <AgentBin />)} />
+                <Route path="/agent/settings" element={guard('/agent/settings', <AgentSettings />)} />
+                <Route path="/agent/ledger" element={guard('/agent/ledger', <Ledger />)} />
+                <Route path="/agent/roles" element={guard('/agent/roles', <AccessRolesPage />)} />
+                <Route path="/agent/roles/:roleId" element={guard('/agent/roles', <RoleMatrixPage />)} />
+                <Route path="/agent/team/:memberId" element={guard('/agent/roles', <MemberAccessPage />)} />
               </Route>
 
               <Route

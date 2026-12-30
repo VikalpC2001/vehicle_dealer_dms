@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
+import { requireAccess } from '../middlewares/access.middleware';
 import {
   createAgentHandler,
   createAgentWithUserHandler,
@@ -53,7 +54,12 @@ router.get(
  * is not captured as an agent id. `isSubscribe` is never editable here (super-admin's).
  */
 router.get('/me', asyncHandler(getMyAgentHandler));
-router.patch('/me', validate(updateMyAgentSchema), asyncHandler(updateMyAgentHandler));
+router.patch(
+  '/me',
+  requireAccess('settings', 'edit-profile'),
+  validate(updateMyAgentSchema),
+  asyncHandler(updateMyAgentHandler),
+);
 
 router.get(
   '/:id',

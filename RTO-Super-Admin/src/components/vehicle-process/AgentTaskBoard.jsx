@@ -18,15 +18,18 @@ import { t, localDigits } from '@/i18n'
  * @property {Array<{tagId:string, tagName:string, colour?:string}>} [tags] - the process's Finder tags
  */
 
-/** One draggable card, with a colored tag differentiating dealer-assigned vs agent-created work. */
-function AgentTaskCard({ card, onDragStart, onClick }) {
+/** One card (draggable when it may move), with a colored tag differentiating dealer-assigned vs agent-created work. */
+function AgentTaskCard({ card, onDragStart, onClick, movable = true }) {
   const isAssigned = card.kind === 'assigned'
   return (
     <div
-      draggable
-      onDragStart={(e) => onDragStart(e, card)}
+      draggable={movable}
+      onDragStart={movable ? (e) => onDragStart(e, card) : undefined}
       onClick={() => onClick?.(card)}
-      className="cursor-grab rounded-lg border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing"
+      className={cn(
+        'rounded-lg border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md',
+        movable ? 'cursor-grab active:cursor-grabbing' : card.linkTo ? 'cursor-pointer' : 'cursor-default'
+      )}
     >
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-semibold">{card.vehicleReg || t('Vehicle process')}</p>
@@ -72,8 +75,10 @@ function AgentTaskCard({ card, onDragStart, onClick }) {
  * @param {Array<{statusId,statusName,colour}>} props.statuses
  * @param {(card: AgentBoardCard, newStatusId: string) => void} props.onMove
  * @param {(card: AgentBoardCard) => void} [props.onCardClick]
+ * @param {(card: AgentBoardCard) => boolean} [props.canMove] - Whether a card may be dragged (the
+ *   user's permission for that kind of card). Default: every card.
  */
-export function AgentTaskBoard({ cards, statuses, onMove, onCardClick }) {
+export function AgentTaskBoard({ cards, statuses, onMove, onCardClick, canMove = () => true }) {
   const [dragOverCol, setDragOverCol] = useState(null)
 
   if (!statuses.length) {
@@ -106,7 +111,7 @@ export function AgentTaskBoard({ cards, statuses, onMove, onCardClick }) {
     const card = cards.find((c) => c.key === key)
     // The current column is the effective one (nulls sit in the first column), so guard against it.
     const currentCol = card?.agentStatusId && groups[card.agentStatusId] ? card.agentStatusId : firstStatusId
-    if (card && statusId && currentCol !== statusId) onMove(card, statusId)
+    if (card && statusId && currentCol !== statusId && canMove(card)) onMove(card, statusId)
   }
 
   return (
@@ -141,7 +146,13 @@ export function AgentTaskBoard({ cards, statuses, onMove, onCardClick }) {
           </div>
           <div className="space-y-2">
             {groups[col.statusId].map((card) => (
-              <AgentTaskCard key={card.key} card={card} onDragStart={handleDragStart} onClick={onCardClick} />
+              <AgentTaskCard
+                key={card.key}
+                card={card}
+                onDragStart={handleDragStart}
+                onClick={onCardClick}
+                movable={canMove(card)}
+              />
             ))}
             {groups[col.statusId].length === 0 && (
               <p className="py-6 text-center text-xs text-muted-foreground">{t('Drop here')}</p>

@@ -3,17 +3,8 @@ import * as dealerRepository from '../repositories/dealer.repository';
 import * as dealerWiseUserRepository from '../repositories/dealer-wise-user.repository';
 import type { DealerWiseUserWithUser } from '../repositories/dealer-wise-user.repository';
 import * as userRepository from '../repositories/user.repository';
-import { hashPassword } from './password-auth.service';
+import { assertMobileNotTaken, hashPassword } from './password-auth.service';
 import { AppError } from '../utils/app-error';
-
-export interface CreateDealerWiseUserInput {
-  dealerId: string;
-  userId: string;
-}
-
-export interface UpdateDealerWiseUserInput {
-  userId: string;
-}
 
 export interface CreateDealerWiseUserWithUserInput {
   dealerId: string;
@@ -40,15 +31,13 @@ const assertDealerExists = async (dealerId: string): Promise<void> => {
   }
 };
 
-/**
- * Ensures the user exists.
- */
-const assertUserExists = async (userId: string): Promise<void> => {
-  const user = await userRepository.findUserById(userId);
-  if (!user) {
-    throw new AppError('User not found', StatusCodes.NOT_FOUND, 4045);
-  }
-};
+/** An owner's link is never removed: take away their owner access first (403/4256). */
+const ownerCannotBeRemoved = (): AppError =>
+  new AppError(
+    'An owner cannot be removed. Take away their owner access first.',
+    StatusCodes.FORBIDDEN,
+    4256,
+  );
 
 /**
  * Returns a dealer-wise user row or throws 404.
@@ -59,28 +48,6 @@ export async function getDealerWiseUserById(dwuId: string): Promise<DealerWiseUs
     throw new AppError('Dealer user assignment not found', StatusCodes.NOT_FOUND, 4053);
   }
   return row;
-}
-
-/**
- * Creates an assignment; each `userId` may appear at most once in the table (one dealer only).
- */
-export async function createDealerWiseUser(
-  input: CreateDealerWiseUserInput,
-): Promise<DealerWiseUserWithUser> {
-  await assertDealerExists(input.dealerId);
-  await assertUserExists(input.userId);
-  const existing = await dealerWiseUserRepository.findDealerWiseUserByUserId(input.userId);
-  if (existing) {
-    throw new AppError(
-      'This user is already linked to a dealer',
-      StatusCodes.CONFLICT,
-      4106,
-    );
-  }
-  return dealerWiseUserRepository.createDealerWiseUser({
-    dealerId: input.dealerId,
-    userId: input.userId,
-  });
 }
 
 /**
@@ -100,6 +67,7 @@ export async function createDealerWiseUserWithUser(
   if (existingUser) {
     throw new AppError('An account with this email already exists', StatusCodes.CONFLICT, 4091);
   }
+  await assertMobileNotTaken(input.mobileNo);
   const hashedPassword = await hashPassword(input.password);
   const user = await userRepository.createUser({
     emailId: input.emailId,
@@ -129,37 +97,18 @@ export async function listDealerWiseUsers(dealerId: string): Promise<DealerWiseU
 }
 
 /**
- * Updates assignment; `userId` must stay globally unique in this table.
+ * Deletes an assignment by `dwuId`. The firm owner's link and the caller's own link are refused.
+ *
+ * @param dwuId - Assignment to delete.
+ * @param actorUserId - The caller's user id (`req.user.sub`).
+ * @throws AppError 403/4256 for the owner's link, 403/4260 for the caller's own link.
  */
-export async function updateDealerWiseUser(
-  dwuId: string,
-  input: UpdateDealerWiseUserInput,
-): Promise<DealerWiseUserWithUser> {
-  const current = await dealerWiseUserRepository.findDealerWiseUserById(dwuId);
-  if (!current) {
-    throw new AppError('Dealer user assignment not found', StatusCodes.NOT_FOUND, 4053);
+export async function deleteDealerWiseUser(dwuId: string, actorUserId: string): Promise<void> {
+  const current = await getDealerWiseUserById(dwuId);
+  if (current.isOwner) throw ownerCannotBeRemoved();
+  if (current.userId === actorUserId) {
+    throw new AppError('You cannot remove yourself', StatusCodes.FORBIDDEN, 4260);
   }
-  await assertUserExists(input.userId);
-  if (input.userId !== current.userId) {
-    const taken = await dealerWiseUserRepository.findDealerWiseUserByUserId(input.userId);
-    if (taken && taken.dwuId !== dwuId) {
-      throw new AppError(
-        'This user is already linked to a dealer',
-        StatusCodes.CONFLICT,
-        4106,
-      );
-    }
-  }
-  return dealerWiseUserRepository.updateDealerWiseUser(dwuId, {
-    userId: input.userId,
-  });
-}
-
-/**
- * Deletes an assignment by `dwuId`.
- */
-export async function deleteDealerWiseUser(dwuId: string): Promise<void> {
-  await getDealerWiseUserById(dwuId);
   await dealerWiseUserRepository.deleteDealerWiseUser(dwuId);
 }
 
