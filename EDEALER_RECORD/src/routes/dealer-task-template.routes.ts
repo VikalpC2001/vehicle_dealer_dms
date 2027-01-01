@@ -18,14 +18,16 @@ import {
 } from '../validations/dealer-task-template.validation';
 
 const router = Router();
-const canManage = requireAppAccess({ DEALER: ['settings', 'manage-job-templates'] });
+const canCreate = requireAppAccess({ DEALER: ['job-templates', 'create'] });
+const canUpdate = requireAppAccess({ DEALER: ['job-templates', 'update'] });
+const canDelete = requireAppAccess({ DEALER: ['job-templates', 'delete'] });
 
 /** All dealer task template routes require a valid JWT. */
 router.use(authenticate);
 
 router.post(
   '/',
-  canManage,
+  canCreate,
   validate(createDealerTaskTemplateSchema),
   asyncHandler(createDealerTaskTemplateHandler),
 );
@@ -44,14 +46,14 @@ router.get(
 
 router.patch(
   '/:id',
-  canManage,
+  canUpdate,
   validate(updateDealerTaskTemplateSchema),
   asyncHandler(updateDealerTaskTemplateHandler),
 );
 
 router.delete(
   '/:id',
-  canManage,
+  canDelete,
   validate(getDealerTaskTemplateByIdSchema),
   asyncHandler(deleteDealerTaskTemplateHandler),
 );

@@ -50,6 +50,9 @@ enum OtpPurpose {
   /// A firm owner (or the super admin) confirms a new team member's email before adding them.
   /// `EmailOtp.userId` is then the person ADDING the member, not the new member (who has no login yet).
   MEMBER_EMAIL_VERIFICATION
+  /// A signed-in user changes their own sign-in email: the code goes to the NEW email
+  /// (`EmailOtp.email`), and `EmailOtp.userId` is the user changing it.
+  EMAIL_CHANGE
 }
 
 /// Dealer↔agent grant lifecycle.
@@ -196,7 +199,8 @@ model User {
   @@map("users")
 }
 
-/// Stores HMAC-hashed OTP codes for signup email verification and password reset (no magic links).
+/// Stores HMAC-hashed OTP codes for signup email verification, password reset, team-member email
+/// checks and sign-in email changes (no magic links).
 model EmailOtp {
   emailOtpId String     @id @default(dbgenerated("gen_random_uuid()")) @map("email_otp_id") @db.Uuid
   email      String     @map("email") @db.VarChar(255)

@@ -31,6 +31,7 @@ import TaskBoard from '@/pages/TaskBoard'
 import TaskHistory from '@/pages/TaskHistory'
 import VehicleHistory from '@/pages/VehicleHistory'
 import DealerSettings from '@/pages/DealerSettings'
+import MyProfile from '@/pages/MyProfile'
 import Agents from '@/pages/Agents'
 import RtoServices from '@/pages/RtoServices'
 import DocumentCategories from '@/pages/DocumentCategories'
@@ -118,6 +119,8 @@ export default function App() {
                 <Route path="/dealer/tasks/history" element={guard('/dealer/board', <TaskHistory />)} />
                 <Route path="/dealer/vehicle-history" element={guard('/dealer/vehicle-history', <VehicleHistory />)} />
                 <Route path="/dealer/settings" element={guard('/dealer/settings', <DealerSettings />)} />
+                {/* Every login's own profile: no permission needed. */}
+                <Route path="/dealer/profile" element={<MyProfile />} />
                 <Route path="/dealer/agents" element={guard('/dealer/agents', <DealerAgents />)} />
                 <Route path="/dealer/agents/:agentId" element={guard('/dealer/agents', <DealerAgentWork />)} />
                 <Route path="/dealer/roles" element={guard('/dealer/roles', <AccessRolesPage />)} />
@@ -140,6 +143,7 @@ export default function App() {
                 <Route path="/agent/dealers/:dealerId/vehicles/:id" element={guard('/agent/dealers/:dealerId/vehicles', <AgentVehicleProcessDetail />)} />
                 <Route path="/agent/bin" element={guard('/agent/bin', <AgentBin />)} />
                 <Route path="/agent/settings" element={guard('/agent/settings', <AgentSettings />)} />
+                <Route path="/agent/profile" element={<MyProfile />} />
                 <Route path="/agent/ledger" element={guard('/agent/ledger', <Ledger />)} />
                 <Route path="/agent/roles" element={guard('/agent/roles', <AccessRolesPage />)} />
                 <Route path="/agent/roles/:roleId" element={guard('/agent/roles', <RoleMatrixPage />)} />

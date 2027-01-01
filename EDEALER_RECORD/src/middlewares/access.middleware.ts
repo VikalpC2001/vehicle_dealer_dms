@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { AppError } from '../utils/app-error';
 import { catalogHas, type AccessApp } from '../config/access-catalog';
+import type { ListChanges } from '../utils/list-changes';
 import {
   resolveRightsForUser,
   rightsAllow,
@@ -150,4 +151,46 @@ export function requireAccessBy(resolve: AccessResolver): RequestHandler {
         : (needed as AppAccessRefs);
     await check(req, byApp);
   });
+}
+
+/**
+ * Only a firm owner or the super admin passes: the firm's own details (name, address, contact).
+ * Other team members see and edit only their own login details.
+ *
+ * @throws AppError 403/4270 for anyone else.
+ */
+export function requireFirmOwner(): RequestHandler {
+  return middleware(async (req) => {
+    const rights = await getRequestRights(req);
+    if (rights.app === 'ADMIN' || rights.member?.isOwner) return;
+    throw new AppError(
+      'Only a firm owner can change the firm details.',
+      StatusCodes.FORBIDDEN,
+      4270,
+    );
+  });
+}
+
+/**
+ * Checks each kind of change in a whole-list save against its own action on the page: `create`
+ * for new rows, `update` for edited or moved rows, `delete` for removed rows.
+ *
+ * @param req - The authenticated request.
+ * @param pageCode - The list's page (e.g. `task-statuses`).
+ * @param changes - From `diffListSave`.
+ * @throws AppError 403/4250 when one of them is not allowed.
+ */
+export async function assertListChangesAllowed(
+  req: Request,
+  pageCode: string,
+  changes: ListChanges,
+): Promise<void> {
+  const needed = [
+    ...(changes.added ? ['create'] : []),
+    ...(changes.edited ? ['update'] : []),
+    ...(changes.removed ? ['delete'] : []),
+  ];
+  for (const action of needed) {
+    if (!(await requestCan(req, pageCode, action))) throw accessDenied();
+  }
 }

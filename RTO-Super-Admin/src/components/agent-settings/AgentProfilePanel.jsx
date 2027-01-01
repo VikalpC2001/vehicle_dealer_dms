@@ -82,7 +82,7 @@ export function AgentProfilePanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('Agent Profile')}</CardTitle>
+        <CardTitle className="text-base">{t('Firm Details')}</CardTitle>
       </CardHeader>
       <CardContent>
         {isLoading || !agent ? (
@@ -98,8 +98,10 @@ export function AgentProfilePanel() {
 /** The actual form — mounts only when `agent` is available, so `useForm` seeds all fields (incl. controlled state/city). */
 function AgentProfileForm({ agent }) {
   const queryClient = useQueryClient()
-  // Without `edit-profile` the form is shown read-only (every field disabled, no Save button).
-  const canEdit = useAccess().can('settings', 'edit-profile')
+  // Only owners change the firm details (the API refuses anyone else with 403/4270); for anyone else
+  // the form is read-only: every field disabled, the dropdowns too, and no Save button.
+  const { gated, isOwner } = useAccess()
+  const canEdit = !gated || isOwner
 
   const formValues = useMemo(() => mapAgent(agent), [agent])
 
@@ -168,6 +170,7 @@ function AgentProfileForm({ agent }) {
                     onCityChange={cityField.onChange}
                     stateError={errors.state?.message}
                     cityError={errors.city?.message}
+                    disabled={!canEdit}
                   />
                 )}
               />

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
-import { requireAccess } from '../middlewares/access.middleware';
+import { requireFirmOwner } from '../middlewares/access.middleware';
 import {
   createAgentHandler,
   createAgentWithUserHandler,
@@ -56,7 +56,8 @@ router.get(
 router.get('/me', asyncHandler(getMyAgentHandler));
 router.patch(
   '/me',
-  requireAccess('settings', 'edit-profile'),
+  // Only owners change the firm details.
+  requireFirmOwner(),
   validate(updateMyAgentSchema),
   asyncHandler(updateMyAgentHandler),
 );

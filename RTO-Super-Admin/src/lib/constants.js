@@ -30,13 +30,13 @@ export function homeForRole(role) {
 }
 
 /**
- * Where the header's account menu (Profile / Settings) sends each role. No role has a standalone
- * profile page — the profile is a tab of the role's own Settings page (`?tab=profile`).
- * Returns null for a user with no workspace.
+ * Where the header's account menu (Profile / Settings) sends each role. Dealer and agent users have
+ * their own Profile page (their login details; owners also see the firm details there); the super
+ * admin's profile is a tab of Settings (`?tab=profile`). Returns null for a user with no workspace.
  */
 export function accountRoutesForRole(role) {
-  if (role === 'agent') return { profile: '/agent/settings?tab=profile', settings: '/agent/settings' }
-  if (role === 'dealer') return { profile: '/dealer/settings?tab=profile', settings: '/dealer/settings' }
+  if (role === 'agent') return { profile: '/agent/profile', settings: '/agent/settings' }
+  if (role === 'dealer') return { profile: '/dealer/profile', settings: '/dealer/settings' }
   if (role === 'super_admin') return { profile: '/settings?tab=profile', settings: '/settings' }
   return null
 }

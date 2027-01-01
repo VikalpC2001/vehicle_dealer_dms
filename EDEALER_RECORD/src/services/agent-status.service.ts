@@ -2,6 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import type { AgentStatus } from '@prisma/client';
 import * as agentStatusRepository from '../repositories/agent-status.repository';
 import { AppError } from '../utils/app-error';
+import { diffListSave, type ListChanges } from '../utils/list-changes';
 
 /**
  * Input item for syncing agent statuses.
@@ -68,6 +69,26 @@ export async function syncAgentStatuses(
     input.agentId,
     input.statusData,
   );
+}
+
+/**
+ * What saving this list would change for the agent: new, edited or moved, and removed statuses.
+ * Each needs its own permission (`work-statuses` create / update / delete).
+ *
+ * @param agentId - The agent whose work statuses are saved.
+ * @param statusData - The full list being saved.
+ */
+export async function getAgentStatusSaveChanges(
+  agentId: string,
+  statusData: AgentStatusSyncItem[],
+): Promise<ListChanges> {
+  const current = await getAgentStatusesByAgentId(agentId);
+  return diffListSave(current, statusData, {
+    currentId: (s) => s.statusId,
+    incomingId: (s) => s.statusId,
+    same: (saved, next) =>
+      saved.statusName === next.statusName && (saved.colour ?? null) === (next.colour ?? null),
+  });
 }
 
 /**

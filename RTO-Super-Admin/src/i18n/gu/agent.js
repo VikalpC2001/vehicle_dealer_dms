@@ -152,7 +152,6 @@ export default {
   // Agent settings + bin
   Statuses: 'સ્થિતિઓ',
   Staff: 'સ્ટાફ',
-  'Configure your RTO statuses, staff, and profile': 'તમારી RTO સ્થિતિઓ, સ્ટાફ અને પ્રોફાઇલ ગોઠવો',
   Bin: 'રિસાયકલ બિન',
   'Deleted processes are kept here for {days} days. Restore them or delete them permanently.':
     'કાઢી નાખેલી પ્રોસેસ અહીં {days} દિવસ રહે છે. તેમને પાછી લાવો અથવા કાયમ માટે કાઢી નાખો.',
@@ -160,8 +159,6 @@ export default {
   // Profile panels (agent + dealer)
   'No agent profile is linked to your account.': 'તમારા એકાઉન્ટ સાથે કોઈ એજન્ટ પ્રોફાઇલ જોડાયેલ નથી.',
   'No dealer profile is linked to your account.': 'તમારા એકાઉન્ટ સાથે કોઈ ડીલર પ્રોફાઇલ જોડાયેલ નથી.',
-  'Agent Profile': 'એજન્ટ પ્રોફાઇલ',
-  'Firm Profile': 'ફર્મ પ્રોફાઇલ',
   'Profile updated': 'પ્રોફાઇલ અપડેટ થઈ',
   'Could not update profile': 'પ્રોફાઇલ અપડેટ થઈ શકી નહીં',
   'Firm Name': 'ફર્મનું નામ',
@@ -234,6 +231,7 @@ export default {
   'Document removed': 'દસ્તાવેજ દૂર કર્યો',
   'Could not reorder': 'ક્રમ બદલી શકાયો નહીં',
   'Wizard Documents': 'પ્રોસેસ ફોર્મના દસ્તાવેજો',
+  'Configure your RTO statuses and wizard documents': 'તમારી RTO સ્થિતિઓ અને પ્રોસેસ ફોર્મના દસ્તાવેજો ગોઠવો',
   "Which documents appear when creating a process, whether they're required, and their order.":
     'પ્રોસેસ બનાવતી વખતે કયા દસ્તાવેજો દેખાય, તે જરૂરી છે કે નહીં, અને તેમનો ક્રમ.',
   'Add Document': 'દસ્તાવેજ ઉમેરો',

@@ -2,6 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import type { DealerTaskStatus } from '@prisma/client';
 import * as dealerTaskStatusRepository from '../repositories/dealer-task-status.repository';
 import { AppError } from '../utils/app-error';
+import { diffListSave, type ListChanges } from '../utils/list-changes';
 
 /**
  * Input item for syncing dealer task statuses.
@@ -65,19 +66,47 @@ export async function syncDealerTaskStatuses(
     );
   }
 
-  // At most ONE column may be the "Done" column. Normalize the payload (keep the first `isDone`,
-  // clear the rest) so the invariant holds no matter what the client sends.
+  return dealerTaskStatusRepository.syncDealerTaskStatusesForDealer(
+    input.dealerId,
+    withSingleDoneColumn(input.statusData),
+  );
+}
+
+/**
+ * At most ONE column may be the "Done" column. Keeps the first `isDone` and clears the rest, so the
+ * rule holds no matter what the client sends.
+ */
+function withSingleDoneColumn(
+  items: DealerTaskStatusSyncItem[],
+): Array<DealerTaskStatusSyncItem & { isDone: boolean }> {
   let doneUsed = false;
-  const statusData = input.statusData.map((s) => {
+  return items.map((s) => {
     const isDone = Boolean(s.isDone) && !doneUsed;
     if (isDone) doneUsed = true;
     return { ...s, isDone };
   });
+}
 
-  return dealerTaskStatusRepository.syncDealerTaskStatusesForDealer(
-    input.dealerId,
-    statusData,
-  );
+/**
+ * What saving this list would change for the dealer: new columns, edited or moved columns, removed
+ * columns. Each needs its own permission (`task-statuses` create / update / delete).
+ *
+ * @param dealerId - The dealer whose board columns are saved.
+ * @param statusData - The full list being saved.
+ */
+export async function getDealerTaskStatusSaveChanges(
+  dealerId: string,
+  statusData: DealerTaskStatusSyncItem[],
+): Promise<ListChanges> {
+  const current = await getDealerTaskStatusesByDealerId(dealerId);
+  return diffListSave(current, withSingleDoneColumn(statusData), {
+    currentId: (s) => s.statusId,
+    incomingId: (s) => s.statusId,
+    same: (saved, next) =>
+      saved.statusName === next.statusName &&
+      (saved.colour ?? null) === (next.colour ?? null) &&
+      saved.isDone === next.isDone,
+  });
 }
 
 /**

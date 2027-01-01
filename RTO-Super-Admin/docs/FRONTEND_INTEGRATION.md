@@ -53,9 +53,24 @@ Why the helpers: the backend wraps payloads in `data`, and lists in `data.data` 
 
 Every service calls the real API — there are no mock services left (the last ones were removed on 2026-12-29). The super-admin dashboard reads `GET /platform-stats` through `dashboardService.getPlatformStats()`. Before building a screen, **verify the endpoint exists in `API.md`**; if not, the backend slice comes first (use the backend tooling). Sample rows for Storybook stories live in `src/stories/sampleData.js` and must not be imported by the app.
 
-## Role-gating plan (dealer / agent views — not built yet)
+## Profile, firm details and Settings (dealer / agent)
 
-The product will serve super-admin, dealer, and agent from this one app. Today there is **no role gating**: `USER_ROLES` (`super_admin`/`dealer`/`agent`) is defined in `@/lib/constants`, but `ProtectedRoute` only checks authentication and `NAV_ITEMS` is a flat super-admin list. When implementing:
+- **Profile** (`/dealer/profile`, `/agent/profile`, [`pages/MyProfile.jsx`](../src/pages/MyProfile.jsx)) is open to every firm login (no `guard`). It is reached from the account menu, and from the "Open my profile" button a member sees when no page is allowed. Tabs (`?tab=`):
+  - **My Details** ([`AccountProfilePanel`](../src/components/account/AccountProfilePanel.jsx)) — own name and mobile (`PATCH /auth/me`). The email is read-only; **Change email** opens [`ChangeEmailDialog`](../src/components/account/ChangeEmailDialog.jsx): code to the new email (`POST /auth/me/email/code`), then `POST /auth/me/email/verify`. The email changes only after the right code. `AuthContext.confirmEmailChange` updates the stored user.
+  - **Firm Details** — owners only (`useAccess().isOwner`, shown once `loaded`). It uses `DealerProfilePanel` / `AgentProfilePanel`, and the server refuses everyone else with `403`/`4270`. The panels disable every field, the State/City dropdowns included, when the viewer may not edit.
+  - **Password** — the change-password card.
+  - The super admin's Settings → Profile uses the same `AccountProfilePanel`.
+- **Settings** (`/dealer/settings`, `/agent/settings`) holds only the firm's lists. Each list is its own permission page with View / Edit / Remove / Add (`view`/`update`/`delete`/`create`):
+  - dealer: `tags`, `task-statuses`, `job-templates`, `references`, `wizard-documents`;
+  - agent: `work-statuses`, `wizard-documents`.
+  - A tab shows with its page's `view`. Inside a panel, each button checks its own action: Add → `create`; rename, colour, move, switches → `update`; delete → `delete`. For task/work statuses, saved rows are read-only without `update`, and a row added in this session can still be removed before Save.
+  - The Settings menu item shows only when one of these pages is allowed. Old links `?tab=profile` and `?tab=employees` / `?tab=staff` redirect to Profile and to Roles & Permissions → Team.
+
+## Role-gating (built)
+
+Dealer and agent views are built as role-gated routes in this app; the rules are in [`../CLAUDE.md`](../CLAUDE.md) → **Role-gating and permissions**. The original plan is kept below for history.
+
+The product will serve super-admin, dealer, and agent from this one app. At the time this plan was written there was **no role gating**: `USER_ROLES` (`super_admin`/`dealer`/`agent`) is defined in `@/lib/constants`, but `ProtectedRoute` only checks authentication and `NAV_ITEMS` is a flat super-admin list. When implementing:
 
 1. Store the logged-in user's role (from the auth/login response) in `AuthContext`.
 2. Make `ProtectedRoute` accept an allowed-roles prop and redirect unauthorized roles to their landing page.

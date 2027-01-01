@@ -121,6 +121,21 @@ export const updateMeBodySchema = z.object({
     }),
 });
 
+const newEmailSchema = z.string().trim().toLowerCase().email('Invalid email address').max(255);
+
+/** POST /auth/me/email/code — a code to the new sign-in email the signed-in user wants. */
+export const emailChangeCodeBodySchema = z.object({
+  body: z.object({ emailId: newEmailSchema }),
+});
+
+/** POST /auth/me/email/verify — the code from the new inbox; a right code changes the email. */
+export const emailChangeVerifyBodySchema = z.object({
+  body: z.object({
+    emailId: newEmailSchema,
+    code: z.string().trim().regex(/^[0-9]{6}$/, 'Enter the 6-digit code'),
+  }),
+});
+
 /** POST /auth/change-password — the signed-in user changes their password (current one required). */
 export const changePasswordBodySchema = z.object({
   body: z.object({
@@ -142,3 +157,5 @@ export type ForgotPasswordBody = z.infer<typeof forgotPasswordBodySchema>['body'
 export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>['body'];
 export type UpdateMeBody = z.infer<typeof updateMeBodySchema>['body'];
 export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>['body'];
+export type EmailChangeCodeBody = z.infer<typeof emailChangeCodeBodySchema>['body'];
+export type EmailChangeVerifyBody = z.infer<typeof emailChangeVerifyBodySchema>['body'];

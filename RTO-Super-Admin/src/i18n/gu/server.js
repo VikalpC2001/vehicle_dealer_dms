@@ -179,6 +179,10 @@ export default {
   'A firm needs at least one owner whose access is on. Turn on or add another owner first.':
     'ફર્મમાં ઍક્સેસ ચાલુ હોય એવો ઓછામાં ઓછો એક માલિક જોઈએ. પહેલા બીજા માલિકનો ઍક્સેસ ચાલુ કરો અથવા નવો માલિક ઉમેરો.',
   'Only an owner can turn access on or off': 'ફક્ત માલિક જ ઍક્સેસ ચાલુ કે બંધ કરી શકે છે',
+  'Only a firm owner can change the firm details.': 'ફક્ત ફર્મના માલિક જ ફર્મની વિગતો બદલી શકે છે.',
+  'This is already your sign-in email': 'આ પહેલેથી તમારો સાઇન-ઇન ઇમેઇલ છે',
+  'Code sent to the new email': 'નવા ઇમેઇલ પર કોડ મોકલ્યો',
+  'Email changed': 'ઇમેઇલ બદલાઈ ગયો',
   'You cannot turn off your own access': 'તમે તમારો પોતાનો ઍક્સેસ બંધ કરી શકતા નથી',
   'Your access has been turned off. Please contact your firm owner.':
     'તમારો ઍક્સેસ બંધ કરી દેવામાં આવ્યો છે. કૃપા કરી તમારી ફર્મના માલિકનો સંપર્ક કરો.',

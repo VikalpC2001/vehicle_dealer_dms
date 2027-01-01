@@ -24,6 +24,7 @@ import { agentWiseUploadCategoryService } from '@/services/agentWiseUploadCatego
 import { uploadCategoryService } from '@/services/uploadCategoryService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { useAccess } from '@/hooks/useAccess'
 import { t } from '@/i18n'
 
 /** Body for create/update — the link's full flag set (PATCH is a full replace). */
@@ -43,6 +44,11 @@ function linkBody(item, overrides = {}) {
  * (Document Categories) and inherited here.
  */
 export function AgentUploadConfigPanel() {
+  // Add / Edit (switches and order) / Remove are separate permissions on the `wizard-documents` page.
+  const { can } = useAccess()
+  const canAdd = can('wizard-documents', 'create')
+  const canEditDoc = can('wizard-documents', 'update')
+  const canRemove = can('wizard-documents', 'delete')
   const queryClient = useQueryClient()
   const { data: configured = [], isLoading } = useQuery({
     queryKey: ['agent-wise-upload-categories', 'config'],
@@ -120,9 +126,11 @@ export function AgentUploadConfigPanel() {
             {t('Which documents appear when creating a process, whether they\'re required, and their order.')}
           </p>
         </div>
-        <Button size="sm" onClick={() => { setPick({ uploadCategoryId: '', isRequired: false, isViewInStep: true }); setOpen(true) }} disabled={available.length === 0}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Document')}
-        </Button>
+        {canAdd && (
+          <Button size="sm" onClick={() => { setPick({ uploadCategoryId: '', isRequired: false, isViewInStep: true }); setOpen(true) }} disabled={available.length === 0}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('Add Document')}
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -138,23 +146,29 @@ export function AgentUploadConfigPanel() {
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                   <label className="flex items-center gap-2 text-sm">
-                    <Switch checked={Boolean(item.isRequired)} onCheckedChange={(v) => toggle(item, 'isRequired', v)} />
+                    <Switch checked={Boolean(item.isRequired)} onCheckedChange={(v) => toggle(item, 'isRequired', v)} disabled={!canEditDoc} />
                     {t('Required')}
                   </label>
                   <label className="flex items-center gap-2 text-sm">
-                    <Switch checked={Boolean(item.isViewInStep)} onCheckedChange={(v) => toggle(item, 'isViewInStep', v)} />
+                    <Switch checked={Boolean(item.isViewInStep)} onCheckedChange={(v) => toggle(item, 'isViewInStep', v)} disabled={!canEditDoc} />
                     {t('Show in wizard')}
                   </label>
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => move(i, -1)} disabled={i === 0 || reorderMutation.isPending} aria-label={t('Move up')}>
-                      <ArrowUp className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" onClick={() => move(i, 1)} disabled={i === configured.length - 1 || reorderMutation.isPending} aria-label={t('Move down')}>
-                      <ArrowDown className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(item)} aria-label={t('Remove document')}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    {canEditDoc && (
+                      <>
+                        <Button variant="ghost" size="icon" onClick={() => move(i, -1)} disabled={i === 0 || reorderMutation.isPending} aria-label={t('Move up')}>
+                          <ArrowUp className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => move(i, 1)} disabled={i === configured.length - 1 || reorderMutation.isPending} aria-label={t('Move down')}>
+                          <ArrowDown className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
+                    {canRemove && (
+                      <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(item)} aria-label={t('Remove document')}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

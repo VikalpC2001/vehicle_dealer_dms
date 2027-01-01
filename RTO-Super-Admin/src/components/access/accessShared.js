@@ -29,6 +29,7 @@ export const ACCESS_ERRORS = {
   MOBILE_TAKEN: 4096, // another login has this mobile number (it is also a login name)
   EMAIL_NOT_CHECKED: 4265, // the email check expired: confirm the email again
   TOO_MANY_CODES: 4267, // too many wrong codes: ask for a new one
+  SAME_EMAIL: 4271, // the new sign-in email is the one you already have
 }
 
 /**

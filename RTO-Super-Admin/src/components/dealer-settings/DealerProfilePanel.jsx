@@ -62,7 +62,7 @@ export function DealerProfilePanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('Firm Profile')}</CardTitle>
+        <CardTitle className="text-base">{t('Firm Details')}</CardTitle>
       </CardHeader>
       <CardContent>
         {isLoading || !dealer ? (
@@ -78,8 +78,10 @@ export function DealerProfilePanel() {
 /** The actual form — mounts only when `dealer` is available, so `useForm` seeds all fields (incl. the controlled state/city). */
 function DealerProfileForm({ dealer, dealerId }) {
   const queryClient = useQueryClient()
-  // Without `edit-profile` the form is shown read-only (every field disabled, no Save button).
-  const canEdit = useAccess().can('settings', 'edit-profile')
+  // Only owners change the firm details (the API refuses anyone else with 403/4270); for anyone else
+  // the form is read-only: every field disabled, the dropdowns too, and no Save button.
+  const { gated, isOwner } = useAccess()
+  const canEdit = !gated || isOwner
 
   const formValues = useMemo(() => ({ ...defaultDealerValues, ...mapDealer(dealer) }), [dealer])
 
@@ -149,6 +151,7 @@ function DealerProfileForm({ dealer, dealerId }) {
                     onCityChange={cityField.onChange}
                     stateError={errors.state?.message}
                     cityError={errors.city?.message}
+                    disabled={!canEdit}
                   />
                 )}
               />

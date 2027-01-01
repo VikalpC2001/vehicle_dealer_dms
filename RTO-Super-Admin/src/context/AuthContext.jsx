@@ -110,6 +110,14 @@ export function AuthProvider({ children }) {
     return updated
   }, [])
 
+  // The signed-in user confirmed a new sign-in email with its code (Profile). Updates the stored user
+  // and the header straight away. Returns the fresh user.
+  const confirmEmailChange = useCallback(async (body) => {
+    const updated = await authService.verifyEmailChange(body)
+    if (updated) setUser(updated)
+    return updated
+  }, [])
+
   const logout = useCallback(async () => {
     await authService.logout()
     setUser(null)
@@ -192,7 +200,8 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{
-        user, loading, login, register, applySession, refreshUser, updateProfile, logout, isAuthenticated,
+        user, loading, login, register, applySession, refreshUser, updateProfile, confirmEmailChange, logout,
+        isAuthenticated,
         pausedNotice, dismissPausedNotice,
       }}
     >

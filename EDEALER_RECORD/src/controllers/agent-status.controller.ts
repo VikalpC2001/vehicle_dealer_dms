@@ -2,10 +2,12 @@ import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import {
   syncAgentStatuses,
+  getAgentStatusSaveChanges,
   getAgentStatusesByAgentId,
   updateAgentStatusOrder,
 } from '../services/agent-status.service';
 import { sendSuccess } from '../utils/api-response';
+import { assertListChangesAllowed } from '../middlewares/access.middleware';
 import { resolveAgentIdFromRequest } from '../utils/agent-scope';
 import type {
   SyncAgentStatusesBody,
@@ -23,6 +25,12 @@ export async function syncAgentStatusesHandler(
 ): Promise<void> {
   const body = req.body as SyncAgentStatusesBody;
   const agentId = resolveAgentIdFromRequest(req, body.agentId);
+  // Adding, editing (or moving) and removing statuses are separate permissions.
+  await assertListChangesAllowed(
+    req,
+    'work-statuses',
+    await getAgentStatusSaveChanges(agentId, body.statusData),
+  );
   const statuses = await syncAgentStatuses({ ...body, agentId });
   sendSuccess(res, 'Agent statuses synced', statuses, StatusCodes.OK);
 }

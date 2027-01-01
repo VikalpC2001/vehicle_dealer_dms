@@ -114,6 +114,125 @@ export async function upsertCatalogPage(data: SyncPageData): Promise<Page> {
 }
 
 /**
+ * Whether a module already has a page with this code (in the code catalog or not).
+ *
+ * @param moduleId - Module id.
+ * @param code - Page code.
+ */
+export async function catalogPageExists(moduleId: string, code: string): Promise<boolean> {
+  const row = await prisma.page.findUnique({
+    where: { moduleId_slug: { moduleId, slug: code } },
+    select: { pageId: true },
+  });
+  return row !== null;
+}
+
+/** A new page split out of an older action, and where its grants come from. */
+export interface CarryOverPageData extends SyncPageData {
+  moduleType: RoleType;
+  /** The page's actions (without `pageId`). */
+  actions: Array<Omit<SyncActionData, 'pageId'>>;
+  /** The old page and action whose grants the new page takes over. */
+  fromPageCode: string;
+  fromActionCode: string;
+}
+
+/**
+ * Creates a page split out of an older action, in one transaction: the page, its actions, and the
+ * grants. Every role that grants the old page and allows the old action gets the new page with all
+ * its ACTIONs allowed; every one-off permission on the old action is copied to each new ACTION
+ * (same allow/deny). Nothing is copied when the old action does not exist (a new database).
+ *
+ * @param data - The new page and its source.
+ * @returns How many roles and one-off permissions were carried over.
+ */
+export async function createPageCarryingGrants(
+  data: CarryOverPageData,
+): Promise<{ roles: number; overrides: number }> {
+  return prisma.$transaction(async (tx) => {
+    const page = await tx.page.create({
+      data: {
+        moduleId: data.moduleId,
+        slug: data.code,
+        pageName: data.label,
+        route: data.route,
+        sortOrder: data.sortOrder,
+      },
+    });
+    const created: PageAction[] = [];
+    for (const action of data.actions) {
+      created.push(
+        await tx.pageAction.create({
+          data: {
+            pageId: page.pageId,
+            actionName: action.code,
+            label: action.label,
+            kind: action.kind,
+            sortOrder: action.sortOrder,
+          },
+        }),
+      );
+    }
+    const granted = created.filter((a) => a.kind === 'ACTION');
+
+    const source = await tx.pageAction.findFirst({
+      where: {
+        actionName: data.fromActionCode,
+        page: { slug: data.fromPageCode, module: { moduleType: data.moduleType } },
+      },
+      select: { actionId: true, pageId: true },
+    });
+    if (!source || granted.length === 0) return { roles: 0, overrides: 0 };
+
+    const allowed = await tx.rolePermission.findMany({
+      where: {
+        actionId: source.actionId,
+        isAllowed: true,
+        role: { rolePages: { some: { pageId: source.pageId, canAccess: true } } },
+      },
+      select: { roleId: true },
+    });
+    const roleIds = [...new Set(allowed.map((p) => p.roleId))];
+    if (roleIds.length > 0) {
+      await tx.rolePage.createMany({
+        data: roleIds.map((roleId) => ({ roleId, pageId: page.pageId, canAccess: true })),
+        skipDuplicates: true,
+      });
+      await tx.rolePermission.createMany({
+        data: roleIds.flatMap((roleId) =>
+          granted.map((a) => ({
+            roleId,
+            pageId: page.pageId,
+            actionId: a.actionId,
+            isAllowed: true,
+          })),
+        ),
+        skipDuplicates: true,
+      });
+    }
+
+    const overrides = await tx.memberPermissionOverride.findMany({
+      where: { actionId: source.actionId },
+      select: { dwuId: true, awuId: true, allowed: true },
+    });
+    if (overrides.length > 0) {
+      await tx.memberPermissionOverride.createMany({
+        data: overrides.flatMap((o) =>
+          granted.map((a) => ({
+            dwuId: o.dwuId,
+            awuId: o.awuId,
+            actionId: a.actionId,
+            allowed: o.allowed,
+          })),
+        ),
+        skipDuplicates: true,
+      });
+    }
+    return { roles: roleIds.length, overrides: overrides.length };
+  });
+}
+
+/**
  * Creates or updates a catalog action from the code catalog and marks it as in the catalog.
  *
  * @param data - Page id, action code, label, kind and order.

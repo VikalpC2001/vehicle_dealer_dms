@@ -199,8 +199,9 @@ export default {
   // Dealer settings
   'Task Statuses': 'કાર્યની સ્થિતિઓ',
   'Job Templates': 'કામના નમૂના',
+  'Configure your tags, task board, job templates, references and wizard documents':
+    'તમારા ટૅગ્સ, કાર્ય બોર્ડ, કામના નમૂના, રેફરન્સ અને પ્રોસેસ ફોર્મના દસ્તાવેજો ગોઠવો',
   Employees: 'કર્મચારીઓ',
-  'Configure your tags, task board, job templates, references, employees, documents, and profile': 'તમારા ટૅગ્સ, કાર્ય બોર્ડ, કામના નમૂના, રેફરન્સ, કર્મચારીઓ, દસ્તાવેજો અને પ્રોફાઇલ ગોઠવો',
 
   // Recycle bin
   Bin: 'રિસાયકલ બિન',

@@ -17,26 +17,35 @@ import {
 } from '../validations/dealer-tag.validation';
 
 const router = Router();
-// Dealer staff manage tags in Settings; agent staff manage a (placeholder) dealer's tag list.
-const canManage = requireAppAccess({
-  DEALER: ['settings', 'manage-tags'],
+// Dealer staff manage tags in Settings (add, edit and remove are separate permissions); agent
+// staff manage a (placeholder) dealer's tag list with one permission.
+const canCreate = requireAppAccess({
+  DEALER: ['tags', 'create'],
+  AGENT: ['dealers', 'manage-tags'],
+});
+const canUpdate = requireAppAccess({
+  DEALER: ['tags', 'update'],
+  AGENT: ['dealers', 'manage-tags'],
+});
+const canDelete = requireAppAccess({
+  DEALER: ['tags', 'delete'],
   AGENT: ['dealers', 'manage-tags'],
 });
 
 /** All dealer tag routes require a valid JWT. */
 router.use(authenticate);
 
-router.post('/', canManage, validate(createDealerTagSchema), asyncHandler(createDealerTagHandler));
+router.post('/', canCreate, validate(createDealerTagSchema), asyncHandler(createDealerTagHandler));
 
 router.get('/', validate(listDealerTagsSchema), asyncHandler(listDealerTagsHandler));
 
 router.patch(
   '/:id',
-  canManage,
+  canUpdate,
   validate(updateDealerTagSchema),
   asyncHandler(updateDealerTagHandler),
 );
 
-router.delete('/:id', canManage, validate(dealerTagIdSchema), asyncHandler(deleteDealerTagHandler));
+router.delete('/:id', canDelete, validate(dealerTagIdSchema), asyncHandler(deleteDealerTagHandler));
 
 export default router;

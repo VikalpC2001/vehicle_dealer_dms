@@ -127,6 +127,32 @@ export const authService = {
   },
 
   /**
+   * POST /auth/me/email/code — emails a 6-digit code to the new sign-in email. Errors: 400/4271 it is
+   * already your email, 409/4091 another login uses it, 429/4266 asked again within 30 seconds.
+   *
+   * @param {string} emailId - The new email.
+   * @returns {Promise<{ emailId: string, expiresInMinutes: number }>}
+   */
+  async sendEmailChangeCode(emailId) {
+    const response = await api.post('/auth/me/email/code', { emailId })
+    return unwrapData(response)
+  },
+
+  /**
+   * POST /auth/me/email/verify — the code from the new inbox. A right code makes it the sign-in email;
+   * the updated user is stored and returned. Errors: 400/4006 wrong or expired code, 400/4267 after 5
+   * wrong codes, 409/4091 the email was taken meanwhile.
+   *
+   * @param {{ emailId: string, code: string }} body
+   */
+  async verifyEmailChange(body) {
+    const { data } = await api.post('/auth/me/email/verify', body)
+    const { user } = normalizeAuthResponse(data)
+    if (user) storeUser(user)
+    return user
+  },
+
+  /**
    * POST /auth/change-password — needs the current password. Errors: 400/4018 wrong current password,
    * 400/4019 new password same as current.
    *

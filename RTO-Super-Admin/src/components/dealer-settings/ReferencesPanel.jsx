@@ -18,6 +18,7 @@ import { dealerReferenceService } from '@/services/dealerReferenceService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { MOBILE_MESSAGE, MOBILE_PATTERN, normalizeMobile } from '@/lib/inputMasks'
+import { useAccess } from '@/hooks/useAccess'
 import { t } from '@/i18n'
 
 function refId(r) {
@@ -29,6 +30,11 @@ function refId(r) {
  */
 export function ReferencesPanel() {
   const queryClient = useQueryClient()
+  // Add / Edit / Remove are separate permissions on the `references` page.
+  const { can } = useAccess()
+  const canAdd = can('references', 'create')
+  const canEditRef = can('references', 'update')
+  const canRemove = can('references', 'delete')
   const { data: refs = [], isLoading } = useQuery({
     queryKey: ['dealer-references', 'all'],
     queryFn: () => dealerReferenceService.getAll(),
@@ -81,9 +87,11 @@ export function ReferencesPanel() {
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base">{t('References')}</CardTitle>
-        <Button size="sm" onClick={openAdd}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Reference')}
-        </Button>
+        {canAdd && (
+          <Button size="sm" onClick={openAdd}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('Add Reference')}
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -99,12 +107,16 @@ export function ReferencesPanel() {
                   <p className="text-sm text-muted-foreground">{r.referenceNumber}</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon" onClick={() => openEdit(r)} aria-label={t('Edit reference')}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(r)} aria-label={t('Delete reference')}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {canEditRef && (
+                    <Button variant="ghost" size="icon" onClick={() => openEdit(r)} aria-label={t('Edit reference')}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {canRemove && (
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(r)} aria-label={t('Delete reference')}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

@@ -7,7 +7,7 @@ Distilled from [`prisma/schema.prisma`](../prisma/schema.prisma). Glossary in [D
 - **PKs:** UUID `@default(dbgenerated("gen_random_uuid()")) @db.Uuid`.
 - **Tables/columns:** model `PascalCase` + `@@map("snake_case")`; field `camelCase` + `@map("snake_case")`.
 - **Timestamps:** `@db.Timestamp(6)`. ⚠️ **Inconsistency:** most models use `createdAt`/`updatedAt`, but `State`, `City`, and `User` use `creationDate`/`modificationDate`. Match the model you're editing.
-- **Enums:** `PersonType(SELLER,BUYER)`, `ReferenceType(BUY,SELL)`, `RoleType(DEALER,AGENT)`, `OtpPurpose(SIGNUP_EMAIL_VERIFICATION,PASSWORD_RESET,MEMBER_EMAIL_VERIFICATION)`, `PermissionKind(ACTION,FIELD)`.
+- **Enums:** `PersonType(SELLER,BUYER)`, `ReferenceType(BUY,SELL)`, `RoleType(DEALER,AGENT)`, `OtpPurpose(SIGNUP_EMAIL_VERIFICATION,PASSWORD_RESET,MEMBER_EMAIL_VERIFICATION,EMAIL_CHANGE)`, `PermissionKind(ACTION,FIELD)`.
 
 ## Tenancy rules
 
@@ -23,7 +23,7 @@ Dealer-scoped models carry a `dealerId` and **must be filtered by it** in querie
 ## Users & Auth
 
 - **`User`** (`users`) — `userId` PK · `userName` · `password` · `emailId` unique · `mobileNo` (also a login name: `POST /auth/login` accepts the email or this number; not unique in the database, but new and changed numbers must be free — `assertMobileNotTaken`, `409`/`4096`) · `gender?` · `emailVerified` · `isSuperAdmin` · `tokenVersion` (session version, the JWT `tv` claim; a password change/reset increments it → every older token is rejected, i.e. sign out everywhere) · uses `creationDate`/`modificationDate`. Relations: `passkeys`, `userRoles`, `emailOtps`, `dealerWiseUsers`, `assignedProcessTasks` (`ProcessTask` via `ProcessTaskAssignee`).
-- **`EmailOtp`** (`email_otps`) — `emailOtpId` PK · `email` · `userId` FK→User (cascade) · `purpose` (OtpPurpose) · `otpHash` · `attempts` (wrong codes, default 0) · `expiresAt` · `@@index([email, purpose])`. For `MEMBER_EMAIL_VERIFICATION` the `userId` is the person adding a team member (the new member has no login yet).
+- **`EmailOtp`** (`email_otps`) — `emailOtpId` PK · `email` · `userId` FK→User (cascade) · `purpose` (OtpPurpose) · `otpHash` · `attempts` (wrong codes, default 0) · `expiresAt` · `@@index([email, purpose])`. For `MEMBER_EMAIL_VERIFICATION` the `userId` is the person adding a team member (the new member has no login yet). For `EMAIL_CHANGE` the `email` is the **new** address the signed-in user wants, and `userId` is that user (the code is sent to the new address; migration `20270101090000_email_change_code`).
 - **`Passkey`** (`passkeys`) — `id` PK · `userId` FK→User (cascade) · `credentialId` unique · `credentialPublicKey` Bytes · `counter` · `transports?` · `deviceType?` · `backedUp`.
 
 ## Dealers

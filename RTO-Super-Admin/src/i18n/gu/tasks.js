@@ -110,6 +110,7 @@ export default {
   'Edit Tag': 'ટૅગમાં ફેરફાર કરો',
   'Edit tag': 'ટૅગમાં ફેરફાર કરો',
   'Delete tag': 'ટૅગ કાઢી નાખો',
+  'No tags yet.': 'હજી કોઈ ટૅગ નથી.',
   'No tags yet. Add one (e.g. "Urgent", "Paid", "RC Pending").':
     'હજુ કોઈ ટૅગ નથી. એક ઉમેરો (જેમ કે "તાત્કાલિક", "ચૂકવેલ", "RC બાકી").',
   'A tag name and colour, unique within your account.':

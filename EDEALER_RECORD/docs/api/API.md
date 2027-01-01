@@ -345,7 +345,7 @@ Heartbeat for an open screen: "does my session still work?". The web app calls i
 
 ### PATCH /api/v1/auth/me
 
-The signed-in user edits their **own** name and/or mobile number. The email can't be changed here. The mobile number is also a login name (see `POST /auth/login`), so it must not belong to another login. Used by the super-admin Settings → Profile tab.
+The signed-in user edits their **own** name and/or mobile number. The email can't be changed here: it changes only with a code sent to the new address (`POST /auth/me/email/code` → `POST /auth/me/email/verify`, below). The mobile number is also a login name (see `POST /auth/login`), so it must not belong to another login. Used by the Profile page of every login (super-admin Settings → Profile, dealer `/dealer/profile`, agent `/agent/profile`).
 
 **Auth:** Bearer access token (any signed-in user).
 
@@ -359,6 +359,53 @@ The signed-in user edits their **own** name and/or mobile number. The email can'
 **Response (200):** `{ "user": { … } }` — the same shape as `GET /auth/me` (including the new `mobileNo` and `createdAt`). The access token is not re-issued.
 
 **Error codes:** `4220` — validation failed (empty name, mobile not 10 digits, or an empty body: `Nothing to update`); `4096` (**409**) — `This mobile number is already used by another login`; `4040` — user not found.
+
+---
+
+### POST /api/v1/auth/me/email/code
+
+Step 1 of changing the signed-in user's **own sign-in email**. The email is a login name, so it changes only after the user proves they own the new address: this emails a 6-digit code to the **new** email. Nothing changes yet.
+
+**Auth:** Bearer access token (any signed-in user: super admin, dealer or agent owner, employee, staff). Counted by the edge rate limit for `POST /auth/*`.
+
+**Request body:**
+
+| Field   | Type   | Required | Validation |
+|---------|--------|----------|------------|
+| emailId | string | Yes      | Valid email, max 255; trimmed and saved in lower case |
+
+**Response (200):**
+
+```json
+{
+  "statusCode": 200,
+  "message": "Code sent to the new email",
+  "data": { "emailId": "new.name@example.com", "expiresInMinutes": 15 }
+}
+```
+
+A new request replaces the user's earlier code. The code expires after `OTP_EXPIRES_MINUTES`.
+
+**Error codes:** `4271` (**400**) — `This is already your sign-in email`; `4091` (**409**) — another login already uses this email (compared ignoring case); `4266` (**429**) — asked again within 30 seconds for the same email; `4220` — not a valid email.
+
+---
+
+### POST /api/v1/auth/me/email/verify
+
+Step 2: the code from the new inbox. A right code makes the new email the sign-in email (and marks it verified). The code is used up, and the **old** address gets a notice ("Your sign-in email was changed"). The user stays signed in: tokens are not re-issued (the token's `email` claim is not used for any check). From now on the user signs in with the new email or their mobile number; the old email no longer works.
+
+**Auth:** Bearer access token (the same user who asked for the code — a code is tied to that user).
+
+**Request body:**
+
+| Field   | Type   | Required | Validation |
+|---------|--------|----------|------------|
+| emailId | string | Yes      | The new email the code was sent to |
+| code    | string | Yes      | Exactly 6 digits (`Enter the 6-digit code`) |
+
+**Response (200):** `{ "statusCode": 200, "message": "Email changed", "data": { "user": { … } } }` — the same `user` shape as `GET /auth/me`, with the new `email`.
+
+**Error codes:** `4006` (**400**) — wrong or expired code (also when no code was sent for this email); `4267` (**400**) — 5 wrong codes: the code is thrown away, ask for a new one; `4091` (**409**) / `4271` (**400**) — the email stopped being free after the code was sent; `4220` — validation failed.
 
 ---
 
@@ -948,7 +995,7 @@ Timestamps and global-only fields (e.g. master `orderRank`, `bothSide`) are not 
 
 ### POST /api/v1/dealer-wise-upload-categories
 
-**Permission:** `settings.manage-documents`.
+**Permission:** `wizard-documents.create`.
 
 **Body:** `uploadCategoryId` (UUID), `processApi` (optional string or `null`; omit, empty string, or `null` stores no URL), `isRequired`, `isProcess`, `isViewInStep` (booleans). **`dealerId` is optional** — omitted for normal users (taken from JWT); **`ADMIN` must send `dealerId`**.
 
@@ -984,7 +1031,7 @@ Same as **list**, but **`uploadCategory` includes only rows where `isViewInStep`
 
 ### PATCH /api/v1/dealer-wise-upload-categories/:id
 
-**Permission:** `settings.manage-documents`.
+**Permission:** `wizard-documents.update`.
 
 Body: `uploadCategoryId`, `processApi` (optional string or `null`), `isRequired`, `isProcess`, `isViewInStep`. Cannot change `dealerId`.
 
@@ -994,7 +1041,7 @@ Body: `uploadCategoryId`, `processApi` (optional string or `null`), `isRequired`
 
 ### PUT /api/v1/dealer-wise-upload-categories/order
 
-**Permission:** `settings.manage-documents`.
+**Permission:** `wizard-documents.update`.
 
 **Body:** `{ "items": [ { "dwucId", "orderRank" }, ... ] }`. Optional **`dealerId`** for `ADMIN` only; otherwise taken from JWT. Every `dwucId` must belong to that dealer. Duplicate `dwucId` in `items` is not allowed.
 
@@ -1006,7 +1053,7 @@ Body: `uploadCategoryId`, `processApi` (optional string or `null`), `isRequired`
 
 ### DELETE /api/v1/dealer-wise-upload-categories/:id
 
-**Permission:** `settings.manage-documents`.
+**Permission:** `wizard-documents.delete`.
 
 **Error codes:** `4052` — not found; `4034` — wrong dealer.
 
@@ -1089,7 +1136,7 @@ Created for a firm on first use (when its roles or team are listed, or when a me
 | App | Role (`systemKey`) | Starts with |
 |---|---|---|
 | DEALER | **Employee** (`EMPLOYEE`) | View only: `dashboard.view`, `vehicles.list` + `view`, `vehicle-persons.view`, `vehicle-documents.view`, `vehicle-photos.view`, `vehicle-comments.view`, `vehicle-history.view`, and `task-board.view` + `update` (own tasks only). No money figures. |
-| AGENT | **Staff** (`STAFF`) | Everything except the `team` page: dashboard, board, assignments, RTO receipt, dealers, vehicles (with the three money switches), every vehicle section, vehicle tasks, Bin, ledger and settings. |
+| AGENT | **Staff** (`STAFF`) | Everything except the `team` page: dashboard, board, assignments, RTO receipt, dealers, vehicles (with the three money switches), every vehicle section, vehicle tasks, Bin, ledger, and the Settings pages `work-statuses` and `wizard-documents`. |
 
 ### Money figures (FIELD switches)
 
@@ -1115,7 +1162,7 @@ A hidden figure comes back as **`null`** (the key stays, so the response shape d
 
 ### Permission per route
 
-Some pages exist in one app only. Dealer app: `vehicle-history`, `export`, `task-board`, `agents`, `rto-work`, `payments`, `banks` (and the settings actions `manage-tags`, `manage-task-statuses`, `manage-job-templates`, `manage-references`). Agent app: `agent-board`, `assignments`, `rto-receipt`, `dealers`, `vehicle-tasks` (and `settings.manage-statuses`). A permission on one of them always refuses the other app with `4250`; it is marked **D** or **A** below. "No gate" = any signed-in member of the firm (the route's scope rules still apply).
+Some pages exist in one app only. Dealer app: `vehicle-history`, `export`, `task-board`, `agents`, `rto-work`, `payments`, `banks`, and the Settings pages `tags`, `task-statuses`, `job-templates`, `references`. Agent app: `agent-board`, `assignments`, `rto-receipt`, `dealers`, `vehicle-tasks`, and the Settings page `work-statuses`. Both apps: `wizard-documents`. A permission on one of them always refuses the other app with `4250`; it is marked **D** or **A** below. "No gate" = any signed-in member of the firm (the route's scope rules still apply).
 
 | Route | Permission |
 |---|---|
@@ -1173,14 +1220,16 @@ Some pages exist in one app only. Dealer app: `vehicle-history`, `export`, `task
 | `GET /history` | any of `vehicle-history.view`, `vehicles.view` |
 | `GET /`, `GET /:id` | No gate |
 | **Settings** | |
-| `/dealer-task-statuses`: `POST /`, `PUT /order` | `settings.manage-task-statuses` (D) |
-| `/dealer-task-templates`: `POST /`, `PATCH /:id`, `DELETE /:id` | `settings.manage-job-templates` (D) |
-| `/dealer-tags`: `POST /`, `PATCH /:id`, `DELETE /:id` | `settings.manage-tags` (D) · `dealers.manage-tags` (A) |
-| `/dealer-references`: `POST /` | any of `settings.manage-references`, `vehicles.update` |
-| `/dealer-references`: `PATCH /:id`, `DELETE /:id` | `settings.manage-references` (D) |
-| `/dealer-wise-upload-categories`, `/agent-wise-upload-categories`: `POST /`, `PUT /order`, `PATCH /:id`, `DELETE /:id` | `settings.manage-documents` |
-| `/agent-statuses`: `POST /`, `PUT /order` | `settings.manage-statuses` (A) |
-| `PATCH /dealers/:id`, `PATCH /agents/me` | `settings.edit-profile` |
+| `/dealer-tags`: `POST /` · `PATCH /:id` · `DELETE /:id` | `tags.create` · `tags.update` · `tags.delete` (D) · `dealers.manage-tags` for all three (A) |
+| `/dealer-task-statuses`: `POST /` | any of `task-statuses.create` / `update` / `delete` (D), then each change is checked: new row `create`, edited or moved row `update`, removed row `delete` |
+| `/dealer-task-statuses`: `PUT /order` | `task-statuses.update` (D) |
+| `/dealer-task-templates`: `POST /` · `PATCH /:id` · `DELETE /:id` | `job-templates.create` · `job-templates.update` · `job-templates.delete` (D) |
+| `/dealer-references`: `POST /` | any of `references.create`, `vehicles.update` |
+| `/dealer-references`: `PATCH /:id` · `DELETE /:id` | `references.update` · `references.delete` (D) |
+| `/dealer-wise-upload-categories`, `/agent-wise-upload-categories`: `POST /` · `PATCH /:id`, `PUT /order` · `DELETE /:id` | `wizard-documents.create` · `wizard-documents.update` · `wizard-documents.delete` |
+| `/agent-statuses`: `POST /` | any of `work-statuses.create` / `update` / `delete` (A), then each change is checked as for task statuses |
+| `/agent-statuses`: `PUT /order` | `work-statuses.update` (A) |
+| `PATCH /dealers/:id`, `PATCH /agents/me` (firm details) | **Firm owner or super admin only** — not a permission; anyone else `403` / `4270` |
 | GET routes of these groups, `GET /agents/me` | No gate |
 | **Team** | |
 | `/access`: `POST /members/email-code`, `POST /members/email-code/verify`, `POST /members` | `team.add-member` (choosing a role also needs `team.assign-roles`; adding an owner needs an owner) |
@@ -1792,13 +1841,13 @@ Get a single dealer by ID.
 
 ### PATCH /api/v1/dealers/:id
 
-**Permission:** `settings.edit-profile`.
+**Who:** a **firm owner** of this dealer, or the super admin (`requireFirmOwner`). Employees get `403` / `4270` `Only a firm owner can change the firm details.` whatever their role allows — no role or override can open it. (Before 2027-01 this was the `settings.edit-profile` permission; that action no longer exists.) The web app shows the firm details only to owners, on Profile → Firm Details.
 
 Update an existing dealer. All body fields required (including `isSubscribe`).
 
 **Auth:** Bearer token required.
 
-**Error codes:** `4043` — dealer not found; `4094` — email already registered; `4095` — WhatsApp number already registered; `4096` — mobile number already registered.
+**Error codes:** `4270` (**403**) — not a firm owner; `4043` — dealer not found; `4094` — email already registered; `4095` — WhatsApp number already registered; `4096` — mobile number already registered.
 
 ---
 
@@ -1901,7 +1950,7 @@ Per-dealer **task-board columns** (Jira-like task statuses). **statusName is uni
 
 ### POST /api/v1/dealer-task-statuses
 
-**Permission:** `settings.manage-task-statuses` (dealer app only).
+**Permission:** any of `task-statuses.create`, `task-statuses.update`, `task-statuses.delete` (dealer app only) to call it; then **each kind of change is checked on its own** against the saved list: a new row needs `create`, a renamed, recoloured, moved or newly-Done row needs `update`, and a missing (deleted) row needs `delete`. One missing permission refuses the whole save with `403` / `4250` and nothing changes. Adding or removing a row moves the others; that counts as part of the add or remove, not as an edit.
 
 Sync all task statuses for a dealer in a single request. This endpoint **creates, updates, deletes, and reorders** task statuses for the specified dealer.
 
@@ -1932,6 +1981,8 @@ Sync all task statuses for a dealer in a single request. This endpoint **creates
 }
 ```
 
+`colour` is optional on each row: a row sent without one keeps no colour (so a column saved without a colour is not counted as an edit when the list is saved again).
+
 - If `statusId` is present and belongs to this dealer: update `statusName`, `colour`, `isDone`, and assign `statusRank` based on array order.
 - If `statusId` is omitted: create a new task status for this dealer with the given `statusName`, `colour`, `isDone` (default `false`), and `statusRank`.
 - Any existing task status for this dealer **not present** in `statusData` is **deleted**.
@@ -1945,7 +1996,7 @@ Sync all task statuses for a dealer in a single request. This endpoint **creates
 
 ### PUT /api/v1/dealer-task-statuses/order
 
-**Permission:** `settings.manage-task-statuses` (dealer app only).
+**Permission:** `task-statuses.update` (dealer app only).
 
 Update `statusRank` for multiple task statuses for a dealer in one request. This endpoint only changes the order (ranks); it does not create, delete, rename, or change `isDone`.
 
@@ -2012,7 +2063,7 @@ From Prisma `DealerTaskTemplate` model:
 
 ### POST /api/v1/dealer-task-templates
 
-**Permission:** `settings.manage-job-templates` (dealer app only).
+**Permission:** `job-templates.create` (dealer app only).
 
 Create a new dealer task template.
 
@@ -2063,7 +2114,7 @@ Get a single dealer task template by ID.
 
 ### PATCH /api/v1/dealer-task-templates/:id
 
-**Permission:** `settings.manage-job-templates` (dealer app only).
+**Permission:** `job-templates.update` (dealer app only).
 
 Update an existing dealer task template. Only `templateName` can be updated.
 
@@ -2083,7 +2134,7 @@ Update an existing dealer task template. Only `templateName` can be updated.
 
 ### DELETE /api/v1/dealer-task-templates/:id
 
-**Permission:** `settings.manage-job-templates` (dealer app only).
+**Permission:** `job-templates.delete` (dealer app only).
 
 Delete a dealer task template by ID.
 
@@ -2133,7 +2184,7 @@ List the resolved dealer's tags, ordered by `tagName` ascending. Returns a plain
 
 ### POST /api/v1/dealer-tags
 
-**Permission:** `settings.manage-tags` (dealer) · `dealers.manage-tags` (agent).
+**Permission:** `tags.create` (dealer) · `dealers.manage-tags` (agent).
 
 Create a new tag for the resolved dealer.
 
@@ -2155,7 +2206,7 @@ Create a new tag for the resolved dealer.
 
 ### PATCH /api/v1/dealer-tags/:id
 
-**Permission:** `settings.manage-tags` (dealer) · `dealers.manage-tags` (agent).
+**Permission:** `tags.update` (dealer) · `dealers.manage-tags` (agent).
 
 Update a tag's `tagName` and/or `colour`. The tag is loaded first and its `dealerId` is checked against the caller's managed dealer.
 
@@ -2176,7 +2227,7 @@ Update a tag's `tagName` and/or `colour`. The tag is loaded first and its `deale
 
 ### DELETE /api/v1/dealer-tags/:id
 
-**Permission:** `settings.manage-tags` (dealer) · `dealers.manage-tags` (agent).
+**Permission:** `tags.delete` (dealer) · `dealers.manage-tags` (agent).
 
 Delete a tag by ID. Its `ProcessTag` join rows cascade automatically. The tag is loaded first and its `dealerId` is checked against the caller's managed dealer.
 
@@ -2208,7 +2259,7 @@ From Prisma `DealerReference` model:
 
 ### POST /api/v1/dealer-references
 
-**Permission:** any of `settings.manage-references`, `vehicles.update` (the vehicle page adds a reference inline).
+**Permission:** any of `references.create`, `vehicles.update` (the vehicle page adds a reference inline).
 
 Create a new dealer reference.
 
@@ -2288,7 +2339,7 @@ Get a single dealer reference by ID.
 
 ### PATCH /api/v1/dealer-references/:id
 
-**Permission:** `settings.manage-references` (dealer app only).
+**Permission:** `references.update` (dealer app only).
 
 Update an existing dealer reference. Only `referenceName` and `referenceNumber` can be updated.
 
@@ -2300,7 +2351,7 @@ Update an existing dealer reference. Only `referenceName` and `referenceNumber` 
 
 ### DELETE /api/v1/dealer-references/:id
 
-**Permission:** `settings.manage-references` (dealer app only).
+**Permission:** `references.delete` (dealer app only).
 
 Delete a dealer reference by ID.
 
@@ -4186,7 +4237,7 @@ List agents (paginated).
 
 ### GET /api/v1/agents/me
 
-Returns the **caller agent's own** profile, resolved from the token (no path id). For an agent to view their own record in Settings → Profile.
+Returns the **caller agent's own** profile, resolved from the token (no path id). Used by the Profile page (the firm name for every login, and the Firm Details tab for owners).
 
 **Auth:** Bearer token required (must be an agent).
 
@@ -4196,7 +4247,7 @@ Returns the **caller agent's own** profile, resolved from the token (no path id)
 
 ### PATCH /api/v1/agents/me
 
-**Permission:** `settings.edit-profile`.
+**Who:** a **firm owner** of this agent firm (`requireFirmOwner`). Staff get `403` / `4270` `Only a firm owner can change the firm details.` whatever their role allows. (Before 2027-01 this was the `settings.edit-profile` permission.) The web app shows it only to owners, on Profile → Firm Details.
 
 The agent edits **their own** profile. Same body fields as create **except `isSubscribe`**, which is never accepted here and is preserved server-side (only a super-admin may change it via the subscription route). Uniqueness for `emailId` / `mobileNo` / `whatsappNo` is enforced against other agents.
 
@@ -4349,7 +4400,7 @@ Per-agent kanban statuses for RTO work (mirror **Dealer Task Statuses**). **`sta
 
 ### POST /api/v1/agent-statuses
 
-**Permission:** `settings.manage-statuses` (agent app only).
+**Permission:** any of `work-statuses.create`, `work-statuses.update`, `work-statuses.delete` (agent app only) to call it; then each kind of change is checked on its own, as for `POST /dealer-task-statuses`: a new row needs `create`, a renamed, recoloured or moved row needs `update`, a missing row needs `delete` (else `403` / `4250`, nothing saved).
 
 Sync all statuses for an agent in a single request. This endpoint **creates, updates, deletes, and reorders** statuses for the agent (same semantics as dealer task status sync).
 
@@ -4357,7 +4408,7 @@ Sync all statuses for an agent in a single request. This endpoint **creates, upd
 
 **Request body:** `statusData` (array, min 1) is required. **`agentId` optional** — from JWT for non-admin; **`ADMIN` must send `agentId`**.
 
-Each `statusData` item: `statusId` (UUID, optional — present → update, absent → create), `statusName` (string, min 1, max 255, required), `colour` (string, min 1, max 50, required).
+Each `statusData` item: `statusId` (UUID, optional — present → update, absent → create), `statusName` (string, min 1, max 255, required), `colour` (string, min 1, max 50, optional — a row sent without one keeps no colour).
 
 ```json
 {
@@ -4381,7 +4432,7 @@ Each `statusData` item: `statusId` (UUID, optional — present → update, absen
 
 ### PUT /api/v1/agent-statuses/order
 
-**Permission:** `settings.manage-statuses` (agent app only).
+**Permission:** `work-statuses.update` (agent app only).
 
 Update `statusRank` for multiple statuses for an agent in one request. Only reorders; does not create, delete, or rename.
 
@@ -4434,7 +4485,7 @@ The **agent** equivalent of **Dealer-wise upload categories**: an agent's own se
 
 **Auth:** Bearer JWT required. **Agent-scoped** — the agent is resolved from the JWT (or explicit `agentId` for `ADMIN`).
 
-**Permission:** `settings.manage-documents` for `POST /`, `PUT /order`, `PATCH /:id` and `DELETE /:id`. The GET routes have no gate.
+**Permission:** `wizard-documents.create` for `POST /`, `wizard-documents.update` for `PATCH /:id` and `PUT /order`, `wizard-documents.delete` for `DELETE /:id`. The GET routes have no gate.
 
 Endpoints (identical shapes to the dealer-wise slice, with `awucId`/`agentId` in place of `dwucId`/`dealerId`; `/order` and `/view-in-step` are declared before `/:id`):
 

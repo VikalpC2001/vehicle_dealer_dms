@@ -93,6 +93,23 @@ export default {
   'Verify Code': 'કોડ ચકાસો',
   "Didn't receive a code? Resend": 'કોડ મળ્યો નથી? ફરી મોકલો',
   'Change email': 'ઈમેલ બદલો',
+  // Profile page (dealer / agent login) and changing the sign-in email with a code
+  'My Details': 'મારી વિગતો',
+  'Firm Details': 'ફર્મની વિગતો',
+  'Your login details, your password and your firm’s details': 'તમારી લૉગિન વિગતો, પાસવર્ડ અને તમારી ફર્મની વિગતો',
+  'Your login details and your password': 'તમારી લૉગિન વિગતો અને પાસવર્ડ',
+  'Your name, mobile number and sign-in email. You can sign in with the email or the mobile number.':
+    'તમારું નામ, મોબાઇલ નંબર અને સાઇન-ઇન ઇમેઇલ. તમે ઇમેઇલ અથવા મોબાઇલ નંબરથી સાઇન ઇન કરી શકો છો.',
+  'A new email changes only after you enter the code we send to it.':
+    'અમે નવા ઇમેઇલ પર મોકલેલો કોડ તમે નાખો પછી જ ઇમેઇલ બદલાય છે.',
+  'We send a code to the new email. Your sign-in email changes only after you enter it.':
+    'અમે નવા ઇમેઇલ પર કોડ મોકલીએ છીએ. તમે તે કોડ નાખો પછી જ તમારો સાઇન-ઇન ઇમેઇલ બદલાશે.',
+  'Check the inbox of {email}.': '{email} નું ઇનબોક્સ તપાસો.',
+  'Sign in with {email} from now on.': 'હવેથી {email} વડે સાઇન ઇન કરો.',
+  'Current email': 'હાલનો ઇમેઇલ',
+  'New email': 'નવો ઇમેઇલ',
+  'We email a {count}-digit code to this address.': 'અમે આ સરનામે {count} અંકનો કોડ ઇમેઇલ કરીએ છીએ.',
+  'Verify and change email': 'ચકાસો અને ઇમેઇલ બદલો',
 
   // Reset password
   'Password reset': 'પાસવર્ડ રીસેટ થયો',

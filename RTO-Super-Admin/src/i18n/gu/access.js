@@ -9,6 +9,7 @@ export default {
   'Your role does not allow any page yet. Ask your firm owner to give you access.':
     'તમારી ભૂમિકા હજી કોઈ પેજની મંજૂરી આપતી નથી. તમારી ફર્મના માલિકને પરવાનગી આપવા કહો.',
   'Go to an allowed page': 'મંજૂર પેજ પર જાઓ',
+  'Open my profile': 'મારી પ્રોફાઇલ ખોલો',
 
   // Roles & Permissions page (Roles and Team tabs)
   'Make roles for your team, choose what each role can open and do, and give each member a role.':
@@ -202,9 +203,6 @@ export default {
   'Edit deal and sale terms': 'ડીલ અને વેચાણની શરતોમાં ફેરફાર કરો',
   'Record bank payments': 'બેંક ચુકવણીઓ નોંધો',
   'Void bank payments': 'બેંક ચુકવણીઓ રદ કરો',
-  'Edit firm profile': 'ફર્મ પ્રોફાઇલમાં ફેરફાર કરો',
-  'Manage task statuses': 'કાર્યની સ્થિતિઓ મેનેજ કરો',
-  'Manage document list': 'દસ્તાવેજ યાદી મેનેજ કરો',
   'Team and roles': 'ટીમ અને ભૂમિકાઓ',
   'Move cards': 'કાર્ડ ખસેડો',
   'RTO receipt and RC book': 'RTO રસીદ અને RC બુક',
@@ -216,8 +214,8 @@ export default {
   'Connect and disconnect': 'જોડો અને જોડાણ તોડો',
   "Manage a dealer's tag list": 'ડીલરની ટૅગ યાદી મેનેજ કરો',
   'Vehicle tasks': 'વાહનના કાર્યો',
-  'Manage work statuses': 'કામની સ્થિતિઓ મેનેજ કરો',
   'Staff and roles': 'સ્ટાફ અને ભૂમિકાઓ',
+  'Work Statuses': 'કામની સ્થિતિઓ',
 
   // Adding a team member (email code → details → access) and owners
   'Staff member': 'સ્ટાફ સભ્ય',

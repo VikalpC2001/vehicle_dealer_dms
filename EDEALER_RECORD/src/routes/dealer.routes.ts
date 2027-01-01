@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
-import { requireAccess } from '../middlewares/access.middleware';
+import { requireFirmOwner } from '../middlewares/access.middleware';
 import {
   createDealerHandler,
   listDealersHandler,
@@ -48,7 +48,8 @@ router.get(
 
 router.patch(
   '/:id',
-  requireAccess('settings', 'edit-profile'),
+  // Only owners (and the super admin) change the firm details.
+  requireFirmOwner(),
   validate(updateDealerSchema),
   asyncHandler(updateDealerHandler),
 );

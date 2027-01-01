@@ -590,7 +590,43 @@
               "raw": "{\n  \"userName\": \"Platform Admin\",\n  \"mobileNo\": \"9876543210\"\n}"
             },
             "url": "{{baseUrl}}/api/v1/auth/me",
-            "description": "AUTH. The signed-in user edits their own name and/or mobile number (10 digits). Email is fixed. Returns the GET /auth/me user shape."
+            "description": "AUTH. The signed-in user edits their own name and/or mobile number (10 digits; must not belong to another login, 409/4096). The email changes only with a code: see 'Change my email — send code' and '— verify'. Returns the GET /auth/me user shape."
+          }
+        },
+        {
+          "name": "Change my email — send code (POST /auth/me/email/code)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailId\": \"new.name@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/me/email/code",
+            "description": "AUTH (any signed-in user). Step 1 of changing your own sign-in email: emails a 6-digit code to the NEW address; nothing changes yet. Returns { emailId, expiresInMinutes }. 400/4271 your current email; 409/4091 another login uses it (ignoring case); 429/4266 asked again within 30 s for the same email."
+          }
+        },
+        {
+          "name": "Change my email — verify (POST /auth/me/email/verify)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailId\": \"new.name@example.com\",\n  \"code\": \"123456\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/me/email/verify",
+            "description": "AUTH. Step 2: the code from the new inbox. A right code makes it your sign-in email (verified), uses the code up and sends a notice to the old address. Returns { user } (GET /auth/me shape). Tokens are not re-issued; the old email no longer signs in. 400/4006 wrong or expired code; 400/4267 after 5 wrong codes (ask for a new one); 409/4091 or 400/4271 if the email stopped being free."
           }
         },
         {
@@ -1555,7 +1591,7 @@
               "raw": "{\n  \"firmName\": \"ABC Motors\", \"dealerName\": \"John Dealer\", \"address\": \"123 Main St\", \"city\": \"Mumbai\", \"state\": \"Maharashtra\", \"pincode\": \"400001\", \"mobileNo\": \"9876543210\", \"emailId\": \"dealer@example.com\", \"displayName\": \"ABC Motors\", \"whatsappNo\": \"9876543210\", \"isSubscribe\": true\n}"
             },
             "url": "{{baseUrl}}/api/v1/dealers/{{dealerId}}",
-            "description": "Update an existing dealer. All fields required."
+            "description": "Update an existing dealer. All fields required. Firm owner or super admin only (requireFirmOwner): an employee gets 403/4270 'Only a firm owner can change the firm details.' whatever their role allows."
           }
         },
         {
@@ -3765,7 +3801,7 @@
               "raw": "{\n  \"firmName\": \"Speedy RTO Agents\",\n  \"agentName\": \"Speedy Agent\",\n  \"displayName\": \"Speedy RTO\",\n  \"emailId\": \"agent@rto.test\",\n  \"mobileNo\": \"9876500000\",\n  \"city\": \"Ahmedabad\"\n}"
             },
             "url": "{{baseUrl}}/api/v1/agents/me",
-            "description": "Agent edits their own profile. isSubscribe is NOT accepted here (preserved server-side; super-admin's). 4035 if not an agent."
+            "description": "Agent edits their own profile. isSubscribe is NOT accepted here (preserved server-side; super-admin's). 4035 if not an agent. Firm owner only (requireFirmOwner): staff get 403/4270 'Only a firm owner can change the firm details.' whatever their role allows."
           }
         },
         {

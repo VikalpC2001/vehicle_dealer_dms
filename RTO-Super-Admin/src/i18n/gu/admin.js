@@ -162,8 +162,6 @@ export default {
   'See ALL tasks on the board (else only own)': 'બોર્ડ પરનાં બધાં કાર્યો જુઓ (નહીંતર ફક્ત પોતાનાં)',
   'Create, edit, assign & move tasks': 'કાર્યો બનાવો, ફેરફાર કરો, સોંપો અને ખસેડો',
   'Manage task-board statuses': 'કાર્ય બોર્ડની સ્થિતિઓ મેનેજ કરો',
-  'Manage job templates': 'જોબ ટેમ્પ્લેટ મેનેજ કરો',
-  'Manage references': 'રેફરન્સ મેનેજ કરો',
   'Manage document/upload config': 'દસ્તાવેજ/અપલોડ ગોઠવણી મેનેજ કરો',
   'Add & remove employees': 'કર્મચારીઓ ઉમેરો અને દૂર કરો',
   'Manage roles & permissions': 'ભૂમિકા અને પરવાનગીઓ મેનેજ કરો',

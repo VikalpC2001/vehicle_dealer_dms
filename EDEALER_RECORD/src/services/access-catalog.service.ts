@@ -57,13 +57,17 @@ export interface CatalogSyncResult {
   newActions: number;
   removedPages: number;
   removedActions: number;
+  /** Roles that got a page split out of an older action (see `carryOver` in the catalog). */
+  carriedOverRoles: number;
 }
 
 /**
  * Writes the code catalog (src/config/access-catalog.ts) to the database: creates or updates every
  * module, page and action, and marks rows the code no longer lists. A new ACTION on a page that
  * already existed reaches each role that grants the page with the value of that role's `update`
- * action there (else denied); new FIELDs and new pages start denied. Labels the super admin changed
+ * action there (else denied); new FIELDs and new pages start denied, except a page with a
+ * `carryOver`: when it is first created, the roles and one-off permissions that allowed the old
+ * action get it (one transaction, so a failed start tries again). Labels the super admin changed
  * and their on/off switches are kept. Runs on every API start; idempotent.
  *
  * @returns Counts for the log.
@@ -75,6 +79,7 @@ export async function syncAccessCatalog(): Promise<CatalogSyncResult> {
     newActions: 0,
     removedPages: 0,
     removedActions: 0,
+    carriedOverRoles: 0,
   };
 
   for (const app of Object.keys(ACCESS_CATALOG) as AccessApp[]) {
@@ -94,6 +99,28 @@ export async function syncAccessCatalog(): Promise<CatalogSyncResult> {
         sortOrder: (mi + 1) * 10,
       });
       for (const [pi, pageSpec] of moduleSpec.pages.entries()) {
+        if (
+          pageSpec.carryOver &&
+          !(await accessCatalogRepository.catalogPageExists(module.moduleId, pageSpec.code))
+        ) {
+          const carried = await accessCatalogRepository.createPageCarryingGrants({
+            moduleType: app,
+            moduleId: module.moduleId,
+            code: pageSpec.code,
+            label: pageSpec.label,
+            route: pageSpec.route,
+            sortOrder: (pi + 1) * 10,
+            actions: pageSpec.actions.map((a, ai) => ({
+              code: a.code,
+              label: a.label,
+              kind: a.kind ?? 'ACTION',
+              sortOrder: (ai + 1) * 10,
+            })),
+            fromPageCode: pageSpec.carryOver.page,
+            fromActionCode: pageSpec.carryOver.action,
+          });
+          result.carriedOverRoles += carried.roles;
+        }
         const page = await accessCatalogRepository.upsertCatalogPage({
           moduleId: module.moduleId,
           code: pageSpec.code,
@@ -151,6 +178,9 @@ export async function syncAccessCatalog(): Promise<CatalogSyncResult> {
   logger.info(
     `Access catalog synced: ${result.pages} pages, ${result.actions} actions` +
       (result.newActions ? `, ${result.newActions} new actions back-filled` : '') +
+      (result.carriedOverRoles
+        ? `, ${result.carriedOverRoles} role grants carried over to new pages`
+        : '') +
       (result.removedPages || result.removedActions
         ? `, ${result.removedPages} pages and ${result.removedActions} actions no longer listed`
         : ''),

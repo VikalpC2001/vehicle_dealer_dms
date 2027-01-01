@@ -54,6 +54,7 @@ List endpoints accept `?page=&limit=` (query). `parsePagination` clamps to **pag
 |------|------|---------|--------|
 | `4000` | 400 | Related record not found (Prisma P2003) | error.middleware |
 | `4001` | 400 | Invalid data / Prisma validation error | error.middleware |
+| `4006` | 400 | `Invalid or expired verification code` (sign-up email code, member email code, email-change code) | otp-auth, member-email and email-change services |
 | `4007` | 400 | Upload: filename/extension mismatch | upload |
 | `4008` | 400 | Upload: invalid `fileKey` | upload |
 | `4009` | 400 | Upload: empty body | upload |
@@ -97,7 +98,7 @@ List endpoints accept `?page=&limit=` (query). `parsePagination` clamps to **pag
 | `4097` | 409 | User already linked to the other persona (dealer/agent) | agent-wise-user service |
 | `4098` | 409 | Cannot connect: target is not a subscribed real dealer | placeholder-dealer service |
 | `4055` | 409 | Ledger entry already reversed | khata service |
-| `4091` | 409 | Account with this email already exists (also legacy: upload file exists) | agent-wise-user / agent-invitation service |
+| `4091` | 409 | Account with this email already exists (also legacy: upload file exists). Also the email change (`POST /auth/me/email/code` / `/verify`) when another login uses the new email, compared ignoring case | agent-wise-user / agent-invitation service, email-change service |
 | `4110` | 409 | Agent invitation already used/cancelled (no longer pending) | agent-invitation service |
 | `4111` | 409 | Agent invitation expired | agent-invitation service |
 | `4112` | 409 | Email/mobile already an existing agent — grant instead | agent-invitation service |
@@ -158,10 +159,12 @@ List endpoints accept `?page=&limit=` (query). `parsePagination` clamps to **pag
 | `4263` | 403 | `Only an owner can add or change owners` (adding a member with `isOwner: true`, or `PUT /access/members/:memberId/owner`, by a non-owner) | access-member service |
 | `4264` | 409 | A firm keeps at least one owner whose access is on: `A firm needs at least one owner whose access is on. Make someone else an owner first.` (taking owner access from the last one) or `… Turn on or add another owner first.` (turning the last one off) | access-member service |
 | `4265` | 400 | `Confirm the email with a code first. The check may have expired.` (adding a member with a missing, expired or someone else's `emailToken`, or one for another email) | member-email service |
-| `4266` | 429 | `Please wait a moment before asking for a new code.` (a new member email code within 30 seconds) | member-email service |
-| `4267` | 400 | `Too many wrong codes. Ask for a new code.` (the 5th wrong member email code throws the code away) | member-email service |
+| `4266` | 429 | `Please wait a moment before asking for a new code.` (a new member email code, or a new email-change code for the same email, within 30 seconds) | member-email service, email-change service |
+| `4267` | 400 | `Too many wrong codes. Ask for a new code.` (the 5th wrong member email code or email-change code throws the code away) | member-email service, email-change service |
 | `4268` | 400 | `This dealer is kept by an agent and has no logins` (super admin logins screen on a placeholder dealer) | access-member service |
 | `4269` | 403 | `Only an owner can turn access on or off` (`PUT /access/members/:memberId/active` by a non-owner, or by an owner whose own access was turned off meanwhile) | access-member service |
+| `4270` | 403 | `Only a firm owner can change the firm details.` (`PATCH /dealers/:id`, `PATCH /agents/me` by an employee or staff member; no role or override opens it) | access.middleware (`requireFirmOwner`) |
+| `4271` | 400 | `This is already your sign-in email` (`POST /auth/me/email/code` or `/verify` with the user's current email) | email-change service |
 | `4056` | 422 | Cannot reverse a reversal entry | khata service |
 | `4057` | 422 | Placeholder khata: agent must own the placeholder (independent ledger) or connect it to a real dealer first | khata service |
 | `4058` | 422 | Khata account is already settled (nothing to settle) | khata service |

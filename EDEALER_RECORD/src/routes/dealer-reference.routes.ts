@@ -27,7 +27,7 @@ router.use(authenticate);
 router.post(
   '/',
   // The vehicle page adds a new reference inline while editing the seller/buyer references.
-  requireAnyAccess(['settings', 'manage-references'], ['vehicles', 'update']),
+  requireAnyAccess(['references', 'create'], ['vehicles', 'update']),
   validate(createDealerReferenceSchema),
   asyncHandler(createDealerReferenceHandler),
 );
@@ -52,14 +52,14 @@ router.get(
 
 router.patch(
   '/:id',
-  requireAccess('settings', 'manage-references'),
+  requireAccess('references', 'update'),
   validate(updateDealerReferenceSchema),
   asyncHandler(updateDealerReferenceHandler),
 );
 
 router.delete(
   '/:id',
-  requireAccess('settings', 'manage-references'),
+  requireAccess('references', 'delete'),
   validate(getDealerReferenceByIdSchema),
   asyncHandler(deleteDealerReferenceHandler),
 );

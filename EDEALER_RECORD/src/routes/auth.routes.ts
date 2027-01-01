@@ -8,6 +8,8 @@ import {
   me,
   sessionCheck,
   updateMe,
+  requestEmailChangeCode,
+  verifyEmailChange,
   changePassword,
   refreshAccessToken,
   verifyOtp,
@@ -28,6 +30,8 @@ import {
   forgotPasswordBodySchema,
   resetPasswordBodySchema,
   updateMeBodySchema,
+  emailChangeCodeBodySchema,
+  emailChangeVerifyBodySchema,
   changePasswordBodySchema,
   passkeyRegisterOptionsBodySchema,
   passkeyRegisterVerifyBodySchema,
@@ -60,8 +64,25 @@ router.get('/me', authenticate, asyncHandler(me));
  */
 router.get('/session', authenticate, asyncHandler(sessionCheck));
 
-/** The signed-in user edits their own name / mobile number (email is fixed). */
+/** The signed-in user edits their own name / mobile number (the email changes with a code, below). */
 router.patch('/me', authenticate, validate(updateMeBodySchema), asyncHandler(updateMe));
+
+/**
+ * The signed-in user changes their sign-in email: a code goes to the new address, and the email
+ * changes only when that code comes back.
+ */
+router.post(
+  '/me/email/code',
+  authenticate,
+  validate(emailChangeCodeBodySchema),
+  asyncHandler(requestEmailChangeCode),
+);
+router.post(
+  '/me/email/verify',
+  authenticate,
+  validate(emailChangeVerifyBodySchema),
+  asyncHandler(verifyEmailChange),
+);
 
 /** The signed-in user changes their password (current password required). */
 router.post(

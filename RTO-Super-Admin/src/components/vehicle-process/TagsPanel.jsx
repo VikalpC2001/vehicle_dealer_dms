@@ -15,6 +15,8 @@ import {
 import { ConfirmModal } from '@/components/modals/ConfirmModal'
 import { TagChip } from '@/components/vehicle-process/TagChip'
 import { dealerTagService } from '@/services/dealerTagService'
+import { useAuth } from '@/context/AuthContext'
+import { useAccess } from '@/hooks/useAccess'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
@@ -66,6 +68,14 @@ function tagId(tag) {
  */
 export function TagsPanel({ dealerId } = {}) {
   const queryClient = useQueryClient()
+  // Dealer staff: Add / Edit / Remove are separate permissions on the `tags` page. Agent staff
+  // manage a managed dealer's list with one permission (`dealers` `manage-tags`).
+  const { user } = useAuth()
+  const { can } = useAccess()
+  const allow = (action) => (user?.role === 'agent' ? can('dealers', 'manage-tags') : can('tags', action))
+  const canAdd = allow('create')
+  const canEditTag = allow('update')
+  const canRemove = allow('delete')
   const { data: tags = [], isLoading } = useQuery({
     // Key on dealerId so an agent switching managed dealers doesn't reuse another dealer's tag list.
     queryKey: ['dealer-tags', dealerId ?? null],
@@ -134,15 +144,19 @@ export function TagsPanel({ dealerId } = {}) {
             {t('Colored labels you can apply (multiple) to a vehicle process — shown in the vehicle list and used to filter it.')}
           </p>
         </div>
-        <Button size="sm" onClick={openAdd}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Tag')}
-        </Button>
+        {canAdd && (
+          <Button size="sm" onClick={openAdd}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('Add Tag')}
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {isLoading ? (
           <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
         ) : tags.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('No tags yet. Add one (e.g. "Urgent", "Paid", "RC Pending").')}</p>
+          <p className="text-sm text-muted-foreground">
+            {canAdd ? t('No tags yet. Add one (e.g. "Urgent", "Paid", "RC Pending").') : t('No tags yet.')}
+          </p>
         ) : (
           <div className="divide-y divide-border">
             {tags.map((tag) => (
@@ -152,12 +166,16 @@ export function TagsPanel({ dealerId } = {}) {
                   <span className="truncate font-medium">{tag.tagName}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button variant="ghost" size="icon" onClick={() => openEdit(tag)} aria-label={t('Edit tag')}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(tag)} aria-label={t('Delete tag')}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {canEditTag && (
+                    <Button variant="ghost" size="icon" onClick={() => openEdit(tag)} aria-label={t('Edit tag')}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {canRemove && (
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(tag)} aria-label={t('Delete tag')}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

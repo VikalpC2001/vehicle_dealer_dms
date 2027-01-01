@@ -30,6 +30,12 @@ export interface CatalogPageSpec {
   readonly label: string;
   readonly route: string | null;
   readonly actions: readonly CatalogActionSpec[];
+  /**
+   * For a page split out of an older action. Read only when the catalog sync first creates this
+   * page: every role that allowed `page.action` gets this page with all its actions, and every
+   * one-off permission on that action is copied to each of them. Later syncs ignore it.
+   */
+  readonly carryOver?: { readonly page: string; readonly action: string };
 }
 
 /** A group of pages. */
@@ -159,6 +165,31 @@ const LEDGER_PAGE = (route: string): CatalogPageSpec => ({
     { code: 'reverse', label: 'Reverse entries' },
     { code: 'settle', label: 'Settle up' },
   ],
+});
+
+/** The same four actions on every list kept in Settings (tags, task statuses, documents, …). */
+const SETTINGS_LIST_ACTIONS: readonly CatalogActionSpec[] = [
+  { code: 'view', label: 'View' },
+  { code: 'update', label: 'Edit' },
+  { code: 'delete', label: 'Remove' },
+  { code: 'create', label: 'Add' },
+];
+
+/**
+ * One list kept on the Settings screen. Each had one "Manage …" action on the old `settings` page
+ * (`fromAction`); roles that had it get the whole new page when it is first created.
+ */
+const SETTINGS_LIST_PAGE = (
+  code: string,
+  label: string,
+  route: string,
+  fromAction: string,
+): CatalogPageSpec => ({
+  code,
+  label,
+  route,
+  actions: SETTINGS_LIST_ACTIONS,
+  carryOver: { page: 'settings', action: fromAction },
 });
 
 const TEAM_ACTIONS: readonly CatalogActionSpec[] = [
@@ -293,21 +324,13 @@ export const ACCESS_CATALOG: Readonly<Record<AccessApp, readonly CatalogModuleSp
     {
       code: 'settings',
       label: 'Settings',
+      // The firm's own details are not here: only owners change them (`requireFirmOwner`).
       pages: [
-        {
-          code: 'settings',
-          label: 'Settings',
-          route: '/dealer/settings',
-          actions: [
-            { code: 'view', label: 'View' },
-            { code: 'edit-profile', label: 'Edit firm profile' },
-            { code: 'manage-tags', label: 'Manage tags' },
-            { code: 'manage-task-statuses', label: 'Manage task statuses' },
-            { code: 'manage-job-templates', label: 'Manage job templates' },
-            { code: 'manage-references', label: 'Manage references' },
-            { code: 'manage-documents', label: 'Manage document list' },
-          ],
-        },
+        SETTINGS_LIST_PAGE('tags', 'Tags', '/dealer/settings', 'manage-tags'),
+        SETTINGS_LIST_PAGE('task-statuses', 'Task Statuses', '/dealer/settings', 'manage-task-statuses'),
+        SETTINGS_LIST_PAGE('job-templates', 'Job Templates', '/dealer/settings', 'manage-job-templates'),
+        SETTINGS_LIST_PAGE('references', 'References', '/dealer/settings', 'manage-references'),
+        SETTINGS_LIST_PAGE('wizard-documents', 'Wizard Documents', '/dealer/settings', 'manage-documents'),
         {
           code: 'team',
           label: 'Team and roles',
@@ -412,17 +435,8 @@ export const ACCESS_CATALOG: Readonly<Record<AccessApp, readonly CatalogModuleSp
       code: 'settings',
       label: 'Settings',
       pages: [
-        {
-          code: 'settings',
-          label: 'Settings',
-          route: '/agent/settings',
-          actions: [
-            { code: 'view', label: 'View' },
-            { code: 'edit-profile', label: 'Edit firm profile' },
-            { code: 'manage-statuses', label: 'Manage work statuses' },
-            { code: 'manage-documents', label: 'Manage document list' },
-          ],
-        },
+        SETTINGS_LIST_PAGE('work-statuses', 'Work Statuses', '/agent/settings', 'manage-statuses'),
+        SETTINGS_LIST_PAGE('wizard-documents', 'Wizard Documents', '/agent/settings', 'manage-documents'),
         {
           code: 'team',
           label: 'Staff and roles',
@@ -473,7 +487,8 @@ const AGENT_STAFF_GRANTS: GrantSpec = {
   'vehicle-tasks': '*',
   bin: '*',
   ledger: '*',
-  settings: '*',
+  'work-statuses': '*',
+  'wizard-documents': '*',
 };
 
 export const BUILT_IN_ROLES: Readonly<Record<AccessApp, BuiltInRoleSpec>> = {
@@ -533,11 +548,11 @@ export const LEGACY_CAPABILITY_GRANTS: Readonly<Record<string, GrantSpec>> = {
   },
   'tasks.viewAll': { 'task-board': ['view', 'view-all'] },
   'tasks.manage': { 'task-board': ['view', 'create', 'update', 'delete', 'comment'] },
-  'taskStatuses.manage': { settings: ['view', 'manage-task-statuses'] },
-  'jobTemplates.manage': { settings: ['view', 'manage-job-templates'] },
-  'references.manage': { settings: ['view', 'manage-references'] },
-  'documents.manage': { settings: ['view', 'manage-documents'] },
-  'employees.manage': { settings: ['view'], team: ['view', 'add-member', 'remove-member'] },
+  'taskStatuses.manage': { 'task-statuses': '*' },
+  'jobTemplates.manage': { 'job-templates': '*' },
+  'references.manage': { references: '*' },
+  'documents.manage': { 'wizard-documents': '*' },
+  'employees.manage': { team: ['view', 'add-member', 'remove-member'] },
   'roles.manage': { team: '*' },
   'agents.manage': { agents: '*', 'rto-work': ['view', 'assign', 'cancel', 'edit-cost'] },
   'ledger.view': { ledger: ['view'] },

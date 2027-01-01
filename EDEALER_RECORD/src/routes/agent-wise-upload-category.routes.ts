@@ -22,13 +22,15 @@ import {
 } from '../validations/agent-wise-upload-category.validation';
 
 const router = Router();
-const canManage = requireAccess('settings', 'manage-documents');
+const canCreate = requireAccess('wizard-documents', 'create');
+const canUpdate = requireAccess('wizard-documents', 'update');
+const canDelete = requireAccess('wizard-documents', 'delete');
 
 router.use(authenticate);
 
 router.post(
   '/',
-  canManage,
+  canCreate,
   validate(createAgentWiseUploadCategorySchema),
   asyncHandler(createAgentWiseUploadCategoryHandler),
 );
@@ -41,7 +43,7 @@ router.get(
 
 router.put(
   '/order',
-  canManage,
+  canUpdate,
   validate(updateAgentWiseUploadOrderRanksSchema),
   asyncHandler(updateAgentWiseUploadOrderRanksHandler),
 );
@@ -60,14 +62,14 @@ router.get(
 
 router.patch(
   '/:id',
-  canManage,
+  canUpdate,
   validate(updateAgentWiseUploadCategorySchema),
   asyncHandler(updateAgentWiseUploadCategoryHandler),
 );
 
 router.delete(
   '/:id',
-  canManage,
+  canDelete,
   validate(getAgentWiseUploadCategoryByIdSchema),
   asyncHandler(deleteAgentWiseUploadCategoryHandler),
 );

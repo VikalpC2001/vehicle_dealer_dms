@@ -17,7 +17,16 @@ import {
 } from '../validations/dealer-task-status.validation';
 
 const router = Router();
-const canManage = requireAppAccess({ DEALER: ['settings', 'manage-task-statuses'] });
+// Saving the whole list needs one of the three here; the controller then checks each kind of change
+// (add / edit or move / remove) against its own action.
+const canSave = requireAppAccess({
+  DEALER: [
+    ['task-statuses', 'create'],
+    ['task-statuses', 'update'],
+    ['task-statuses', 'delete'],
+  ],
+});
+const canReorder = requireAppAccess({ DEALER: ['task-statuses', 'update'] });
 
 /** All dealer task status routes require a valid JWT. */
 router.use(authenticate);
@@ -25,7 +34,7 @@ router.use(authenticate);
 // Sync all task statuses for a dealer
 router.post(
   '/',
-  canManage,
+  canSave,
   validate(syncDealerTaskStatusesSchema),
   asyncHandler(syncDealerTaskStatusesHandler),
 );
@@ -33,7 +42,7 @@ router.post(
 // Update task status order for a dealer (must be before :dealerId so "order" is not captured)
 router.put(
   '/order',
-  canManage,
+  canReorder,
   validate(updateDealerTaskStatusOrderSchema),
   asyncHandler(updateDealerTaskStatusOrderHandler),
 );

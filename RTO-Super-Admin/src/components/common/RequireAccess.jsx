@@ -3,7 +3,7 @@ import { Loader2, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/AuthContext'
 import { firstAllowedRoute, useAccess } from '@/hooks/useAccess'
-import { homeForRole } from '@/lib/constants'
+import { accountRoutesForRole, homeForRole } from '@/lib/constants'
 import { t } from '@/i18n'
 
 /**
@@ -55,6 +55,12 @@ export function RequireAccess({ route, children }) {
       {other && (
         <Button className="mt-6" onClick={() => navigate(other)}>
           {t('Go to an allowed page')}
+        </Button>
+      )}
+      {/* Every login may open its own profile, whatever its role. */}
+      {!other && accountRoutesForRole(user?.role) && (
+        <Button className="mt-6" variant="outline" onClick={() => navigate(accountRoutesForRole(user?.role).profile)}>
+          {t('Open my profile')}
         </Button>
       )}
     </div>

@@ -29,7 +29,7 @@ function tagId(tag) {
  * process + list queries so they refresh.
  *
  * "Edit tags" needs the `vehicles` `manage-tags` permission (without it the chips are read-only).
- * The "create tags" link needs the tag-list permission: dealer `settings` `manage-tags`, agent
+ * The "create tags" link needs the tag-list permission: dealer `tags` `create`, agent
  * `dealers` `manage-tags`.
  *
  * @param {object} props
@@ -48,7 +48,7 @@ export function TagPicker({ processId, value = [], dealerId }) {
   const isAgent = user?.role === 'agent'
   const { can } = useAccess()
   const canEdit = can('vehicles', 'manage-tags')
-  const canManageList = isAgent ? can('dealers', 'manage-tags') : can('settings', 'manage-tags')
+  const canManageList = isAgent ? can('dealers', 'manage-tags') : can('tags', 'create')
   const manageTagsTo = isAgent
     ? dealerId
       ? `/agent/dealers/${dealerId}/vehicles`

@@ -31,6 +31,7 @@ import { Role } from '../types';
 import { getPrimaryDealerIdForUser } from '../services/dealer-wise-user.service';
 import { getPrimaryAgentIdForUser } from '../services/agent-wise-user.service';
 import { updateOwnProfile, changeOwnPassword } from '../services/account.service';
+import { confirmEmailChange, sendEmailChangeCode } from '../services/email-change.service';
 import { assertMemberAccessOn, isSessionVersionCurrent } from '../services/session-version.service';
 import type {
   LoginBody,
@@ -46,6 +47,8 @@ import type {
   RefreshBody,
   UpdateMeBody,
   ChangePasswordBody,
+  EmailChangeCodeBody,
+  EmailChangeVerifyBody,
 } from '../validations/auth.validation';
 import type { RegistrationResponseJSON } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
@@ -131,6 +134,29 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
   const user = await updateOwnProfile(req.user.sub, body);
   const userPayload = await buildLoginUserPayload(user);
   sendSuccess(res, 'Profile updated', { user: userPayload });
+}
+
+/**
+ * POST /auth/me/email/code
+ * Emails a 6-digit code to the new sign-in email the signed-in user wants (400/4271 their current
+ * email, 409/4091 taken, 429/4266 within 30 seconds of the last code).
+ */
+export async function requestEmailChangeCode(req: Request, res: Response): Promise<void> {
+  const { emailId } = req.body as EmailChangeCodeBody;
+  const sent = await sendEmailChangeCode(req.user.sub, emailId);
+  sendSuccess(res, 'Code sent to the new email', sent);
+}
+
+/**
+ * POST /auth/me/email/verify
+ * The code from the new inbox. A right code makes it the sign-in email and returns the same `user`
+ * shape as GET /auth/me (400/4006 wrong or expired code, 400/4267 after 5 wrong codes).
+ */
+export async function verifyEmailChange(req: Request, res: Response): Promise<void> {
+  const { emailId, code } = req.body as EmailChangeVerifyBody;
+  const user = await confirmEmailChange(req.user.sub, emailId, code);
+  const userPayload = await buildLoginUserPayload(user);
+  sendSuccess(res, 'Email changed', { user: userPayload });
 }
 
 /**

@@ -32,10 +32,9 @@ export function Topbar({ onMenuClick, sidebarOpen }) {
   const { can, canRoute, gated } = useAccess()
   const searchSource =
     (user?.role === 'dealer' || user?.role === 'agent') && can('vehicles', 'list') ? user.role : null
-  // Profile and Settings both open the Settings page: hide them when the user's role may not open it.
-  const roleAccountRoutes = accountRoutesForRole(user?.role)
-  const accountRoutes =
-    roleAccountRoutes && (!gated || canRoute(roleAccountRoutes.settings)) ? roleAccountRoutes : null
+  // Everyone can open their own Profile; Settings only shows when the user's role may open it.
+  const accountRoutes = accountRoutesForRole(user?.role)
+  const showSettings = Boolean(accountRoutes) && (!gated || canRoute(accountRoutes.settings))
 
   return (
     <header className="sticky top-0 z-30 flex h-[var(--topbar-height)] items-center justify-between border-b border-border bg-card/80 backdrop-blur-md px-4 lg:px-6">
@@ -117,7 +116,9 @@ export function Topbar({ onMenuClick, sidebarOpen }) {
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => navigate(accountRoutes.profile)} className="cursor-pointer">{t('Profile')}</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate(accountRoutes.settings)} className="cursor-pointer">{t('Settings')}</DropdownMenuItem>
+                {showSettings && (
+                  <DropdownMenuItem onClick={() => navigate(accountRoutes.settings)} className="cursor-pointer">{t('Settings')}</DropdownMenuItem>
+                )}
               </>
             )}
             <DropdownMenuSeparator />

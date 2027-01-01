@@ -16,6 +16,7 @@ import { ConfirmModal } from '@/components/modals/ConfirmModal'
 import { taskTemplateService } from '@/services/taskTemplateService'
 import { getErrorMessage } from '@/lib/authErrors'
 import { toast } from '@/hooks/use-toast'
+import { useAccess } from '@/hooks/useAccess'
 import { t } from '@/i18n'
 
 function templateId(template) {
@@ -28,6 +29,11 @@ function templateId(template) {
  */
 export function TaskTemplatesPanel() {
   const queryClient = useQueryClient()
+  // Add / Edit / Remove are separate permissions on the `job-templates` page.
+  const { can } = useAccess()
+  const canAdd = can('job-templates', 'create')
+  const canEditJob = can('job-templates', 'update')
+  const canRemove = can('job-templates', 'delete')
   const { data: templates = [], isLoading } = useQuery({
     queryKey: ['task-templates', 'all'],
     queryFn: () => taskTemplateService.getAll(),
@@ -84,9 +90,11 @@ export function TaskTemplatesPanel() {
             {t('Predefined jobs pickable when creating a task (e.g. "PUC", "Insurance", "Name transfer").')}
           </p>
         </div>
-        <Button size="sm" onClick={openAdd}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('Add Job')}
-        </Button>
+        {canAdd && (
+          <Button size="sm" onClick={openAdd}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('Add Job')}
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -99,12 +107,16 @@ export function TaskTemplatesPanel() {
               <div key={templateId(template)} className="flex items-center justify-between py-3">
                 <p className="font-medium">{template.templateName}</p>
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon" onClick={() => openEdit(template)} aria-label={t('Edit job template')}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(template)} aria-label={t('Delete job template')}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {canEditJob && (
+                    <Button variant="ghost" size="icon" onClick={() => openEdit(template)} aria-label={t('Edit job template')}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {canRemove && (
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(template)} aria-label={t('Delete job template')}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

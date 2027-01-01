@@ -2,10 +2,12 @@ import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import {
   syncDealerTaskStatuses,
+  getDealerTaskStatusSaveChanges,
   getDealerTaskStatusesByDealerId,
   updateDealerTaskStatusOrder,
 } from '../services/dealer-task-status.service';
 import { sendSuccess } from '../utils/api-response';
+import { assertListChangesAllowed } from '../middlewares/access.middleware';
 import { resolveDealerIdFromRequest } from '../utils/dealer-scope';
 import { resolveManagedDealerId } from '../utils/managed-dealer-scope';
 import type {
@@ -25,6 +27,12 @@ export async function syncDealerTaskStatusesHandler(
   const body = req.body as SyncDealerTaskStatusesBody;
   // Agent-aware: a managing agent (or admin) may pass an explicit dealerId; a dealer uses their token.
   const dealerId = await resolveManagedDealerId(req, body.dealerId, { gateSubscription: false });
+  // Adding, editing (or moving) and removing columns are separate permissions.
+  await assertListChangesAllowed(
+    req,
+    'task-statuses',
+    await getDealerTaskStatusSaveChanges(dealerId, body.statusData),
+  );
   const statuses = await syncDealerTaskStatuses({ ...body, dealerId });
   sendSuccess(res, 'Dealer task statuses synced', statuses, StatusCodes.OK);
 }

@@ -106,7 +106,33 @@ export async function findUserByEmailWithPasskeys(email: string): Promise<UserWi
 }
 
 /**
- * Fields a signed-in user may change on their own account (email is not one of them).
+ * Finds a user by email, ignoring upper/lower case (so a new email cannot differ from a taken one
+ * only in case).
+ *
+ * @param email - Email address.
+ */
+export async function findUserByEmailIgnoringCase(email: string): Promise<User | null> {
+  return prisma.user.findFirst({
+    where: { emailId: { equals: email.trim(), mode: 'insensitive' } },
+  });
+}
+
+/**
+ * Sets a user's sign-in email after they confirmed the new address with a code.
+ *
+ * @param userId - User id.
+ * @param emailId - The new, checked email.
+ */
+export async function updateUserEmail(userId: string, emailId: string): Promise<User> {
+  return prisma.user.update({
+    where: { userId },
+    data: { emailId, emailVerified: true },
+  });
+}
+
+/**
+ * Fields a signed-in user may change on their own account with PATCH /auth/me (the email changes
+ * only through the email-change code, {@link updateUserEmail}).
  */
 export interface UpdateUserProfileData {
   userName?: string;

@@ -3,7 +3,8 @@ import { z } from 'zod';
 const agentStatusSyncItemSchema = z.object({
   statusId: z.string().uuid('Invalid status ID').optional(),
   statusName: z.string().min(1, 'Status name is required').max(255),
-  colour: z.string().min(1, 'Colour is required').max(50),
+  // Optional: a row saved without a colour keeps none (older rows may have none).
+  colour: z.string().min(1, 'Colour is required').max(50).optional(),
 });
 
 /**

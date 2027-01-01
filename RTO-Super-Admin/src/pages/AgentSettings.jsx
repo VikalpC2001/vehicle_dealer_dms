@@ -1,27 +1,27 @@
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Tabs } from '@/components/ui/tabs'
 import { AnimatedTabsList, AnimatedTabPanel } from '@/components/common/AnimatedTabs'
 import { AgentStatusesPanel } from '@/components/agent-settings/AgentStatusesPanel'
-import { TeamPanel } from '@/components/access/TeamPanel'
 import { AgentUploadConfigPanel } from '@/components/agent-settings/AgentUploadConfigPanel'
-import { AgentProfilePanel } from '@/components/agent-settings/AgentProfilePanel'
 import { useAccess } from '@/hooks/useAccess'
 import { t } from '@/i18n'
 
-// `access` = [page, action] the tab needs. A tab shows only when the user can do its work; the
-// profile shows with `view` (its form is read-only without `edit-profile`).
+// `access` = [page, action] the tab needs: each list has its own permission page (View / Edit /
+// Remove / Add); a tab shows with View, and its buttons follow the other three. The staff list is in
+// Roles & Permissions → Team, and the profile (and, for owners, the firm details) in Profile.
 const TABS = [
-  { value: 'statuses', label: t('Statuses'), access: ['settings', 'manage-statuses'] },
-  { value: 'staff', label: t('Staff'), access: ['team', 'view'] },
-  { value: 'documents', label: t('Documents'), access: ['settings', 'manage-documents'] },
-  { value: 'profile', label: t('Profile'), access: ['settings', 'view'] },
+  { value: 'statuses', label: t('Statuses'), access: ['work-statuses', 'view'] },
+  { value: 'documents', label: t('Wizard Documents'), access: ['wizard-documents', 'view'] },
 ]
+
+/** Old links to tabs that moved: the profile went to Profile, the staff to Roles & Permissions. */
+const MOVED_TABS = { profile: '/agent/profile', staff: '/agent/roles?tab=team' }
 
 export default function AgentSettings() {
   const { can, loaded } = useAccess()
   const tabs = loaded ? TABS.filter((item) => can(...item.access)) : []
-  const firstTab = tabs[0]?.value ?? 'profile'
+  const firstTab = tabs[0]?.value ?? 'statuses'
   // The open tab is the `?tab=` query param (default: the first allowed tab), so a link can open a
   // specific tab.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -30,11 +30,13 @@ export default function AgentSettings() {
   const setTab = (value) => setSearchParams(value === firstTab ? {} : { tab: value }, { replace: true })
   const shown = (value) => tabs.some((item) => item.value === value)
 
+  if (MOVED_TABS[requested]) return <Navigate to={MOVED_TABS[requested]} replace />
+
   return (
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="text-3xl font-bold">{t('Settings')}</h1>
-        <p className="text-muted-foreground mt-1">{t('Configure your RTO statuses, staff, and profile')}</p>
+        <p className="text-muted-foreground mt-1">{t('Configure your RTO statuses and wizard documents')}</p>
       </motion.div>
 
       {/* Manual activation: the tab can change from outside (header menu, Back), so focus landing on
@@ -47,19 +49,9 @@ export default function AgentSettings() {
             <AgentStatusesPanel />
           </AnimatedTabPanel>
         )}
-        {shown('staff') && (
-          <AnimatedTabPanel value="staff">
-            <TeamPanel basePath="/agent" />
-          </AnimatedTabPanel>
-        )}
         {shown('documents') && (
           <AnimatedTabPanel value="documents">
             <AgentUploadConfigPanel />
-          </AnimatedTabPanel>
-        )}
-        {shown('profile') && (
-          <AnimatedTabPanel value="profile">
-            <AgentProfilePanel />
           </AnimatedTabPanel>
         )}
       </Tabs>
